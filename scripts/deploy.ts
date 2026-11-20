@@ -109,7 +109,7 @@ const createWorkerSecrets = () => {
 
 const deployWorker = () => {
   console.log('Deploying to Cloudflare Workers...');
-  run('pnpm exec opennextjs-cloudflare build');
+  run('pnpm exec opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion');
   try {
     run('pnpm exec opennextjs-cloudflare deploy --keep-vars');
   } catch (error) {

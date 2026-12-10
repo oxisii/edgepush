@@ -1,6 +1,7 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { parseWeixinConfig } from "@/lib/weixin/config"
-import { getWeixinRuntimeEnv, sendText, WeixinSendError } from "@/lib/weixin/ilink"
+import { sendText, WeixinSendError } from "@/lib/weixin/ilink"
+import { getWeixinRuntimeEnv } from "@/lib/weixin/transport"
 
 interface WeixinMessage {
   msgtype?: "text"

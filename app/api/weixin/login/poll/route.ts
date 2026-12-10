@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
-import { getWeixinRuntimeEnv, pollQrLogin } from "@/lib/weixin/ilink"
-import { openWeixinTicket, sealWeixinTicket } from "@/lib/weixin/tickets"
+import { openWeixinTicket, pollQrLogin, sealWeixinTicket } from "@/lib/weixin/login"
+import { getWeixinRuntimeEnv } from "@/lib/weixin/transport"
 import { stringifyWeixinConfig } from "@/lib/weixin/config"
 
 export async function POST(request: Request) {

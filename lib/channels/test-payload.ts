@@ -117,6 +117,8 @@ export function buildChannelTestMessage(
         mediaFileName: "onpush-logo.png",
         mediaMimeType: "image/png",
       }
+    case CHANNEL_TYPES.QQ:
+      return { msgtype: "text", title: "OnPush 测试", text }
     default:
       throw new Error(`unsupported_channel_type:${type}`)
   }

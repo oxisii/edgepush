@@ -34,11 +34,19 @@
       {
         "name": "CMCC_GATEWAY",
         "class_name": "CmccGateway"
+      },
+      {
+        "name": "QQ_GATEWAY",
+        "class_name": "QqGateway"
       }
     ]
   },
   "exports": {
     "CmccGateway": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "QqGateway": {
       "type": "durable-object",
       "storage": "sqlite"
     }

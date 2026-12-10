@@ -59,7 +59,7 @@ export const insertChannelSchema = createInsertSchema(channels).extend({
   message: "企业微信应用必须提供应用Secret",
   path: ["secret"],
 }).refine((data) => {
-  if (![CHANNEL_TYPES.WECOM_APP, CHANNEL_TYPES.TELEGRAM, CHANNEL_TYPES.FEISHU, CHANNEL_TYPES.BARK, CHANNEL_TYPES.WEBHOOK, CHANNEL_TYPES.WEIXIN, CHANNEL_TYPES.CMCC].includes(data.type as any)) {
+  if (![CHANNEL_TYPES.WECOM_APP, CHANNEL_TYPES.TELEGRAM, CHANNEL_TYPES.FEISHU, CHANNEL_TYPES.BARK, CHANNEL_TYPES.WEBHOOK, CHANNEL_TYPES.WEIXIN, CHANNEL_TYPES.CMCC, CHANNEL_TYPES.QQ].includes(data.type as any)) {
     if (!data.webhook) return false
     try {
       new URL(data.webhook)
@@ -166,6 +166,22 @@ export const insertChannelSchema = createInsertSchema(channels).extend({
   return true
 }, {
   message: "请填写本通道的 CMCC_API_KEY",
+  path: ["secret"],
+}).refine((data) => {
+  if (data.type === CHANNEL_TYPES.QQ) {
+    return !!data.botToken
+  }
+  return true
+}, {
+  message: "请填写 QQ 机器人的 AppID",
+  path: ["botToken"],
+}).refine((data) => {
+  if (data.type === CHANNEL_TYPES.QQ) {
+    return !!data.secret
+  }
+  return true
+}, {
+  message: "请填写 QQ 机器人的 AppSecret",
   path: ["secret"],
 })
 

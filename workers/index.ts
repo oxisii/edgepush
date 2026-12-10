@@ -6,6 +6,7 @@ import { pollWeixinChannels } from "../lib/weixin/poll"
 import { runMonitorSweep, runMinuteSweep } from "../lib/monitors/run"
 
 export { CmccGateway } from "./do/cmcc-gateway"
+export { QqGateway } from "./do/qq-gateway"
 
 export default {
   fetch: handler.fetch,

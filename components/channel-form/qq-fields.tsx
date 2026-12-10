@@ -194,7 +194,6 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
     <>
       <div className="flex items-center gap-1 text-sm font-medium">
         QQ 官方机器人（q.qq.com 创建）
-        <span className="font-normal text-muted-foreground">每个通道用自己的 AppID + AppSecret 和独立网关连接</span>
         <InfoHint label="说明">
           走 QQ 官方机器人 API（api.bot.qq.com），不是个人号协议。在 q.qq.com 建机器人时「开发设置 → IP 白名单」请留空，否则 Worker 出口 IP 会被拦截。接收人、入站消息按通道各自保存，互不影响
         </InfoHint>
@@ -244,24 +243,18 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         )}
       />
 
-      {!credentialsFilled && (
-        <p className="text-sm font-medium text-kumo-text-danger">
-          请填写本通道的 AppID 和 AppSecret，保存后才能建立网关连接和测试推送
-        </p>
-      )}
-
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing || !channelId}>
           {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          刷新状态
+          刷新
         </Button>
         <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !credentialsFilled || !channelId}>
           {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          建立连接
+          连接
         </Button>
         <Button type="button" variant="outline" onClick={loadBotInfo} disabled={loadingBot || !credentialsFilled || !channelId}>
           {loadingBot && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          显示加好友二维码
+          二维码
         </Button>
         <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !credentialsFilled}>
           {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -294,8 +287,9 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
                 </span>
               </span>
             ) : (
-              <span className="ml-1 font-medium text-foreground">
-                尚未绑定：请扫码加机器人为好友，加完发任意一句话即可完成绑定
+              <span className="ml-1 inline-flex items-center gap-1 align-middle">
+                <span className="font-medium text-foreground">尚未绑定</span>
+                <InfoHint label="绑定说明">扫码加机器人为好友，加完发任意一句话即可完成绑定</InfoHint>
               </span>
             )}
           </div>
@@ -321,29 +315,30 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
             className="aspect-square h-auto w-full max-w-[13rem] text-foreground sm:max-w-[13.5rem]"
             dangerouslySetInnerHTML={{ __html: qrSvg }}
           />
-          <p className="text-sm text-muted-foreground">请用手机 QQ 扫码，打开机器人名片加为好友</p>
-          <p className="text-xs text-muted-foreground">加完好友后发任意一句话，即自动登记为默认接收人（约 5 分钟内生效）</p>
+          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+            <span>用手机 QQ 扫码加好友</span>
+            <InfoHint label="加好友说明">
+              加完发任意一句话即登记为默认接收人（约 5 分钟内生效）；也可以在手机 QQ 里搜索「{bot.name || "机器人昵称"}」添加。二维码内容只含加好友链接，不含 AppSecret
+            </InfoHint>
+          </div>
           <div className="flex w-full flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.shareUrl, "加好友链接")}>
               <Copy className="mr-1 h-3 w-3" />
-              复制加好友链接
+              加好友链接
             </Button>
             {bot.uin && (
               <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.uin!, "机器人 QQ 号")}>
                 <Copy className="mr-1 h-3 w-3" />
-                复制 QQ 号
+                QQ 号
               </Button>
             )}
             {bot.addFriendLink && (
               <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.addFriendLink!, "名片 scheme 链接")}>
                 <Copy className="mr-1 h-3 w-3" />
-                复制名片链接
+                名片链接
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            也可以在手机 QQ 里搜索「{bot.name || "机器人昵称"}」添加；二维码内容只含加好友链接，不含 AppSecret
-          </p>
         </div>
       )}
 
@@ -352,13 +347,13 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         name="chatId"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>接收人 openid（可选）</FormLabel>
+            <div className="flex items-center gap-1">
+              <FormLabel>接收人 openid（可选）</FormLabel>
+              <InfoHint label="接收人 openid">填用户的 user_openid（一串字符），不是 QQ 号</InfoHint>
+            </div>
             <FormControl>
               <Input placeholder="留空则发给绑定的默认接收人" className="font-mono" {...field} />
             </FormControl>
-            <p className="text-sm text-muted-foreground">
-              填用户的 user_openid（一串字符，不是 QQ 号）；留空则发给扫码加好友并发过消息的那个人
-            </p>
             <FormMessage />
           </FormItem>
         )}

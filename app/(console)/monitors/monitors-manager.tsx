@@ -183,7 +183,7 @@ export function MonitorsManager({
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <Link href="/admin/monitors/heartbeats" className="text-sm text-kumo-link hover:underline">
+        <Link href="/monitors/heartbeats" className="text-sm text-kumo-link hover:underline">
           心跳监控 →
         </Link>
         <Button size="sm" onClick={openCreate}>新建监控</Button>

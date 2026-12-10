@@ -2,16 +2,31 @@ import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 
+const CONSOLE_PREFIXES = [
+  "/endpoints",
+  "/channels",
+  "/monitors",
+  "/schedules",
+  "/integrations",
+]
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  if (pathname.startsWith("/moe")) {
+  if (/^\/(?:moe|admin)(?:\/|$)/.test(pathname)) {
     const url = request.nextUrl.clone()
-    url.pathname = pathname.replace(/^\/moe/, "/admin") || "/admin"
-    return NextResponse.redirect(url)
+    url.pathname = pathname.replace(/^\/(?:moe|admin)/, "") || "/endpoints"
+    return NextResponse.redirect(url, { status: 301 })
   }
 
   const session = await auth()
+
+  if (pathname === "/") {
+    return NextResponse.redirect(
+      new URL(session ? "/endpoints" : "/login", request.url),
+      { status: 302 },
+    )
+  }
 
   if (pathname.startsWith("/api/")) {
     const protectedApis = [
@@ -28,19 +43,21 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (pathname.startsWith("/admin")) {
-    if (!session) {
-      const loginUrl = new URL("/login", request.url)
-      loginUrl.searchParams.set("callbackUrl", pathname)
-      return NextResponse.redirect(loginUrl)
-    }
+  const isConsoleRoute = CONSOLE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+  )
+
+  if (isConsoleRoute && !session) {
+    const loginUrl = new URL("/login", request.url)
+    loginUrl.searchParams.set("callbackUrl", pathname)
+    return NextResponse.redirect(loginUrl)
   }
 
   if (
     session &&
     (pathname === "/login" || pathname === "/register")
   ) {
-    return NextResponse.redirect(new URL("/admin/endpoints", request.url))
+    return NextResponse.redirect(new URL("/endpoints", request.url))
   }
 
   return NextResponse.next()
@@ -48,12 +65,18 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/moe/:path*",
+    "/admin/:path*",
     "/api/channels/:path*",
     "/api/endpoint-groups/:path*",
     "/api/endpoints/:path*",
     "/api/weixin/:path*",
-    "/admin/:path*",
+    "/endpoints/:path*",
+    "/channels/:path*",
+    "/monitors/:path*",
+    "/schedules/:path*",
+    "/integrations/:path*",
     "/login",
     "/register",
   ],

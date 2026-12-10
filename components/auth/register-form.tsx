@@ -67,7 +67,7 @@ export function RegisterForm(props: React.HTMLAttributes<HTMLDivElement>) {
         description: "正在跳转...",
       });
 
-      router.push("/admin/endpoints");
+      router.push("/endpoints");
       router.refresh();
     } catch (error) {
       toast({

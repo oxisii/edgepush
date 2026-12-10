@@ -25,7 +25,7 @@ export function buildOpushPayload(
   }
 
   if (payload.title === undefined) {
-    payload.title = "EdgePush 通知"
+    payload.title = "OnPush 通知"
   }
 
   let body = ""

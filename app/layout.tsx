@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "OnPush",
-  description: "基于 Cloudflare 的消息推送服务，支持钉钉、企业微信、个人微信、Telegram、Discord 等多种渠道。",
+  description: "基于 Cloudflare 的消息推送服务，支持钉钉、企业微信、个人微信、Telegram、Discord 等多种通知渠道。",
 };
 
 export const viewport = {

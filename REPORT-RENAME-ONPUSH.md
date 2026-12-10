@@ -39,4 +39,21 @@
 - 仓库改名已由协调员完成；机密 `PROJECT_NAME` / `D1_DATABASE_NAME` 须部署前在 GitHub Settings 核对
 - 本地预览（OpenNext preview）下 middleware 隔离环境无法解析会话 cookie，已登录分支改在本地 `next dev`（带 Cloudflare bindings）下实测通过
 
+## 第 2 轮追加（同分支、同 PR #5）
+
+- rebase：`git rebase origin/main` 到 `e5a8c8c`（Merge PR #4）。`53d25dd` 因与 `cf8ab31` 内容完全相同被判定为 previously applied 空提交自动丢弃（`git rebase --skip` 等价结果）；`git diff origin/main --stat` 中已无 `workers/index.ts`，5 分钟 cron 里 `runMinuteSweep` 兜底调用及既有注释原样保留（来自 main 的 `cf8ab31`）
+- 头像移到侧栏底部（仅 PC 端 lg+）：`components/shell/app-shell.tsx` 顶栏 `UserNav` 外层加 `lg:hidden`（移动端顶栏头像不变），侧栏 `</nav>` 后加 `shell-user hidden lg:block` 的 `UserNav variant="sidebar"`；`app/globals.css` 新增 `.shell-user` 基础样式与折叠态（`html[data-sidebar="collapsed"]`）下隐藏用户名、按钮居中。移动端抽屉（同一 aside）不新增头像，结构与改前一致。菜单/登出行为未动（同一 `UserNav` 组件）
+- 用户可见文案「渠道」→「通知渠道」清单（13 文件）：`components/shell/nav.ts` 导航 label；`app/(console)/channels/page.tsx` 页标题；`app/layout.tsx` metadata description；`components/channel-dialog.tsx`（toast 已更新/已创建、对话框标题与描述、名称 placeholder、类型 placeholder）；`components/channel-table.tsx`（禁用 toast、搜索 placeholder、空状态、无匹配行、删除确认）；`components/channel-form/weixin-fields.tsx`（3 条 toast）；`components/endpoint-dialog.tsx`（渠道 label、2 处 placeholder）；`components/endpoint-table.tsx`（空状态描述、表头）；`lib/channels/test-payload.ts` 测试推送文案；`lib/channels/cloudmail-webhook.ts` 示例文案；`lib/db/schema/endpoints.ts` 校验错误文案
+- 刻意保留：代码标识符（`channelId`/`channels` 等）、路由 `/channels`、API `/api/channels`、D1 表名、`source: "edgepush"` 机器字段、全部代码注释（`app/api/channels/*`、`channel-form/index.tsx`、`lib/channels/index.ts` 中的「渠道」注释）
+- 验证结果（第 1 轮验证全部重跑）：
+  - `npx tsc --noEmit`：通过（0 错误）
+  - `pnpm build`：通过；路由表无 `/admin`、`/moe`
+  - `pnpm lint`：通过（仍只有既有 1 个无关警告）
+  - 未登录（`next dev` port 3100，临时随机 `AUTH_SECRET` 写入 `.env.local` 验证，验证后已清空回 0 字节）：`/` → 302 `/login`；`/endpoints`、`/channels`、`/monitors`、`/monitors/heartbeats`、`/schedules`、`/integrations` → 307 `/login?callbackUrl=...`；`/login`、`/register`、`/status` → 200；`/admin`、`/admin/endpoints` → 301 `/endpoints`，`/admin/channels` → 301 `/channels`，`/moe` → 301 `/endpoints`，`/moe/channels` → 301 `/channels`（不经过 `/admin`）；`POST /api/push/:id`、`GET /:key/:title/:body`、`GET /hb/:id` 未知 id 均返回处理器 JSON 404（`接口不存在`）
+  - 已登录（注册测试账号 `r2tester` 取 session cookie）：`/` → 302 `/endpoints`；`/endpoints`、`/channels`、`/monitors`、`/monitors/heartbeats`、`/schedules`、`/integrations`、`/status` 逐个 200；`/login`、`/register` → 307 `/endpoints`
+  - 头像 HTML 检查（已登录 `/channels`）：侧栏 `</nav>` 后 `shell-user hidden lg:block` 内含头像 + 用户名 markup；顶栏头像仅存在于 `shrink-0 lg:hidden` 包裹中（lg+ 由 CSS 隐藏，移动端顶栏头像保留）；移动端抽屉无新增头像
+  - 文案 HTML 检查：`/channels`、`/endpoints`、`/monitors`、`/schedules`、`/integrations`、`/status` 渲染 HTML 均含「通知渠道」（侧栏导航等），无单独「渠道」二字，无 `EdgePush`，含 `OnPush`；`/api/channels` 返回 200
+  - `workers/index.ts` 5 分钟 cron 中 `runMinuteSweep` 兜底仍在
+- 未合 main、未部署；未动 `feat/opush-phase1`；机密 `PROJECT_NAME` / `D1_DATABASE_NAME` 仍未核实，留待部署前核对
+
 DONE

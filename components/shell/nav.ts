@@ -73,7 +73,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: "system",
     label: "系统",
     items: [
-      { key: "channels", label: "渠道", href: "/channels", icon: LayoutGrid },
+      { key: "channels", label: "通知渠道", href: "/channels", icon: LayoutGrid },
     ],
   },
 ]

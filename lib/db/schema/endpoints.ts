@@ -29,7 +29,7 @@ export const insertEndpointSchema = createInsertSchema(endpoints).extend({
   name: z.string().min(1, "名称不能为空").max(50, "名称不能超过50个字符"),
   userId: z.string().optional(),
   id: z.string().optional(),
-  channelId: z.string().min(1, "请选择推送渠道"),
+  channelId: z.string().min(1, "请选择推送通知渠道"),
   rule: z.string().min(1, "消息模版不能为空"),
 })
 

@@ -104,8 +104,8 @@ export function ChannelTable({ channels }: ChannelTableProps) {
   const handleTest = async (channel: Channel) => {
     if (channel.status !== "active") {
       toast({
-        title: "渠道已禁用",
-        description: "请启用渠道后再测试推送",
+        title: "通知渠道已禁用",
+        description: "请启用通知渠道后再测试推送",
         variant: "destructive",
       })
       return
@@ -121,7 +121,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
         title: "测试推送失败",
         description:
           code === "weixin_context_missing"
-            ? "个人微信会话尚未就绪，请让收件人先发一条消息并在渠道编辑页刷新会话"
+            ? "个人微信会话尚未就绪，请让收件人先发一条消息并在通知渠道编辑页刷新会话"
             : error instanceof Error
               ? error.message
               : "请稍后重试",
@@ -136,7 +136,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
     <div className="space-y-4">
       <div className="kumo-toolbar">
         <Input
-          placeholder="搜索渠道..."
+          placeholder="搜索通知渠道..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="h-9 w-full rounded-full sm:max-w-sm"
@@ -149,8 +149,8 @@ export function ChannelTable({ channels }: ChannelTableProps) {
       {filteredChannels.length === 0 && !searchQuery ? (
         <EmptyScreen
           icon={<LayoutGrid className="h-5 w-5" />}
-          headline="还没有渠道"
-          description="先添加一个推送渠道，之后就可以为它创建接口"
+          headline="还没有通知渠道"
+          description="先添加一个推送通知渠道，之后就可以为它创建接口"
         />
       ) : (
       <TablePanel minWidthClass="min-w-[32rem]">
@@ -168,7 +168,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
             {filteredChannels.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                  未找到匹配的渠道
+                  未找到匹配的通知渠道
                 </TableCell>
               </TableRow>
             ) : (
@@ -228,7 +228,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除渠道 {channelToDelete?.name} 吗？此操作无法撤销
+              确定要删除通知渠道 {channelToDelete?.name} 吗？此操作无法撤销
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

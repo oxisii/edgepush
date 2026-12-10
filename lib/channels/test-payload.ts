@@ -2,7 +2,7 @@ import { CHANNEL_TYPES, type ChannelType } from "./index"
 
 export function formatChannelTestText(channelName: string): string {
   const time = new Date().toLocaleString("zh-CN", { hour12: false })
-  return `OnPush 渠道连通性测试\n渠道：${channelName}\n时间：${time}`
+  return `OnPush 通知渠道连通性测试\n通知渠道：${channelName}\n时间：${time}`
 }
 
 export function buildChannelTestMessage(

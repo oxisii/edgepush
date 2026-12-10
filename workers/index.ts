@@ -1,14 +1,36 @@
 // @ts-ignore generated at OpenNext build time
 import { default as handler } from "../.open-next/worker.js"
+import { drizzle } from "drizzle-orm/d1"
+import * as schema from "../lib/db/schema"
 import { pollWeixinChannels } from "../lib/weixin/poll"
+import { runMonitorSweep, runMinuteSweep } from "../lib/monitors/run"
 
 export default {
   fetch: handler.fetch,
 
-  async scheduled(_controller: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
+  async scheduled(controller: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
+    const db = drizzle(env.DB, { schema })
+    const cron = controller.cron
+
+    // 每分钟：pending 复查 + 心跳到期检查 + 到点定时推送
+    if (cron === "* * * * *") {
+      ctx.waitUntil(
+        runMinuteSweep(db).catch((error) => {
+          console.warn("minute sweep failed", error)
+        }),
+      )
+      return
+    }
+
+    // 每 5 分钟：监控巡检 + 证书/域名到期 + 个人微信轮询
     ctx.waitUntil(
       pollWeixinChannels(env).catch((error) => {
         console.warn("weixin scheduled poll failed", error)
+      }),
+    )
+    ctx.waitUntil(
+      runMonitorSweep(db).catch((error) => {
+        console.warn("monitor sweep failed", error)
       }),
     )
   },

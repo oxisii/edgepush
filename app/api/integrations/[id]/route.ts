@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from "next/server"
+import { and, eq } from "drizzle-orm"
+import { getDb } from "@/lib/db"
+import { integrations } from "@/lib/db/schema/integrations"
+import { requireUserId } from "@/lib/api-auth"
+import { generateId } from "@/lib/utils"
+import { z } from "zod"
+
+const patchSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  secret: z.string().min(8).optional(),
+  rotateSecret: z.boolean().optional(),
+  targetType: z.enum(["endpoint", "group"]).optional(),
+  targetId: z.string().min(1).optional(),
+  rule: z.string().nullable().optional(),
+  isActive: z.boolean().optional(),
+})
+
+async function owned(userId: string, id: string) {
+  const db = getDb()
+  return db.query.integrations.findFirst({
+    where: and(eq(integrations.id, id), eq(integrations.userId, userId)),
+  })
+}
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const userId = await requireUserId()
+  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const { id } = await params
+  const row = await owned(userId, id)
+  if (!row) return NextResponse.json({ error: "集成不存在" }, { status: 404 })
+  return NextResponse.json(row)
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const userId = await requireUserId()
+  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const { id } = await params
+  const row = await owned(userId, id)
+  if (!row) return NextResponse.json({ error: "集成不存在" }, { status: 404 })
+  try {
+    const parsed = patchSchema.parse(await request.json())
+    const db = getDb()
+    const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
+    if (parsed.name !== undefined) updates.name = parsed.name
+    if (parsed.targetType !== undefined) updates.targetType = parsed.targetType
+    if (parsed.targetId !== undefined) updates.targetId = parsed.targetId
+    if (parsed.rule !== undefined) updates.rule = parsed.rule
+    if (parsed.isActive !== undefined) updates.isActive = parsed.isActive
+    if (parsed.rotateSecret) updates.secret = generateId() + generateId()
+    else if (parsed.secret !== undefined) updates.secret = parsed.secret
+    await db.update(integrations).set(updates).where(eq(integrations.id, id))
+    return NextResponse.json(await owned(userId, id))
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })
+    }
+    console.error("[INTEGRATIONS_PATCH]", error)
+    return NextResponse.json({ error: "更新失败" }, { status: 500 })
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const userId = await requireUserId()
+  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const { id } = await params
+  const row = await owned(userId, id)
+  if (!row) return NextResponse.json({ error: "集成不存在" }, { status: 404 })
+  const db = getDb()
+  await db.delete(integrations).where(eq(integrations.id, id))
+  return NextResponse.json({ ok: true })
+}

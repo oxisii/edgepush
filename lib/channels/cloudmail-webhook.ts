@@ -1,7 +1,7 @@
 import type { MessageTemplate } from "./base"
 import type { ChannelType } from "./index"
 
-/** Cloud Mail 收到新邮件后 POST 到 EdgePush 的 JSON 字段（mail-worker webhook-service） */
+/** Cloud Mail 收到新邮件后 POST 到 OnPush 的 JSON 字段（mail-worker webhook-service） */
 export const CLOUDMAIL_WEBHOOK_BODY_FIELDS = [
   "emailId",
   "sendEmail",
@@ -218,7 +218,7 @@ export const CLOUDMAIL_WEBHOOK_EXAMPLE_BODY: Record<string, string> = {
   toEmail: "you@yourdomain.com",
   toName: "",
   subject: "Cloud Mail 测试邮件",
-  text: "这是纯文本正文，EdgePush 会按模板推送到渠道。",
+  text: "这是纯文本正文，OnPush 会按模板推送到通知渠道。",
   content: "<p>HTML 正文</p>",
   code: "123456",
   createTime: "2026-10-02 12:00:00",

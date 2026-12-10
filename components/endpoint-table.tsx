@@ -207,7 +207,7 @@ export function EndpointTable({
         <EmptyScreen
           icon={<KeyRound className="h-5 w-5" />}
           headline="还没有接口"
-          description="先创建一个推送接口，配好渠道和消息模板后就能发请求"
+          description="先创建一个推送接口，配好通知渠道和消息模板后就能发请求"
         />
       ) : (
       <TablePanel minWidthClass="min-w-[42rem]">
@@ -216,7 +216,7 @@ export function EndpointTable({
               <TableHead className="w-[44px]"></TableHead>
               <TableHead className="hidden lg:table-cell">ID</TableHead>
               <TableHead>名称</TableHead>
-              <TableHead className="hidden sm:table-cell">推送渠道</TableHead>
+              <TableHead className="hidden sm:table-cell">推送通知渠道</TableHead>
               <TableHead className="hidden md:table-cell">消息模版</TableHead>
               <TableHead>状态</TableHead>
               <TableHead className="hidden lg:table-cell">创建时间</TableHead>

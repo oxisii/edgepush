@@ -1,14 +1,15 @@
-# EdgePush
+# OnPush
 
-基于 Next.js 与 Cloudflare Workers 的自托管消息推送服务。在 Web 控制台里配置推送渠道与消息模板，通过 HTTP 接口把通知发到钉钉、企业微信、个人微信、Telegram、飞书、Discord、Bark 或自定义 Webhook。
+OnPush 是自托管的多渠道推送服务，跑在你自己的 Cloudflare 账户上。基于 Next.js 与 Cloudflare Workers，在 Web 控制台里配置推送渠道与消息模板，通过 HTTP 接口把通知发到钉钉、企业微信、个人微信、Telegram、飞书、Discord、Bark 或自定义 Webhook。
 
-控制台 UI 参考 Cloudflare 控制台（Kumo）的浅色风格；管理后台路径为 `/admin`（历史路径 `/moe` 会重定向到 `/admin`）。
+控制台 UI 参考 Cloudflare 控制台（Kumo）的浅色风格；根路径 `/` 登录后直接进入控制台（`/endpoints`），历史路径 `/admin`、`/moe` 会 301 重定向到对应的新路径。
 
 ## 功能概览
 
 - 多种推送渠道与可配置消息模板（占位符 `${body.xxx}`、内置函数如 `${truncate(...)}`）
 - 推送接口：`POST /api/push/:endpointId`
 - 接口组：`POST /api/push-group/:groupId`
+- Opush 兼容地址：`POST /api/opush/:key`、`GET /:key/:title/:body`。Opush 兼容地址是指兼容 opu.sh 的推送 URL 格式，本项目与 All Right LLC 的 Opush 无关。
 - 渠道列表支持 **测试推送**，校验配置是否可用
 - GitHub OAuth 登录；数据存储在 Cloudflare D1
 
@@ -24,8 +25,8 @@
 ## 本地开发
 
 ```bash
-git clone https://github.com/edgenux/edgepush.git
-cd edgepush
+git clone https://github.com/oxisii/onpush.git
+cd onpush
 pnpm install
 cp .env.example .env
 cp wrangler.example.jsonc wrangler.jsonc
@@ -92,8 +93,8 @@ pnpm dlx tsx scripts/deploy.ts
 | `CLOUDFLARE_ACCOUNT_ID` | 是 | Cloudflare 账号 ID |
 | `AUTH_SECRET` | 是 | Session 密钥 |
 | `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET` | 是 | GitHub OAuth |
-| `D1_DATABASE_NAME` | 否 | 未设置时默认 `moepush` |
-| `PROJECT_NAME` | 否 | 未设置时默认 `moepush`（Worker 服务名） |
+| `D1_DATABASE_NAME` | 否 | 未设置时默认 `edgepush` |
+| `PROJECT_NAME` | 否 | 未设置时默认 `edgepush`（Worker 服务名） |
 | `DISABLE_REGISTER` | 否 | 设为 `true` 关闭注册 |
 
 工作流会先执行 `next build` 做类型与编译检查，再运行 `scripts/deploy.ts` 完成 D1 迁移、Secret 同步与 OpenNext 部署。
@@ -107,13 +108,13 @@ pnpm run deploy
 ### 4. Docker（可选）
 
 ```bash
-docker build -t edgepush .
+docker build -t onpush .
 docker run -d -p 3000:3000 \
   -v $(pwd)/.wrangler:/app/.wrangler \
   -e AUTH_SECRET=... \
   -e AUTH_GITHUB_ID=... \
   -e AUTH_GITHUB_SECRET=... \
-  edgepush
+  onpush
 ```
 
 Docker 镜像使用本地 D1，适合试用；生产环境推荐使用 Workers + 远程 D1。

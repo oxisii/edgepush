@@ -244,6 +244,12 @@ html[data-sidebar="collapsed"] .shell {
   padding-bottom: 12px;
 }
 
+.shell-user {
+  flex: none;
+  padding-top: 8px;
+  border-top: 1px solid oklch(var(--border));
+}
+
 .shell-section {
   display: grid;
   gap: 4px;
@@ -403,6 +409,20 @@ html[data-sidebar="collapsed"] .shell-nav-link {
   justify-content: center;
   padding-right: 0;
   padding-left: 0;
+}
+
+html[data-sidebar="collapsed"] .shell-user button {
+  justify-content: center;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+html[data-sidebar="collapsed"] .shell-user button span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
 }
 
 @media (min-width: 640px) and (max-width: 1023px) {

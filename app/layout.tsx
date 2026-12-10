@@ -17,8 +17,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EdgePush",
-  description: "基于 Cloudflare 的消息推送服务，支持钉钉、企业微信、个人微信、Telegram、Discord 等多种渠道。",
+  title: "OnPush",
+  description: "基于 Cloudflare 的消息推送服务，支持钉钉、企业微信、个人微信、Telegram、Discord 等多种通知渠道。",
 };
 
 export const viewport = {
@@ -44,7 +44,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{if(window.matchMedia('(min-width:1024px)').matches&&localStorage.getItem('edgepush-sidebar')==='collapsed'){document.documentElement.setAttribute('data-sidebar','collapsed')}}catch(e){}})();",
+              "(function(){try{if(window.matchMedia('(min-width:1024px)').matches&&localStorage.getItem('onpush-sidebar')==='collapsed'){document.documentElement.setAttribute('data-sidebar','collapsed')}}catch(e){}})();",
           }}
         />
         <AuthProvider>

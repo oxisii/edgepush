@@ -72,10 +72,10 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
       setIsPending(true)
       if (mode === "edit" && channel) {
         await updateChannel(channel.id, data)
-        toast({ description: "渠道已更新" })
+        toast({ description: "通知渠道已更新" })
       } else {
         await createChannel(data)
-        toast({ description: "渠道已创建" })
+        toast({ description: "通知渠道已创建" })
       }
       setOpen(false)
       form.reset()
@@ -108,10 +108,10 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
       <DialogContent className="max-h-[min(100dvh-1.5rem,100vh-1.5rem)] sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle>
-            {mode === "edit" ? "编辑推送渠道" : "新建推送渠道"}
+            {mode === "edit" ? "编辑推送通知渠道" : "新建推送通知渠道"}
           </DialogTitle>
           <DialogDescription>
-            {mode === "edit" ? "修改现有的推送渠道" : "添加一个新的消息推送渠道"}
+            {mode === "edit" ? "修改现有的推送通知渠道" : "添加一个新的消息推送通知渠道"}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -126,7 +126,7 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
                     <span className="text-kumo-text-danger ml-1">*</span>
                   </FormLabel>
                   <FormControl>
-                    <Input placeholder="请输入渠道名称" {...field} />
+                    <Input placeholder="请输入通知渠道名称" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -151,7 +151,7 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
                   >
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="选择渠道类型" />
+                        <SelectValue placeholder="选择通知渠道类型" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>

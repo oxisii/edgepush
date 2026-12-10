@@ -103,7 +103,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
           form.setValue("webhook", data.account.webhook, { shouldValidate: true })
           form.setValue("chatId", data.account.chatId, { shouldValidate: true })
           form.setValue("config", data.account.config)
-          toast({ title: "已连接微信", description: "请保存渠道。收件人需先给这个微信发一条消息，才能开始推送" })
+          toast({ title: "已连接微信", description: "请保存通知渠道。收件人需先给这个微信发一条消息，才能开始推送" })
           return
         }
         if (data.status === "expired" || data.status === "binded_redirect" || data.status === "verify_code_blocked") {
@@ -181,7 +181,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
 
   async function refreshSession() {
     if (!channelId) {
-      toast({ title: "请先保存渠道", description: "保存后再刷新会话" })
+      toast({ title: "请先保存通知渠道", description: "保存后再刷新会话" })
       return
     }
     setRefreshing(true)
@@ -209,7 +209,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
 
   async function sendTest() {
     if (!channelId) {
-      toast({ title: "请先保存渠道", description: "保存后再发送测试消息" })
+      toast({ title: "请先保存通知渠道", description: "保存后再发送测试消息" })
       return
     }
     setTesting(true)

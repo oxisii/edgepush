@@ -10,7 +10,7 @@ import { ShellSlotsProvider, type ShellSlots } from "@/components/shell/shell-sl
 import { UserNav } from "@/components/user-nav"
 import { cn } from "@/lib/utils"
 
-const STORAGE_KEY = "edgepush-sidebar"
+const STORAGE_KEY = "onpush-sidebar"
 
 interface AppShellProps {
   user?: {
@@ -107,7 +107,7 @@ export function AppShell({ user, children }: AppShellProps) {
         <aside id="admin-sidebar" className="shell-sidebar">
           <div className="shell-brand-row">
             <Logo
-              href="/admin/endpoints"
+              href="/endpoints"
               className="shell-brand"
               title={collapsed ? "展开侧栏" : undefined}
               onClick={onBrandClick}
@@ -149,6 +149,11 @@ export function AppShell({ user, children }: AppShellProps) {
               </div>
             ))}
           </nav>
+          {user ? (
+            <div className="shell-user hidden lg:block">
+              <UserNav user={user} variant="sidebar" />
+            </div>
+          ) : null}
         </aside>
         <div className="shell-main">
           <header className="shell-topbar">
@@ -165,7 +170,7 @@ export function AppShell({ user, children }: AppShellProps) {
             <div ref={setTitleSlot} className="shell-title" />
             <div ref={setActionsSlot} className="shell-topbar-actions" />
             {user ? (
-              <div className="shrink-0">
+              <div className="shrink-0 lg:hidden">
                 <UserNav user={user} />
               </div>
             ) : null}

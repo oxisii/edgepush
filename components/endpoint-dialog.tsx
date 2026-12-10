@@ -166,7 +166,7 @@ export function EndpointDialog({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        推送渠道
+                        推送通知渠道
                         <span className="text-kumo-text-danger ml-1">*</span>
                       </FormLabel>
                       <Select 
@@ -179,7 +179,7 @@ export function EndpointDialog({
                       >
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="选择推送渠道" />
+                            <SelectValue placeholder="选择推送通知渠道" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -247,7 +247,7 @@ export function EndpointDialog({
                     {!selectedChannelType && (
                       <FormControl>
                         <Textarea 
-                          placeholder="请先选择推送渠道"
+                          placeholder="请先选择推送通知渠道"
                           className="font-mono resize-none h-32"
                           disabled
                           {...field} 

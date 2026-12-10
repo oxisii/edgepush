@@ -23,7 +23,7 @@ export default async function ChannelsPage() {
 
   return (
     <div>
-      <PageHeader title="渠道" />
+      <PageHeader title="通知渠道" />
       <ChannelTable channels={channelList as Channel[]} />
     </div>
   )

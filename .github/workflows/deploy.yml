@@ -48,16 +48,16 @@ jobs:
 
       - name: Resolve Worker and D1 names
         run: |
-          # Empty repo secrets fall back to production defaults (Worker/D1 name `moepush`).
+          # Empty repo secrets fall back to production defaults (Worker/D1 name `edgepush`).
           if [ -n "${{ secrets.D1_DATABASE_NAME }}" ]; then
             echo "D1_DATABASE_NAME=${{ secrets.D1_DATABASE_NAME }}" >> "$GITHUB_ENV"
           else
-            echo "D1_DATABASE_NAME=moepush" >> "$GITHUB_ENV"
+            echo "D1_DATABASE_NAME=edgepush" >> "$GITHUB_ENV"
           fi
           if [ -n "${{ secrets.PROJECT_NAME }}" ]; then
             echo "PROJECT_NAME=${{ secrets.PROJECT_NAME }}" >> "$GITHUB_ENV"
           else
-            echo "PROJECT_NAME=moepush" >> "$GITHUB_ENV"
+            echo "PROJECT_NAME=edgepush" >> "$GITHUB_ENV"
           fi
           echo "Worker and D1 names written to GITHUB_ENV for deploy step."
 

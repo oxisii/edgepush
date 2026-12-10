@@ -2,9 +2,9 @@ import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
-// Product name is EdgePush; production may still use Worker/D1 names like `moepush`.
-const dbName = process.env.D1_DATABASE_NAME || 'moepush';
-const projectName = process.env.PROJECT_NAME || 'moepush';
+// Product name is OnPush; production uses Worker/D1 name `edgepush`.
+const dbName = process.env.D1_DATABASE_NAME || 'edgepush';
+const projectName = process.env.PROJECT_NAME || 'edgepush';
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || '0a3ca4bc9d23a793826b69bcce206ad8';
 const wranglerConfigPath = path.resolve('wrangler.jsonc');
 

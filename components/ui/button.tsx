@@ -10,13 +10,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-kumo-brand-hover",
+          "bg-primary text-primary-foreground hover:bg-kumo-brand-hover dark:disabled:opacity-100 dark:disabled:bg-secondary dark:disabled:text-muted-foreground dark:disabled:ring-1 dark:disabled:ring-kumo-hairline",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-kumo-text-danger",
+          "bg-destructive text-destructive-foreground hover:bg-kumo-text-danger dark:disabled:opacity-100 dark:disabled:bg-secondary dark:disabled:text-muted-foreground",
         outline:
-          "border border-kumo-hairline bg-kumo-base text-foreground hover:bg-kumo-fill-hover",
+          "border border-kumo-hairline bg-kumo-base text-foreground hover:bg-kumo-fill-hover dark:disabled:opacity-100 dark:disabled:bg-kumo-recessed dark:disabled:text-muted-foreground",
         secondary:
-          "border border-kumo-hairline bg-kumo-base text-foreground hover:bg-kumo-fill-hover",
+          "border border-kumo-hairline bg-kumo-base text-foreground hover:bg-kumo-fill-hover dark:disabled:opacity-100 dark:disabled:bg-kumo-recessed dark:disabled:text-muted-foreground",
         ghost: "text-foreground hover:bg-kumo-fill-hover",
         link: "text-kumo-link font-medium underline-offset-4 hover:underline",
       },

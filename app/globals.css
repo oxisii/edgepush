@@ -58,6 +58,7 @@
     --kumo-danger-tint: 93.6% 0.032 17.7;
     --kumo-info-tint: 93.2% 0.032 255.6;
     --kumo-focus: 15% 0 0;
+    --kumo-scrim: oklch(15% 0 0 / 0.4);
     --shell-nav: 37% 0.01 286;
 
     --chart-1: 57.72% 0.2324 260;
@@ -75,9 +76,9 @@
     --card-foreground: 96% 0.004 286;
     --popover: 21% 0.006 286;
     --popover-foreground: 96% 0.004 286;
-    --primary: 96% 0 0;
-    --primary-foreground: 16% 0 0;
-    --secondary: 26% 0.006 286;
+    --primary: 42% 0 0;
+    --primary-foreground: 98% 0 0;
+    --secondary: 32% 0.006 286;
     --secondary-foreground: 96% 0 0;
     --muted: 26% 0.006 286;
     --muted-foreground: 74% 0.006 286;
@@ -85,8 +86,8 @@
     --accent-foreground: 96% 0 0;
     --destructive: 65% 0.2 25;
     --destructive-foreground: 100% 0 0;
-    --border: 32% 0.008 286;
-    --input: 32% 0.008 286;
+    --border: 46% 0.008 286;
+    --input: 46% 0.008 286;
     --ring: 82% 0 0;
     --sidebar: 14.5% 0.006 286;
     --sidebar-foreground: 96% 0.004 286;
@@ -98,8 +99,8 @@
     --kumo-tint: 24% 0.006 286;
     --kumo-fill: 30% 0.008 286;
     --kumo-fill-hover: 28% 0.01 286;
-    --kumo-brand: 96% 0 0;
-    --kumo-brand-hover: 100% 0 0;
+    --kumo-brand: 42% 0 0;
+    --kumo-brand-hover: 48% 0 0;
     --kumo-text-strong: 96% 0 0;
     --kumo-text-link: 86% 0.04 250;
     --kumo-text-success: 78% 0.13 163;
@@ -109,6 +110,7 @@
     --kumo-danger-tint: 32% 0.06 25;
     --kumo-info-tint: 30% 0.05 255;
     --kumo-focus: 86% 0 0;
+    --kumo-scrim: oklch(10% 0.005 286 / 0.75);
     --shell-nav: 78% 0.008 286;
     --chart-1: 70% 0.16 260;
     --chart-2: 74% 0.006 286;

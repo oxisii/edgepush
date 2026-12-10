@@ -8,6 +8,7 @@ const CONSOLE_PREFIXES = [
   "/monitors",
   "/schedules",
   "/integrations",
+  "/mcp-keys",
 ]
 
 export async function middleware(request: NextRequest) {
@@ -77,6 +78,7 @@ export const config = {
     "/monitors/:path*",
     "/schedules/:path*",
     "/integrations/:path*",
+    "/mcp-keys/:path*",
     "/login",
     "/register",
   ],

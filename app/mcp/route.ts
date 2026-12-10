@@ -1,0 +1,56 @@
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
+import { getDb } from "@/lib/db"
+import { verifyMcpKey } from "@/lib/mcp/keys"
+import { createMcpServer } from "@/lib/mcp/server"
+
+export const dynamic = "force-dynamic"
+
+function unauthorized(): Response {
+  return new Response(JSON.stringify({ error: "unauthorized" }), {
+    status: 401,
+    headers: { "content-type": "application/json" },
+  })
+}
+
+export async function POST(req: Request) {
+  const header = req.headers.get("authorization") ?? ""
+  const key = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : ""
+  if (!key) return unauthorized()
+
+  const db = getDb()
+  const record = await verifyMcpKey(db, key)
+  if (!record) return unauthorized()
+
+  const server = await createMcpServer(db, record.tier)
+  if (!server) {
+    return new Response(JSON.stringify({ error: "no user" }), {
+      status: 500,
+      headers: { "content-type": "application/json" },
+    })
+  }
+
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  })
+  await server.connect(transport)
+  try {
+    return await transport.handleRequest(req)
+  } finally {
+    await transport.close().catch(() => undefined)
+  }
+}
+
+export async function GET() {
+  return new Response(JSON.stringify({ error: "method not allowed" }), {
+    status: 405,
+    headers: { "content-type": "application/json", allow: "POST" },
+  })
+}
+
+export async function DELETE() {
+  return new Response(JSON.stringify({ error: "method not allowed" }), {
+    status: 405,
+    headers: { "content-type": "application/json", allow: "POST" },
+  })
+}

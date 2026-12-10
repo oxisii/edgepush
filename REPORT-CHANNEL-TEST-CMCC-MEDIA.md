@@ -96,6 +96,12 @@ DO 经 WebSocket 发出的帧：
 - 每通道只发一条测试消息的口径不变；本次只动 CMCC 一个用例，钉钉 / 企业微信 / Telegram / 飞书 / Discord / Bark / Webhook / 个人微信均未改。
 - 文案仍以 `OnPush 测试：通知渠道连通性` 开头，带通道名与 SGT 时间，可识别为测试；未写「原 EdgePush」，未新增注释。
 
+## 合入、部署与线上复验
+
+- PR #30 已合入 main，合并提交 `81ee558`。
+- Deploy run `48592183366` success（head `81ee558`，Typecheck and build、Deploy via scripts/deploy.ts 均通过）。
+- 线上（`push.outtw.com`）复验：`/` 302 跳登录、`/channels` 307、`POST /api/channels/:id/test` 未登录 401；测试消息用的资产 `https://push.outtw.com/onpush-logo.png` 线上 HTTP 200、`image/png`、5962 字节，与本地核到的同一份。
+
 ## 缺口
 
 - 线上真实渲染未验：需要在真实 CMCC 通道上点一次「测试」，看手机上收到的是图片 + 说明文字。这一步要 Roye 来做，引擎侧没有生产 CMCC key。

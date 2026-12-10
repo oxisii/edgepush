@@ -137,13 +137,17 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
           ? "已连接，等待鉴权"
           : "未连接"
 
+  const lastError =
+    status?.lastError && !(status.hasRecipient && status.lastError.startsWith("尚无默认接收人"))
+      ? status.lastError
+      : null
+
   return (
     <>
       <div className="flex items-center gap-1 text-sm font-medium">
         中国移动新消息 ClawBot
-        <InfoHint label="说明">
-          每个 CMCC 通道使用自己的 CMCC_API_KEY，一个通道对应一个独立的网关连接（各自连接中国移动、各自保存接收人与入站消息）。同一个 key 配置到多个通道时各自独立连接；不同 key 彻底分开。发送经该通道专属的 CMCC_GATEWAY Durable Object 走中国移动 WebSocket
-        </InfoHint>
+        <span className="font-normal text-muted-foreground">每个通道用自己的 CMCC_API_KEY 和独立连接</span>
+        <InfoHint label="说明">接收人、入站消息也按通道各自保存，互不影响</InfoHint>
       </div>
 
       <FormField
@@ -201,8 +205,8 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
               ? `${status.recipient.id}（${status.recipient.source === "inbound" ? "最近入站发送方" : status.recipient.source}）`
               : "尚未识别，留空接收人时将发给最近一次入站发送方"}
           </span>
-          {status.lastError && (
-            <span className="ml-2 text-kumo-text-danger">最近错误：{status.lastError}</span>
+          {lastError && (
+            <span className="ml-2 text-kumo-text-danger">最近错误：{lastError}</span>
           )}
         </div>
       )}
@@ -212,15 +216,13 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
         name="chatId"
         render={({ field }) => (
           <FormItem>
-            <div className="flex items-center gap-1">
-              <FormLabel>接收人（可选）</FormLabel>
-              <InfoHint label="接收人">
-                留空时默认发送给最近一次给该 ClawBot 发消息的发送方；填写后优先发给该接收人
-              </InfoHint>
-            </div>
+            <FormLabel>接收人（可选）</FormLabel>
             <FormControl>
-              <Input placeholder="留空则使用最近一次入站发送方" className="font-mono" {...field} />
+              <Input placeholder="留空则发给最近一次入站发送方" className="font-mono" {...field} />
             </FormControl>
+            <p className="text-sm text-muted-foreground">
+              填「默认接收人」显示的那串发送方标识（一串字符，不是手机号）；留空则发给最近一次给该 ClawBot 发消息的发送方
+            </p>
             <FormMessage />
           </FormItem>
         )}

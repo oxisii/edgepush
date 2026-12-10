@@ -58,12 +58,63 @@
     --kumo-danger-tint: 93.6% 0.032 17.7;
     --kumo-info-tint: 93.2% 0.032 255.6;
     --kumo-focus: 15% 0 0;
+    --shell-nav: 37% 0.01 286;
 
     --chart-1: 57.72% 0.2324 260;
     --chart-2: 55.6% 0 0;
     --chart-3: 81.5% 0.197 76;
     --chart-4: 59.6% 0.145 163.225;
     --chart-5: 93.5% 0 0;
+  }
+
+  html[data-mode="dark"] {
+    color-scheme: dark;
+    --background: 16% 0.006 286;
+    --foreground: 96% 0.004 286;
+    --card: 21% 0.006 286;
+    --card-foreground: 96% 0.004 286;
+    --popover: 21% 0.006 286;
+    --popover-foreground: 96% 0.004 286;
+    --primary: 96% 0 0;
+    --primary-foreground: 16% 0 0;
+    --secondary: 26% 0.006 286;
+    --secondary-foreground: 96% 0 0;
+    --muted: 26% 0.006 286;
+    --muted-foreground: 74% 0.006 286;
+    --accent: 28% 0.008 286;
+    --accent-foreground: 96% 0 0;
+    --destructive: 65% 0.2 25;
+    --destructive-foreground: 100% 0 0;
+    --border: 32% 0.008 286;
+    --input: 32% 0.008 286;
+    --ring: 82% 0 0;
+    --sidebar: 14.5% 0.006 286;
+    --sidebar-foreground: 96% 0.004 286;
+    --sidebar-active: 28% 0.01 286;
+    --canvas: 13% 0.005 286;
+    --kumo-base: 18% 0.006 286;
+    --kumo-elevated: 22% 0.006 286;
+    --kumo-recessed: 14% 0.006 286;
+    --kumo-tint: 24% 0.006 286;
+    --kumo-fill: 30% 0.008 286;
+    --kumo-fill-hover: 28% 0.01 286;
+    --kumo-brand: 96% 0 0;
+    --kumo-brand-hover: 100% 0 0;
+    --kumo-text-strong: 96% 0 0;
+    --kumo-text-link: 86% 0.04 250;
+    --kumo-text-success: 78% 0.13 163;
+    --kumo-text-danger: 78% 0.14 25;
+    --kumo-success: 70% 0.14 163;
+    --kumo-success-tint: 30% 0.05 163;
+    --kumo-danger-tint: 32% 0.06 25;
+    --kumo-info-tint: 30% 0.05 255;
+    --kumo-focus: 86% 0 0;
+    --shell-nav: 78% 0.008 286;
+    --chart-1: 70% 0.16 260;
+    --chart-2: 74% 0.006 286;
+    --chart-3: 82% 0.16 76;
+    --chart-4: 74% 0.13 163;
+    --chart-5: 32% 0.008 286;
   }
 }
 
@@ -157,6 +208,27 @@
     border-color: oklch(68.5% 0.169 237.323 / 0.25);
     color: oklch(42.4% 0.199 265.638);
   }
+}
+
+html[data-mode="dark"] .kumo-panel {
+  border-color: oklch(var(--border));
+  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.35);
+}
+
+html[data-mode="dark"] .kumo-badge-success {
+  background: oklch(32% 0.05 163 / 0.75);
+  color: oklch(82% 0.12 163);
+}
+
+html[data-mode="dark"] .kumo-badge-neutral {
+  background: oklch(30% 0.006 286);
+  color: oklch(78% 0.006 286);
+}
+
+html[data-mode="dark"] .kumo-callout {
+  background: oklch(28% 0.04 255 / 0.55);
+  border-color: oklch(55% 0.1 250 / 0.45);
+  color: oklch(88% 0.05 250);
 }
 
 @layer utilities {
@@ -264,6 +336,30 @@ html[data-sidebar="collapsed"] .shell {
   border-top: 1px solid oklch(var(--border));
 }
 
+.shell-account {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shell-account-menu {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.shell-logout {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  flex: none;
+  padding: 0;
+  color: oklch(var(--muted-foreground));
+}
+
+.shell-logout:hover {
+  color: oklch(var(--foreground));
+}
+
 .shell-section {
   display: grid;
   gap: 4px;
@@ -284,7 +380,7 @@ html[data-sidebar="collapsed"] .shell {
   min-height: 40px;
   padding: 8px 12px;
   overflow: hidden;
-  color: oklch(37% 0.01 286);
+  color: oklch(var(--shell-nav));
   text-decoration: none;
   border-radius: 10px;
 }
@@ -440,13 +536,23 @@ html[data-sidebar="collapsed"] .shell-nav-link {
   padding-left: 0;
 }
 
-html[data-sidebar="collapsed"] .shell-user button {
+html[data-sidebar="collapsed"] .shell-account {
+  flex-direction: column;
+  align-items: center;
+}
+
+html[data-sidebar="collapsed"] .shell-account-menu {
+  flex: none;
+  width: 40px;
+}
+
+html[data-sidebar="collapsed"] .shell-account-btn {
   justify-content: center;
   padding-right: 0;
   padding-left: 0;
 }
 
-html[data-sidebar="collapsed"] .shell-user button span {
+html[data-sidebar="collapsed"] .shell-account-name {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -484,6 +590,30 @@ html[data-sidebar="collapsed"] .shell-user button span {
 
   .shell-brand .logo-square {
     display: block;
+  }
+
+  .shell-account {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .shell-account-menu {
+    flex: none;
+    width: 40px;
+  }
+
+  .shell-account-btn {
+    justify-content: center;
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .shell-account-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
   }
 
   .shell-collapse {
@@ -608,6 +738,34 @@ html[data-sidebar="collapsed"] .shell-user button span {
   .shell-brand .logo-square,
   html[data-sidebar="collapsed"] .shell-brand .logo-square {
     display: none;
+  }
+
+  .shell-account,
+  html[data-sidebar="collapsed"] .shell-account {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .shell-account-menu,
+  html[data-sidebar="collapsed"] .shell-account-menu {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .shell-account-btn,
+  html[data-sidebar="collapsed"] .shell-account-btn {
+    justify-content: flex-start;
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .shell-account-name,
+  html[data-sidebar="collapsed"] .shell-account-name {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+    clip: auto;
   }
 
   html[data-sidebar="collapsed"] .shell-section-label,

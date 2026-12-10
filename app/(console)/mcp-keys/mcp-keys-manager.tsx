@@ -252,7 +252,7 @@ export function McpKeysManager({
                         修改权限
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => regenerate(item)}>
-                        重新生成密钥
+                        重新生成
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="text-kumo-text-danger"

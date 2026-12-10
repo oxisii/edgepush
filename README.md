@@ -1,6 +1,6 @@
 # OnPush
 
-OnPush 是自托管的多渠道推送服务，跑在你自己的 Cloudflare 账户上。基于 Next.js 与 Cloudflare Workers，在 Web 控制台里配置推送渠道与消息模板，通过 HTTP 接口把通知发到钉钉、企业微信、个人微信、中国移动 CMCC（新消息 ClawBot）、Telegram、飞书、Discord、Bark 或自定义 Webhook。
+OnPush 是自托管的多渠道推送服务，跑在你自己的 Cloudflare 账户上。基于 Next.js 与 Cloudflare Workers，在 Web 控制台里配置推送渠道与消息模板，通过 HTTP 接口把通知发到钉钉、企业微信、个人微信、中国移动新消息（ClawBot）、Telegram、飞书、Discord、Bark 或自定义 Webhook。
 
 控制台 UI 参考 Cloudflare 控制台（Kumo）的浅色风格；根路径 `/` 登录后直接进入控制台（`/endpoints`），历史路径 `/admin`、`/moe` 会 301 重定向到对应的新路径。
 
@@ -62,7 +62,7 @@ pnpm run preview
 
 个人微信渠道可选：`WEIXIN_CHANNEL_VERSION`、`WEIXIN_APP_ID`（默认与上游 iLink 实现一致）。
 
-中国移动 CMCC 渠道：`CMCC_API_KEY` 为全局唯一的中国移动"新消息 ClawBot"凭证，必须作为 Worker Secret 设置一次，不要填在通知渠道表单里：
+中国移动新消息渠道：`CMCC_API_KEY` 为全局唯一的中国移动"新消息 ClawBot"凭证，必须作为 Worker Secret 设置一次，不要填在通知渠道表单里：
 
 ```bash
 npx wrangler secret put CMCC_API_KEY
@@ -131,7 +131,7 @@ Docker 镜像使用本地 D1，适合试用；生产环境推荐使用 Workers +
 
 - 本项目由 [MoePush](https://github.com/beilunyang/moepush) 演进而来，感谢原作者 [BeilunYang](https://github.com/beilunyang) 的开源工作。
 - 个人微信 iLink 能力参考并对接 [weixin-webhook-worker](https://github.com/edgenux/weixin-webhook-worker) 及社区 iLink 协议实现（如 openclaw-weixin 相关公开代码）。
-- 中国移动 CMCC（新消息 ClawBot）网关协议与行为参考 [x-dr/cmcc-message-gateway](https://github.com/x-dr/cmcc-message-gateway)，以 Cloudflare Durable Object 方式融入本项目。
+- 中国移动新消息（ClawBot）网关协议与行为参考 [x-dr/cmcc-message-gateway](https://github.com/x-dr/cmcc-message-gateway)，以 Cloudflare Durable Object 方式融入本项目。
 - UI 视觉参考 [Cloudflare Dashboard / Kumo](https://developers.cloudflare.com/) 设计规范；未使用官方 `@cloudflare/kumo` npm 包，在 Tailwind 中复刻主题 token。
 - 运行时依赖 [OpenNext Cloudflare](https://opennext.js.org/cloudflare)、[Wrangler](https://developers.cloudflare.com/workers/wrangler/) 等生态项目。
 

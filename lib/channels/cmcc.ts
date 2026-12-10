@@ -32,7 +32,7 @@ function throwGatewayError(result: CmccGatewayResult): never {
 export class CmccChannel extends BaseChannel {
   readonly config: ChannelConfig = {
     type: "cmcc",
-    label: "中国移动 CMCC",
+    label: "中国移动新消息",
     templates: [
       {
         type: "text",

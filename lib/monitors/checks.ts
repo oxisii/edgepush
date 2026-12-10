@@ -96,13 +96,17 @@ async function checkTcp(config: any): Promise<CheckResult> {
   }
   const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS
   const started = Date.now()
-  // cloudflare:sockets 只能在 Workers 运行时解析，webpack 侧需要忽略
-  const { connect } = await import(/* webpackIgnore: true */ "cloudflare:sockets")
-  let socket: ReturnType<typeof connect> | null = null
+  // TCP 用 node:net：Workers 需 nodejs_compat（wrangler 已开），本地 Node 直接可用；cloudflare:sockets 会让 OpenNext 打包 esbuild 无法解析
+  const net = await import(/* webpackIgnore: true */ "node:net")
+  let socket: any = null
   try {
-    socket = connect({ hostname: host, port }, { secureTransport: "off", allowHalfOpen: false })
+    socket = net.connect({ host, port })
+    socket.on("error", () => {})
     await Promise.race([
-      socket.opened,
+      new Promise<void>((resolve, reject) => {
+        socket.once("connect", () => resolve())
+        socket.once("error", (err: Error) => reject(err))
+      }),
       new Promise((_, reject) => setTimeout(() => reject(new Error("连接超时")), timeoutMs)),
     ])
     return { ok: true, latencyMs: Date.now() - started, statusCode: null, detail: null }
@@ -115,7 +119,7 @@ async function checkTcp(config: any): Promise<CheckResult> {
     }
   } finally {
     if (socket) {
-      socket.close().catch(() => {})
+      socket.destroy()
     }
   }
 }

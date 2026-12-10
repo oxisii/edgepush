@@ -1,7 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/search-input"
 import { 
   TableBody, 
   TableCell, 
@@ -132,11 +132,10 @@ export function EndpointTable({
   return (
     <div className="space-y-4">
       <div className="kumo-toolbar">
-        <Input
+        <SearchInput
           placeholder="搜索接口..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-9 w-full rounded-full sm:max-w-sm"
         />
         <div className="kumo-toolbar-actions">
           <EndpointDialog 

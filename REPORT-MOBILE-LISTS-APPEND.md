@@ -77,11 +77,21 @@
   - 折叠态 Logo 24×24、图标轨 64px，悬浮展开图标 24×24 原地互换；展开态 30px + 18px 字标；移动端抽屉 30px。
   - 侧栏为「健康检查」「心跳监控」，健康检查页标题「健康检查」。
 
+## 上线与线上复验
+
+- PR #27 合 main（merge `432f90b`），Deploy run `48589686697` success（2m17s）。
+- 同一 run 的 `scripts/deploy.ts` 里 `d1 migrations apply edgepush --remote` 先应用 `0015_mcp_keys_key_value.sql`（日志「Migrations to be applied: 0015 … ✅」），再部署 Worker。
+- `https://push.outtw.com`：`/` 302 → `/login`、`/login` 200、`/status` 200、`/endpoints` 307 → `/login?callbackUrl=%2Fendpoints`（鉴权行为未变）。
+- 线上 CSS `/_next/static/css/e23e9fd6530d4c23.css` 与本地最终提交构建产物 md5 一致（`abfa623c9bd07b73fb0a094ec739ad0b`），其中含 `.min-h-[2.875rem]`、`.max-w-[860px]`、`.w-[88px]`、`.w-[12rem]`、`.bottom-4`、`.slide-in-from-bottom-full`、`table-fixed`。
+- 新路由已上线并鉴权：未登录访问 `GET /api/mcp-keys/x/reveal`、`POST /api/mcp-keys/x/regenerate`、`GET /api/mcp-keys` 均 401；`POST /mcp` 带错误密钥 401。
+- 鉴权后的页面（接口表、弹窗、MCP 菜单、侧栏、折叠 Logo）以本地 dev 验收为准；本机无生产账号会话，未在线上截图。
+
 ## 说明
 
 - 6 渠道与长名称是用本地 D1 临时数据验证，验完已删除/还原，演示数据回到 3 渠道。
 - 截图与 Playwright 脚本未入库（`shots/` 未跟踪，脚本在 `/data/workspace/subpanel-notification-matrix-fix/verify-*.mjs`）。
 - `.dev.vars`、`wrangler.jsonc`、`.wrangler/`、`.env.local`、`.next/`、`pnpm-workspace.yaml`（pnpm 构建时自动生成）都在忽略或工作树内，未入库；生产数据未触碰。
 - 新密钥此后在 D1 中以明文存在（Roye 2026-12-10 明确），未再改回哈希。
+- 「推一次 CMCC」未做：本机没有 Roye 的生产推送地址与 `CMCC_API_KEY`（`env` 无相关变量），发出去会到真机，属红线，未编造凭据试发。
 
 DONE

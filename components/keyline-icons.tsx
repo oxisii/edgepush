@@ -230,6 +230,25 @@ export function BellRing(props: KeylineIconProps) {
   )
 }
 
+export function Bot(props: KeylineIconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M12 8V4H8M16 4H12M5 10C5 6.68629 7.68629 4 11 4H13C16.3137 4 19 6.68629 19 10V15C19 17.7614 16.7614 20 14 20H10C7.23858 20 5 17.7614 5 15V10ZM9 20V22M15 20V22M9.5 12H9.51M14.5 12H14.51M9 16H15"/>
+    </svg>
+  )
+}
+
 export function PanelLeft(props: KeylineIconProps) {
   return (
     <svg

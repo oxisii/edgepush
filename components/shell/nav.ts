@@ -10,6 +10,7 @@ import {
   KeyRound,
   Layers,
   LayoutGrid,
+  Plug,
   Radio,
   Webhook,
 } from "lucide-react"
@@ -45,22 +46,23 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { key: "endpoints", label: "接口", href: "/admin/endpoints", icon: KeyRound },
       { key: "endpoint-groups", label: "接口组", icon: Layers },
       { key: "push-history", label: "推送历史", icon: History },
-      { key: "schedules", label: "定时推送", icon: Clock },
+      { key: "schedules", label: "定时推送", href: "/admin/schedules", icon: Clock },
     ],
   },
   {
     key: "monitor",
     label: "监控",
     items: [
-      { key: "monitors", label: "监控", icon: Activity },
-      { key: "status", label: "状态页", icon: Radio },
-      { key: "heartbeat", label: "心跳", icon: HeartPulse },
+      { key: "monitors", label: "监控", href: "/admin/monitors", icon: Activity },
+      { key: "status", label: "状态页", href: "/status", icon: Radio },
+      { key: "heartbeat", label: "心跳", href: "/admin/monitors/heartbeats", icon: HeartPulse },
     ],
   },
   {
     key: "integrations",
     label: "集成",
     items: [
+      { key: "integrations", label: "Webhook 集成", href: "/admin/integrations", icon: Plug },
       { key: "github", label: "GitHub", icon: Github },
       { key: "vercel", label: "Vercel", icon: Webhook },
       { key: "stripe", label: "Stripe", icon: CreditCard },

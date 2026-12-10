@@ -87,12 +87,25 @@ describe("buildChannelTestMessage", () => {
     const weixin = buildChannelTestMessage(CHANNEL_TYPES.WEIXIN, CHANNEL_NAME) as any
     expect(weixin).toEqual({ msgtype: "text", text: formatChannelTestText(CHANNEL_NAME) })
 
-    const cmcc = buildChannelTestMessage(CHANNEL_TYPES.CMCC, CHANNEL_NAME) as any
-    expect(cmcc).toMatchObject({ msgtype: "text", title: "OnPush 测试" })
-
     const discord = buildChannelTestMessage(CHANNEL_TYPES.DISCORD, CHANNEL_NAME) as any
     expect(Object.keys(discord)).toEqual(["content"])
     expect(discord.content).toContain("OnPush 测试")
+  })
+
+  it("CMCC 发媒体消息：IMAGE + 自有图片地址 + 测试文案", () => {
+    const message = buildChannelTestMessage(CHANNEL_TYPES.CMCC, CHANNEL_NAME) as any
+    expect(message).toMatchObject({
+      msgtype: "media",
+      mediaType: "IMAGE",
+      mediaUrl: "https://push.outtw.com/onpush-logo.png",
+      mediaFileName: "onpush-logo.png",
+      mediaMimeType: "image/png",
+    })
+    expect(message.content).toBe(formatChannelTestText(CHANNEL_NAME))
+    expect(message.content).toContain(CHANNEL_NAME)
+    expect(message.content).toContain("时间")
+    expect(message.text).toBeUndefined()
+    expect(message.title).toBeUndefined()
   })
 
   it("Webhook 仍发 JSON 事件体", () => {

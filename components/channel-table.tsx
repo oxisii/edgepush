@@ -34,6 +34,7 @@ import {
 import { useRouter } from "next/navigation"
 import { deleteChannel, testChannel } from "@/lib/services/channels"
 import { EmptyScreen } from "@/components/shell/empty-screen"
+import { formatDate } from "@/lib/utils"
 
 interface ChannelTableProps {
   channels: Channel[]
@@ -183,7 +184,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
                       <span className="sm:hidden">{getChannelText(channel.type)}</span>
-                      <span>{channel.createdAt}</span>
+                      <span>{formatDate(channel.createdAt)}</span>
                     </div>
                   </TableCell>
                   <TableCell className="hidden whitespace-nowrap sm:table-cell">{getChannelText(channel.type)}</TableCell>
@@ -192,7 +193,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
                       {getStatusText(channel.status)}
                     </span>
                   </TableCell>
-                  <TableCell className="hidden whitespace-nowrap lg:table-cell">{channel.createdAt}</TableCell>
+                  <TableCell className="hidden whitespace-nowrap lg:table-cell">{formatDate(channel.createdAt)}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

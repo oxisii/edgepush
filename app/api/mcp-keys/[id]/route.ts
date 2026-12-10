@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { requireUserId } from "@/lib/api-auth"
 import { mcpKeys, MCP_KEY_TIERS } from "@/lib/db/schema/mcp-keys"
-import { maskKeyHash } from "@/lib/mcp/keys"
 import { z } from "zod"
 
 const patchSchema = z.object({
@@ -34,10 +33,10 @@ export async function PATCH(
     return NextResponse.json({
       id: row!.id,
       name: row!.name,
-      keyHashMasked: maskKeyHash(row!.keyHash),
       tier: row!.tier,
       enabled: row!.enabled,
       createdAt: row!.createdAt,
+      hasKeyValue: Boolean(row!.keyValue),
     })
   } catch (error) {
     if (error instanceof z.ZodError) {

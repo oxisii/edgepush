@@ -7,8 +7,8 @@ export function LogoMark({ className }: { className?: string }) {
     <Image
       src="/onpush-logo.png"
       alt=""
-      width={28}
-      height={28}
+      width={24}
+      height={24}
       unoptimized
       aria-hidden
       className={cn("logo-square", className)}

@@ -33,6 +33,16 @@
   - 移动端 390px 抽屉：抽屉打开后图标 16×16 可见（left=24），标签「MCP 密钥」完整，页面无横向溢出。
   - 截图留存（3× DPR）：`/tmp/onpush-mcp-icon-shots/` 下 `sidebar-expanded-248.png`、`sidebar-collapsed-64.png`、`mobile-drawer-390.png`、`nav-item-expanded.png`、`nav-item-collapsed.png`、`nav-item-mobile.png`。
 - 本项目无深色主题（`colorScheme: dark` 渲染与浅色一致），故未单独出深色图。
-- 线上复验见部署后记录。
+
+## 合并与部署
+
+- PR：https://github.com/oxisii/onpush/pull/19，合入 main 为 `f45e3e3`（rebase 到最新 main `f5a038b` 后合并，无冲突）。
+- GitHub Actions「Deploy」run `48554069505`：success（Typecheck and build + Deploy via scripts/deploy.ts 全绿），对应提交即 `6b859ac` / merge `f45e3e3`。
+- 线上 `https://push.outtw.com`：`/` 302 → `/login` 200，`/status` 200，浏览器控制台 0 error（Playwright 实测，截图 `/tmp/onpush-mcp-icon-shots/prod-login.png`、`prod-status.png`）。
+
+## 未做的验证（如实记录）
+
+- **线上侧栏视觉复验**：`push.outtw.com` 的控制台页需要登录，本线没有 Roye 的生产账号，也没有 Cloudflare 凭证（`wrangler whoami` 未登录、无 `CMCC_API_KEY`），因此没有在生产环境登录后目视确认侧栏图标。替代证据：部署 run 成功对应本次合并提交、本地 `next build` 生产构建产物含 `key-round` 路径、本地 dev 三档截图。线上已公开的 chunk 文件名由 CI 的 OpenNext 构建生成，与本地产物哈希不一致，无法用「按本地 chunk 名拉线上文件」的方式反查。
+- **推一次 CMCC**：同样缺生产凭证（`CMCC_API_KEY` 存在 Cloudflare Worker secret / 每通道 key，本线拿不到），未做真实推送；也未在生产库注册测试账号（会写生产数据）。
 
 DONE

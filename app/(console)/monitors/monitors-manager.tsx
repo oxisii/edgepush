@@ -182,11 +182,18 @@ export function MonitorsManager({
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Link href="/monitors/heartbeats" className="text-sm text-kumo-link hover:underline">
           心跳监控 →
         </Link>
-        <Button size="sm" onClick={openCreate}>新建监控</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <a href="/status" target="_blank" rel="noopener noreferrer">
+              公开状态页
+            </a>
+          </Button>
+          <Button size="sm" onClick={openCreate}>新建监控</Button>
+        </div>
       </div>
 
       {list.length === 0 ? (

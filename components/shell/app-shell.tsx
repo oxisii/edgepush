@@ -150,7 +150,7 @@ export function AppShell({ user, children }: AppShellProps) {
             ))}
           </nav>
           {user ? (
-            <div className="shell-user hidden lg:block">
+            <div className="shell-user">
               <UserNav user={user} variant="sidebar" />
             </div>
           ) : null}
@@ -169,11 +169,6 @@ export function AppShell({ user, children }: AppShellProps) {
             </button>
             <div ref={setTitleSlot} className="shell-title" />
             <div ref={setActionsSlot} className="shell-topbar-actions" />
-            {user ? (
-              <div className="shrink-0 lg:hidden">
-                <UserNav user={user} />
-              </div>
-            ) : null}
           </header>
           <main className="shell-page">{children}</main>
         </div>

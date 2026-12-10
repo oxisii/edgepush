@@ -182,7 +182,7 @@ export function EndpointTable({
           placeholder="搜索接口..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-9 w-full sm:max-w-sm"
+          className="h-9 w-full rounded-full sm:max-w-sm"
         />
         <div className="kumo-toolbar-actions">
           {selectedEndpoints.length > 0 && (
@@ -207,7 +207,7 @@ export function EndpointTable({
         <EmptyScreen
           icon={<KeyRound className="h-5 w-5" />}
           headline="还没有接口"
-          description="先创建一个推送接口，配好渠道和消息模板后就能发请求。"
+          description="先创建一个推送接口，配好渠道和消息模板后就能发请求"
         />
       ) : (
       <TablePanel minWidthClass="min-w-[42rem]">
@@ -338,7 +338,7 @@ export function EndpointTable({
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除接口 {endpointToDelete?.name} 吗？此操作无法撤销。
+              确定要删除接口 {endpointToDelete?.name} 吗？此操作无法撤销
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

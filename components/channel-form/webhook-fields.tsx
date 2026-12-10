@@ -1,4 +1,4 @@
-import { FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form"
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
@@ -26,9 +26,6 @@ export function WebhookFields({ form }: WebhookFieldsProps) {
                 {...field} 
               />
             </FormControl>
-            <FormDescription>
-              输入您要推送消息的 Webhook 接口地址
-            </FormDescription>
             <FormMessage />
           </FormItem>
         )}

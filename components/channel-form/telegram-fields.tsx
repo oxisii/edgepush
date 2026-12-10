@@ -9,12 +9,12 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-  FormDescription,
 } from "@/components/ui/form"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
 import { useState } from "react"
 import { useToast } from "@/components/ui/use-toast"
+import { InfoHint } from "@/components/shell/info-hint"
 
 interface TelegramFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -85,10 +85,24 @@ export function TelegramFields({ form }: TelegramFieldsProps) {
         name="botToken"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>
-              Bot Token
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
+            <div className="flex items-center gap-1">
+              <FormLabel>
+                Bot Token
+                <span className="text-kumo-text-danger ml-1">*</span>
+              </FormLabel>
+              <InfoHint label="如何获取 Bot Token">
+                通过{" "}
+                <a
+                  href="https://t.me/BotFather"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium underline underline-offset-4"
+                >
+                  Bot Father
+                </a>{" "}
+                申请创建一个新的机器人，之后在下方输入获取到的令牌
+              </InfoHint>
+            </div>
             <FormControl>
               <Input 
                 placeholder="请输入 Bot Token" 
@@ -96,16 +110,6 @@ export function TelegramFields({ form }: TelegramFieldsProps) {
                 {...field} 
               />
             </FormControl>
-            <FormDescription>
-              通过 <a 
-                href="https://t.me/BotFather" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
-                Bot Father
-              </a> 申请创建一个新的机器人,之后在下方输入获取到的令牌
-            </FormDescription>
             <FormMessage />
           </FormItem>
         )}
@@ -115,10 +119,15 @@ export function TelegramFields({ form }: TelegramFieldsProps) {
         name="chatId"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>
-              Chat ID
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
+            <div className="flex items-center gap-1">
+              <FormLabel>
+                Chat ID
+                <span className="text-kumo-text-danger ml-1">*</span>
+              </FormLabel>
+              <InfoHint label="如何获取 Chat ID">
+                点击你的机器人，随便发送一条消息，之后点击上方的「获取会话 ID」按钮
+              </InfoHint>
+            </div>
             <div className="flex gap-2">
               <FormControl>
                 <Input 
@@ -136,9 +145,6 @@ export function TelegramFields({ form }: TelegramFieldsProps) {
                 获取会话 ID
               </Button>
             </div>
-            <FormDescription>
-              点击你的机器人,随便发送一条消息,之后点击上方的「获取会话 ID」按钮
-            </FormDescription>
             <FormMessage />
           </FormItem>
         )}

@@ -35,10 +35,7 @@ export default async function EndpointsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="接口"
-        description="创建推送接口、配置消息模板，或把多个接口组成一组一起发送。"
-      />
+      <PageHeader title="接口" />
       <EndpointsTabs 
         initialEndpoints={endpointList}
         channels={channelList as Channel[]} 

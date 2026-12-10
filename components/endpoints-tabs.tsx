@@ -66,7 +66,7 @@ export function EndpointsTabs({ initialEndpoints, channels }: { initialEndpoints
 
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="min-w-0 space-y-4 sm:space-y-6">
-      <div className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
+      <div className="overflow-x-auto">
         <TabsList className="h-auto w-max min-w-full justify-start gap-1 rounded-none border-b border-kumo-hairline bg-transparent p-0 sm:w-full">
           <TabsTrigger
             value="endpoints"

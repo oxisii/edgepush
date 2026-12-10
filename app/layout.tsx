@@ -41,6 +41,12 @@ export default function RootLayout({
           "min-h-screen bg-canvas font-sans text-foreground antialiased",
         )}
       >
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{if(window.matchMedia('(min-width:1024px)').matches&&localStorage.getItem('edgepush-sidebar')==='collapsed'){document.documentElement.setAttribute('data-sidebar','collapsed')}}catch(e){}})();",
+          }}
+        />
         <AuthProvider>
           {children}
           <Toaster />

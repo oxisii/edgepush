@@ -105,7 +105,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
     if (channel.status !== "active") {
       toast({
         title: "渠道已禁用",
-        description: "请启用渠道后再测试推送。",
+        description: "请启用渠道后再测试推送",
         variant: "destructive",
       })
       return
@@ -114,14 +114,14 @@ export function ChannelTable({ channels }: ChannelTableProps) {
     setTestingId(channel.id)
     try {
       await testChannel(channel.id)
-      toast({ title: "测试消息已发送", description: `已向「${channel.name}」发送连通性测试。` })
+      toast({ title: "测试消息已发送", description: `已向「${channel.name}」发送连通性测试` })
     } catch (error) {
       const code = (error as Error & { code?: string }).code
       toast({
         title: "测试推送失败",
         description:
           code === "weixin_context_missing"
-            ? "个人微信会话尚未就绪，请让收件人先发一条消息并在渠道编辑页刷新会话。"
+            ? "个人微信会话尚未就绪，请让收件人先发一条消息并在渠道编辑页刷新会话"
             : error instanceof Error
               ? error.message
               : "请稍后重试",
@@ -139,7 +139,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
           placeholder="搜索渠道..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-9 w-full sm:max-w-sm"
+          className="h-9 w-full rounded-full sm:max-w-sm"
         />
         <div className="kumo-toolbar-actions">
           <ChannelDialog />
@@ -150,7 +150,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
         <EmptyScreen
           icon={<LayoutGrid className="h-5 w-5" />}
           headline="还没有渠道"
-          description="先添加一个推送渠道，之后就可以为它创建接口。"
+          description="先添加一个推送渠道，之后就可以为它创建接口"
         />
       ) : (
       <TablePanel minWidthClass="min-w-[32rem]">
@@ -228,7 +228,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除渠道 {channelToDelete?.name} 吗？此操作无法撤销。
+              确定要删除渠道 {channelToDelete?.name} 吗？此操作无法撤销
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

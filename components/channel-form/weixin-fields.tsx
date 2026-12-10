@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button"
 import { Loader2 } from "lucide-react"
 import {
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -15,6 +14,7 @@ import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
 import { useEffect, useRef, useState } from "react"
 import { useToast } from "@/components/ui/use-toast"
+import { InfoHint } from "@/components/shell/info-hint"
 import { parseWeixinConfig, stringifyWeixinConfig } from "@/lib/weixin/config"
 
 interface WeixinFieldsProps {
@@ -103,7 +103,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
           form.setValue("webhook", data.account.webhook, { shouldValidate: true })
           form.setValue("chatId", data.account.chatId, { shouldValidate: true })
           form.setValue("config", data.account.config)
-          toast({ title: "已连接微信", description: "请保存渠道。收件人需先给这个微信发一条消息，才能开始推送。" })
+          toast({ title: "已连接微信", description: "请保存渠道。收件人需先给这个微信发一条消息，才能开始推送" })
           return
         }
         if (data.status === "expired" || data.status === "binded_redirect" || data.status === "verify_code_blocked") {
@@ -181,7 +181,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
 
   async function refreshSession() {
     if (!channelId) {
-      toast({ title: "请先保存渠道", description: "保存后再刷新会话。" })
+      toast({ title: "请先保存渠道", description: "保存后再刷新会话" })
       return
     }
     setRefreshing(true)
@@ -194,7 +194,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
       if (data.config) form.setValue("config", data.config)
       toast({
         title: data.hasContext ? "会话已就绪" : "还没有捕获到会话",
-        description: data.hasContext ? "现在可以发送测试消息。" : "请让收件人先给这个微信发一条消息，稍后再刷新。",
+        description: data.hasContext ? "现在可以发送测试消息" : "请让收件人先给这个微信发一条消息，稍后再刷新",
       })
     } catch (error) {
       toast({
@@ -209,7 +209,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
 
   async function sendTest() {
     if (!channelId) {
-      toast({ title: "请先保存渠道", description: "保存后再发送测试消息。" })
+      toast({ title: "请先保存渠道", description: "保存后再发送测试消息" })
       return
     }
     setTesting(true)
@@ -218,7 +218,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
       const data = await response.json() as { ok: boolean; error?: string }
       if (!response.ok || !data.ok) {
         if (data.error === "weixin_context_missing") {
-          throw new Error("会话尚未就绪。请让收件人先发一条消息，再点「刷新会话」。")
+          throw new Error("会话尚未就绪。请让收件人先发一条消息，再点「刷新会话」")
         }
         throw new Error(data.error || "发送失败")
       }
@@ -236,8 +236,11 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
 
   return (
     <>
-      <div className="kumo-callout">
-        用微信扫描二维码连接个人微信。连接后，让默认收件人先给这个号发一条消息，再点「刷新会话」。之后创建接口，用 <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">POST /api/push/:id</code> 发纯文本。发送前会自动刷新会话；若部署了 Cron，Worker 也会每 5 分钟维护连接。
+      <div className="flex items-center gap-1 text-sm font-medium">
+        连接个人微信
+        <InfoHint label="连接说明">
+          用微信扫描二维码连接个人微信。连接后，让默认收件人先给这个号发一条消息，再点「刷新会话」。之后创建接口，用 POST /api/push/:id 发纯文本。发送前会自动刷新会话；若部署了 Cron，Worker 也会每 5 分钟维护连接
+        </InfoHint>
       </div>
 
       {qrSvg && (
@@ -298,16 +301,18 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
         name="chatId"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>
-              默认收件人 ID
-              <span className="ml-1 text-kumo-text-danger">*</span>
-            </FormLabel>
+            <div className="flex items-center gap-1">
+              <FormLabel>
+                默认收件人 ID
+                <span className="ml-1 text-kumo-text-danger">*</span>
+              </FormLabel>
+              <InfoHint label="默认收件人">
+                默认是扫码者自己。若要发给别人，把对方的用户 ID 填在这里，并让对方先给这个微信发一条消息
+              </InfoHint>
+            </div>
             <FormControl>
               <Input placeholder="扫码成功后自动填入，可改为实际收件人" className="font-mono" {...field} />
             </FormControl>
-            <FormDescription>
-              默认是扫码者自己。若要发给别人，把对方的用户 ID 填在这里，并让对方先给这个微信发一条消息。
-            </FormDescription>
             <FormMessage />
           </FormItem>
         )}

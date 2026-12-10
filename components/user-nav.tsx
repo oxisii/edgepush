@@ -46,7 +46,7 @@ export function UserNav({ user, variant = "header" }: UserNavProps) {
             </span>
           </Button>
         ) : (
-          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+          <Button variant="ghost" className="relative h-9 w-9 rounded-full border border-kumo-hairline bg-card p-0 hover:bg-kumo-fill-hover">
             <Avatar className="h-8 w-8">
               <AvatarImage src={user.image || ""} alt={name} />
               <AvatarFallback>{initials}</AvatarFallback>

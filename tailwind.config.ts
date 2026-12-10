@@ -42,6 +42,7 @@ const config = {
   			sidebar: {
   				DEFAULT: oklch('--sidebar'),
   				foreground: oklch('--sidebar-foreground'),
+  				active: oklch('--sidebar-active'),
   			},
   			primary: {
   				DEFAULT: oklch('--primary'),

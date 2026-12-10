@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Menu, PanelLeft } from "lucide-react"
+import { Menu, PanelLeft } from "@/components/keyline-icons"
 import { Logo } from "@/components/brand/logo"
 import { visibleAdminNav } from "@/components/shell/nav"
 import { ShellSlotsProvider, type ShellSlots } from "@/components/shell/shell-slots"

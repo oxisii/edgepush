@@ -35,12 +35,14 @@ export function Logo({
   className,
   showWordmark = true,
   title,
+  expandIcon,
   onClick,
 }: {
   href?: string;
   className?: string;
   showWordmark?: boolean;
   title?: string;
+  expandIcon?: React.ReactNode;
   onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 }) {
   return (
@@ -52,6 +54,7 @@ export function Logo({
     >
       <LogoWide className="shrink-0" />
       <LogoMark />
+      {expandIcon ? <span className="brand-expand">{expandIcon}</span> : null}
       {showWordmark && (
         <span className="logo-wordmark truncate text-kumo-text-brand">OnPush</span>
       )}

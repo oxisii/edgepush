@@ -110,6 +110,7 @@ export function AppShell({ user, children }: AppShellProps) {
               href="/endpoints"
               className="shell-brand"
               title={collapsed ? "展开侧栏" : undefined}
+              expandIcon={<PanelLeft className="h-4 w-4" aria-hidden />}
               onClick={onBrandClick}
             />
             <button

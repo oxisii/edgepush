@@ -7,9 +7,11 @@ import {
   type Following,
   type FollowingStatus,
 } from "@/lib/db/schema/followings"
+import { rsshubSettings } from "@/lib/db/schema/rsshub-settings"
 import { pushToTarget, type PushDb } from "@/lib/push"
 import { generateId } from "@/lib/utils"
 import { FeedError, fetchAndParseFeed, isPrereleaseTag, type FeedItem } from "./feeds"
+import { buildRsshubUrl } from "./rsshub"
 
 const MAX_ERROR_LENGTH = 300
 
@@ -31,7 +33,7 @@ export interface CheckResult {
   error: string | null
 }
 
-function buildPushPayload(following: Following, item: FeedItem, now: Date) {
+function buildPushPayload(following: Following, item: FeedItem, now: Date, displayUrl: string) {
   if (following.type === "github") {
     const body = `${following.sourceLabel} 发布了新版本 ${item.title}`
       + (item.summary ? `\n${item.summary}` : "")
@@ -42,7 +44,7 @@ function buildPushPayload(following: Following, item: FeedItem, now: Date) {
       followingId: following.id,
       followingName: following.name,
       source: following.sourceLabel,
-      sourceUrl: following.sourceUrl,
+      sourceUrl: displayUrl,
       title: `【新版本】${following.sourceLabel} ${item.title}`,
       body,
       text: body,
@@ -62,7 +64,7 @@ function buildPushPayload(following: Following, item: FeedItem, now: Date) {
     followingId: following.id,
     followingName: following.name,
     source: following.sourceLabel,
-    sourceUrl: following.sourceUrl,
+    sourceUrl: displayUrl,
     title: `【更新】${item.title}`,
     body,
     text: body,
@@ -136,7 +138,21 @@ export async function checkFollowing(
   }
 
   try {
-    const { feed, notModified, etag, lastModified } = await fetchAndParseFeed(following.sourceUrl, {
+    // rsshub 关注只存路由路径，按当前实例地址现场拼完整地址（带密钥拉取、不带密钥展示）
+    let fetchUrl = following.sourceUrl
+    let displayUrl = following.sourceUrl
+    if (following.type === "rsshub") {
+      const settings = await db.query.rsshubSettings.findFirst({
+        where: eq(rsshubSettings.userId, following.userId),
+      })
+      if (!settings) {
+        throw new FeedError("fetch-failed", "未配置 RSSHub 实例，暂无法拉取（请在追踪页重新配置实例地址）")
+      }
+      fetchUrl = buildRsshubUrl(settings.baseUrl, following.sourceUrl, settings.accessKey)
+      displayUrl = buildRsshubUrl(settings.baseUrl, following.sourceUrl, null)
+    }
+
+    const { feed, notModified, etag, lastModified } = await fetchAndParseFeed(fetchUrl, {
       etag: following.etag,
       lastModified: following.lastModified,
     })
@@ -177,7 +193,7 @@ export async function checkFollowing(
 
       if (!following.notify) continue
       try {
-        const pushResult = await pushToTarget(db, "endpoint", following.targetId, buildPushPayload(following, item, now))
+        const pushResult = await pushToTarget(db, "endpoint", following.targetId, buildPushPayload(following, item, now, displayUrl))
         if (pushResult.ok) {
           await db
             .update(followingItems)
@@ -206,7 +222,9 @@ export async function checkFollowing(
   } catch (error) {
     const message =
       error instanceof FeedError
-        ? error.message
+        ? error.httpStatus === 403
+          ? "RSSHub 实例返回 403：密钥无效或无权访问该路由"
+          : error.message
         : error instanceof Error
           ? error.message
           : String(error)

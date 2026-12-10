@@ -7,6 +7,7 @@ import { DiscordFields } from "./discord-fields"
 import { BarkFields } from "./bark-fields"
 import { WebhookFields } from "./webhook-fields"
 import { WeixinFields } from "./weixin-fields"
+import { CmccFields } from "./cmcc-fields"
 import { CHANNEL_TYPES } from "@/lib/channels"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
@@ -46,6 +47,9 @@ export function ChannelFormFields({ type, form, channelId }: ChannelFormFieldsPr
 
         case CHANNEL_TYPES.WEIXIN:
             return <WeixinFields form={form} channelId={channelId} />
+
+        case CHANNEL_TYPES.CMCC:
+            return <CmccFields form={form} channelId={channelId} />
 
         default:
             return null

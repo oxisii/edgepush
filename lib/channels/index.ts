@@ -9,6 +9,7 @@ import { DiscordChannel } from "./discord"
 import { BarkChannel } from "./bark"
 import { WebhookChannel } from "./webhook"
 import { WeixinChannel } from "./weixin"
+import { CmccChannel } from "./cmcc"
 import { appendCloudMailTemplates } from "./cloudmail-webhook"
 
 // 渠道类型常量
@@ -22,6 +23,7 @@ export const CHANNEL_TYPES = {
   BARK: "bark",
   WEBHOOK: "webhook",
   WEIXIN: "weixin",
+  CMCC: "cmcc",
 } as const
 
 export type ChannelType = typeof CHANNEL_TYPES[keyof typeof CHANNEL_TYPES]
@@ -37,6 +39,7 @@ const channels: Record<ChannelType, BaseChannel> = {
   [CHANNEL_TYPES.BARK]: new BarkChannel(),
   [CHANNEL_TYPES.WEBHOOK]: new WebhookChannel(),
   [CHANNEL_TYPES.WEIXIN]: new WeixinChannel(),
+  [CHANNEL_TYPES.CMCC]: new CmccChannel(),
 }
 
 // 获取所有渠道标签

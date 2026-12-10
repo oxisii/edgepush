@@ -5,6 +5,8 @@ import * as schema from "../lib/db/schema"
 import { pollWeixinChannels } from "../lib/weixin/poll"
 import { runMonitorSweep, runMinuteSweep } from "../lib/monitors/run"
 
+export { CmccGateway } from "./do/cmcc-gateway"
+
 export default {
   fetch: handler.fetch,
 

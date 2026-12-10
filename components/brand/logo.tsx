@@ -26,14 +26,20 @@ export function Logo({
   href = "/",
   className,
   showWordmark = true,
+  title,
+  onClick,
 }: {
   href?: string;
   className?: string;
   showWordmark?: boolean;
+  title?: string;
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 }) {
   return (
     <Link
       href={href}
+      title={title}
+      onClick={onClick}
       className={cn("inline-flex min-w-0 max-w-full items-center gap-2", className)}
     >
       <CloudflareMark className="shrink-0" />

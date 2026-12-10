@@ -149,11 +149,7 @@ export function TemplateFields({ form, template }: TemplateFieldsProps) {
   }, [fieldValues, form])
 
   return (
-    <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
-      <div className="text-sm font-medium text-muted-foreground mb-2">
-        请填写以下字段：
-      </div>
-
+    <div className="space-y-4 rounded-xl border border-kumo-hairline bg-card p-4">
       <div className="space-y-4">
         {requiredFields.map((field) => (
           <FormItem key={field.key}>

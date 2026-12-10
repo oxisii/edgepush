@@ -154,7 +154,7 @@ export function EndpointGroupTable({ groups, onGroupsUpdate }: EndpointGroupTabl
           placeholder="搜索接口组..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-9 w-full sm:max-w-sm"
+          className="h-9 w-full rounded-full sm:max-w-sm"
         />
       </div>
 
@@ -162,7 +162,7 @@ export function EndpointGroupTable({ groups, onGroupsUpdate }: EndpointGroupTabl
         <EmptyScreen
           icon={<Layers className="h-5 w-5" />}
           headline="还没有接口组"
-          description="在接口列表里勾选多个接口，就可以把它们合成一组一起推送。"
+          description="在接口列表里勾选多个接口，就可以把它们合成一组一起推送"
         />
       ) : (
       <TablePanel minWidthClass="min-w-[30rem]">
@@ -256,7 +256,7 @@ export function EndpointGroupTable({ groups, onGroupsUpdate }: EndpointGroupTabl
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除接口组 {groupToDelete?.name} 吗？此操作不会删除组内的接口，但无法撤销。
+              确定要删除接口组 {groupToDelete?.name} 吗？此操作不会删除组内的接口，但无法撤销
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

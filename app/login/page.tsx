@@ -13,7 +13,6 @@ export default function LoginPage() {
   return (
     <AuthShell
       title="欢迎回来"
-      description="使用用户名密码或 GitHub 登录。"
       footer={
         <p>
           还没有账号？{" "}

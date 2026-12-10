@@ -13,7 +13,6 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="创建账号"
-      description="几秒钟就能开始推送消息。"
       footer={
         <p>
           已有账号？{" "}

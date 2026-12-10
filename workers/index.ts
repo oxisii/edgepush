@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/d1"
 import * as schema from "../lib/db/schema"
 import { pollWeixinChannels } from "../lib/weixin/poll"
 import { runMonitorSweep, runMinuteSweep } from "../lib/monitors/run"
+import { runFollowingSweep } from "../lib/following/run"
 
 export { CmccGateway } from "./do/cmcc-gateway"
 export { QqGateway } from "./do/qq-gateway"
@@ -40,6 +41,12 @@ export default {
     ctx.waitUntil(
       runMonitorSweep(db).catch((error) => {
         console.warn("monitor sweep failed", error)
+      }),
+    )
+    // 追踪（GitHub 新版本 / RSS）：按 lastCheckedAt 错峰，每个关注最多每 30 分钟一次
+    ctx.waitUntil(
+      runFollowingSweep(db).catch((error) => {
+        console.warn("following sweep failed", error)
       }),
     )
   },

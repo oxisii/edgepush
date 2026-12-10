@@ -1,0 +1,65 @@
+import { sql } from "drizzle-orm"
+import { text, integer, sqliteTable, index, uniqueIndex } from "drizzle-orm/sqlite-core"
+
+export const FOLLOWING_TYPES = ["github", "rss"] as const
+export type FollowingType = (typeof FOLLOWING_TYPES)[number]
+
+export const FOLLOWING_STATUSES = ["active", "paused", "invalid"] as const
+export type FollowingStatus = (typeof FOLLOWING_STATUSES)[number]
+
+/** 连续失败 5 次自动暂停 */
+export const FOLLOWING_MAX_CONSECUTIVE_FAILURES = 5
+/** 每个关注最多每 30 分钟检查一次 */
+export const FOLLOWING_CHECK_INTERVAL_MS = 30 * 60_000
+
+export const followings = sqliteTable("followings", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  type: text("type", { enum: FOLLOWING_TYPES }).notNull(),
+  // github = https://github.com/:owner/:repo/releases.atom；rss = 订阅源地址
+  sourceUrl: text("source_url").notNull(),
+  // 展示用源地址（GitHub 为 owner/repo，RSS 为用户输入的地址）
+  sourceLabel: text("source_label").notNull(),
+  // 推送目标：仅支持已有接口
+  targetId: text("target_id").notNull(),
+  // 推送开关（静音）：关掉后照常检查与去重，但不推送
+  notify: integer("notify", { mode: "boolean" }).notNull().default(true),
+  // 是否含预发布（仅 GitHub）
+  includePrerelease: integer("include_prerelease", { mode: "boolean" }).notNull().default(false),
+  status: text("status", { enum: FOLLOWING_STATUSES }).notNull().default("active"),
+  consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+  lastError: text("last_error"),
+  lastCheckedAt: text("last_checked_at"),
+  lastPushedAt: text("last_pushed_at"),
+  etag: text("etag"),
+  lastModified: text("last_modified"),
+  latestItemTitle: text("latest_item_title"),
+  latestItemUrl: text("latest_item_url"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (t) => ({
+  userIdIdx: index("followings_user_id_idx").on(t.userId),
+  statusIdx: index("followings_status_idx").on(t.status),
+}))
+
+/** 已见条目集合：创建时记录现状，之后只推新出现的，绝不重复推 */
+export const followingItems = sqliteTable("following_items", {
+  id: text("id").primaryKey(),
+  followingId: text("following_id").notNull().references(() => followings.id, { onDelete: "cascade" }),
+  // 条目唯一标识：GitHub 取 release tag/id，RSS 取 guid/link
+  itemId: text("item_id").notNull(),
+  title: text("title"),
+  url: text("url"),
+  publishedAt: text("published_at"),
+  seenAt: text("seen_at").notNull(),
+  pushedAt: text("pushed_at"),
+}, (t) => ({
+  followingIdIdx: index("following_items_following_id_idx").on(t.followingId),
+  uniqueIdx: uniqueIndex("following_items_following_item_unique").on(t.followingId, t.itemId),
+}))
+
+export type Following = typeof followings.$inferSelect
+export type NewFollowing = typeof followings.$inferInsert
+export type FollowingItem = typeof followingItems.$inferSelect
+export type NewFollowingItem = typeof followingItems.$inferInsert

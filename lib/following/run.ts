@@ -1,0 +1,266 @@
+import { and, eq } from "drizzle-orm"
+import {
+  followings,
+  followingItems,
+  FOLLOWING_MAX_CONSECUTIVE_FAILURES,
+  FOLLOWING_CHECK_INTERVAL_MS,
+  type Following,
+  type FollowingStatus,
+} from "@/lib/db/schema/followings"
+import { pushToTarget, type PushDb } from "@/lib/push"
+import { generateId } from "@/lib/utils"
+import { FeedError, fetchAndParseFeed, isPrereleaseTag, type FeedItem } from "./feeds"
+
+const MAX_ERROR_LENGTH = 300
+
+function iso(date: Date) {
+  return date.toISOString()
+}
+
+export interface CheckResult {
+  ok: boolean
+  status: FollowingStatus
+  /** 条件请求命中，源未变更 */
+  notModified: boolean
+  /** 本次新发现的条目数（含跳过的预发布） */
+  newItems: number
+  /** 实际推送的条目数 */
+  pushed: number
+  /** 预发布被跳过的条目数 */
+  skippedPrerelease: number
+  error: string | null
+}
+
+function buildPushPayload(following: Following, item: FeedItem, now: Date) {
+  if (following.type === "github") {
+    const body = `${following.sourceLabel} 发布了新版本 ${item.title}`
+      + (item.summary ? `\n${item.summary}` : "")
+      + `\n链接：${item.url}`
+    return {
+      event: "following.new",
+      type: following.type,
+      followingId: following.id,
+      followingName: following.name,
+      source: following.sourceLabel,
+      sourceUrl: following.sourceUrl,
+      title: `【新版本】${following.sourceLabel} ${item.title}`,
+      body,
+      text: body,
+      itemTitle: item.title,
+      url: item.url,
+      summary: item.summary,
+      publishedAt: item.publishedAt,
+      time: iso(now),
+    }
+  }
+  const body = `${following.name} 有新内容：${item.title}`
+    + (item.summary ? `\n${item.summary}` : "")
+    + `\n链接：${item.url}`
+  return {
+    event: "following.new",
+    type: following.type,
+    followingId: following.id,
+    followingName: following.name,
+    source: following.sourceLabel,
+    sourceUrl: following.sourceUrl,
+    title: `【更新】${item.title}`,
+    body,
+    text: body,
+    itemTitle: item.title,
+    url: item.url,
+    summary: item.summary,
+    publishedAt: item.publishedAt,
+    time: iso(now),
+  }
+}
+
+/** 已见于集合且未重复记录 */
+async function insertSeenItem(
+  db: PushDb,
+  followingId: string,
+  item: FeedItem,
+  seenAt: string,
+  pushedAt: string | null,
+) {
+  await db
+    .insert(followingItems)
+    .values({
+      id: generateId(),
+      followingId,
+      itemId: item.id,
+      title: item.title,
+      url: item.url,
+      publishedAt: item.publishedAt,
+      seenAt,
+      pushedAt,
+    })
+    .onConflictDoNothing()
+}
+
+/** 创建关注时记录当前已有条目（只记录、不推送） */
+export async function recordInitialItems(
+  db: PushDb,
+  followingId: string,
+  items: FeedItem[],
+  now: Date,
+) {
+  const seenAt = iso(now)
+  for (const item of items) {
+    await insertSeenItem(db, followingId, item, seenAt, null)
+  }
+}
+
+function sortItems(items: FeedItem[]): FeedItem[] {
+  return [...items].sort((a, b) => {
+    if (a.publishedAt && b.publishedAt) return a.publishedAt.localeCompare(b.publishedAt)
+    if (a.publishedAt) return -1
+    if (b.publishedAt) return 1
+    return 0
+  })
+}
+
+/** 检查单个关注：拉取 feed → 对比已见集合 → 推送新条目；404/410 标记失效，其余失败计数 */
+export async function checkFollowing(
+  db: PushDb,
+  following: Following,
+  now: Date = new Date(),
+): Promise<CheckResult> {
+  const baseResult: CheckResult = {
+    ok: true,
+    status: following.status,
+    notModified: false,
+    newItems: 0,
+    pushed: 0,
+    skippedPrerelease: 0,
+    error: null,
+  }
+
+  try {
+    const { feed, notModified, etag, lastModified } = await fetchAndParseFeed(following.sourceUrl, {
+      etag: following.etag,
+      lastModified: following.lastModified,
+    })
+
+    const updates: Partial<typeof followings.$inferInsert> = {
+      lastCheckedAt: iso(now),
+      updatedAt: iso(now),
+      consecutiveFailures: 0,
+      lastError: null,
+    }
+    if (etag !== null) updates.etag = etag
+    if (lastModified !== null) updates.lastModified = lastModified
+
+    if (notModified) {
+      await db.update(followings).set(updates).where(eq(followings.id, following.id))
+      return { ...baseResult, notModified: true }
+    }
+
+    const seen = await db.query.followingItems.findMany({
+      where: eq(followingItems.followingId, following.id),
+      columns: { itemId: true },
+    })
+    const seenIds = new Set(seen.map((row) => row.itemId))
+    const fresh = feed.items.filter((item) => !seenIds.has(item.id))
+    const result: CheckResult = { ...baseResult, newItems: fresh.length }
+
+    const seenAt = iso(now)
+    for (const item of sortItems(fresh)) {
+      // 预发布默认不推：记录为已见，之后也不再推
+      if (following.type === "github" && !following.includePrerelease && isPrereleaseTag(item.title)) {
+        await insertSeenItem(db, following.id, item, seenAt, null)
+        result.skippedPrerelease += 1
+        continue
+      }
+
+      // 先记已见再推送：同一条目绝不重复推
+      await insertSeenItem(db, following.id, item, seenAt, null)
+
+      if (!following.notify) continue
+      try {
+        const pushResult = await pushToTarget(db, "endpoint", following.targetId, buildPushPayload(following, item, now))
+        if (pushResult.ok) {
+          await db
+            .update(followingItems)
+            .set({ pushedAt: seenAt })
+            .where(
+              and(eq(followingItems.followingId, following.id), eq(followingItems.itemId, item.id)),
+            )
+        }
+        result.pushed += pushResult.ok ? 1 : 0
+        if (!pushResult.ok) {
+          const reason = "message" in pushResult ? pushResult.message : "推送失败"
+          console.warn(`[following] push failed for ${following.id}`, reason)
+        }
+      } catch (error) {
+        console.warn(`[following] push failed for ${following.id}`, error)
+      }
+    }
+
+    if (feed.items.length > 0) {
+      updates.latestItemTitle = feed.items[0].title
+      updates.latestItemUrl = feed.items[0].url
+    }
+    if (result.pushed > 0) updates.lastPushedAt = iso(now)
+    await db.update(followings).set(updates).where(eq(followings.id, following.id))
+    return result
+  } catch (error) {
+    const message =
+      error instanceof FeedError
+        ? error.message
+        : error instanceof Error
+          ? error.message
+          : String(error)
+    const updates: Partial<typeof followings.$inferInsert> = {
+      lastCheckedAt: iso(now),
+      updatedAt: iso(now),
+      lastError: message.slice(0, MAX_ERROR_LENGTH),
+    }
+
+    if (error instanceof FeedError && (error.code === "not-found" || error.code === "gone")) {
+      // 404/410：源失效，直接停止拉取
+      updates.status = "invalid"
+      await db.update(followings).set(updates).where(eq(followings.id, following.id))
+      return {
+        ...baseResult,
+        ok: false,
+        status: "invalid",
+        error: message,
+      }
+    }
+
+    // 其余失败：计数，连续 5 次自动暂停
+    const failures = following.consecutiveFailures + 1
+    updates.consecutiveFailures = failures
+    if (failures >= FOLLOWING_MAX_CONSECUTIVE_FAILURES) {
+      updates.status = "paused"
+    }
+    await db.update(followings).set(updates).where(eq(followings.id, following.id))
+    return {
+      ...baseResult,
+      ok: false,
+      status: failures >= FOLLOWING_MAX_CONSECUTIVE_FAILURES ? "paused" : following.status,
+      error: message,
+    }
+  }
+}
+
+/** 每 5 分钟一轮：检查到期的关注（每个关注最多每 30 分钟一次，按 lastCheckedAt 错峰） */
+export async function runFollowingSweep(db: PushDb, now: Date = new Date()) {
+  const active = await db.query.followings.findMany({
+    where: eq(followings.status, "active"),
+  })
+  const results: Array<{ followingId: string; result: CheckResult }> = []
+  for (const following of active) {
+    const due =
+      !following.lastCheckedAt ||
+      now.getTime() - new Date(following.lastCheckedAt).getTime() >= FOLLOWING_CHECK_INTERVAL_MS
+    if (!due) continue
+    try {
+      const result = await checkFollowing(db, following, now)
+      results.push({ followingId: following.id, result })
+    } catch (error) {
+      console.warn(`[following] sweep failed for ${following.id}`, error)
+    }
+  }
+  return results
+}

@@ -28,7 +28,10 @@
   - 640–1023 段 768px 复测同一组页面：全部无横向溢出；被收起的列与桌面可见列符合预期。
   - 1280px 浅色对照：接口 名称/通知渠道/状态/操作，通知渠道 名称/类型/状态/操作（ID 与创建时间回到桌面列），监控 6 列、心跳 5 列、定时推送 5 列、集成 5 列、MCP 密钥 5 列、状态页 7 列 —— 桌面列未丢。
   - 复制链接：移动端首行「线上部署通知」点菜单「复制接口链接」后，`navigator.clipboard.readText()` = `http://127.0.0.1:3102/api/push/zyG0UdtHFlc4L4tv`，与 `/api/endpoints` 里该接口 id 一致；toast 文案「接口链接已复制」。菜单项顺序：复制接口链接 / 测试推送 / 设置 / 删除。
-- 线上 `push.outtw.com`：见文末部署记录。
+- 线上 `push.outtw.com`：PR #25 合 main（merge `1f906f1`），Deploy run `48583789766` success。
+  - `/` 302 → `/login` 200、`/status` 200、`/endpoints` 307 → `/login?callbackUrl=%2Fendpoints`（鉴权行为未变）。
+  - 部署 CSS `/_next/static/css/8ba3541a113073fc.css` 里 `lg\:min-w-[640/680/760/820/860/32rem/36rem]` 全部落在 `@media (min-width:1024px)`，`sm\:table-cell` 在 640px、`lg\:table-cell` 在 1024px —— 新断点已上线。
+  - 线上 `/status` 当前无启用监控（两处空态），表格未渲染，像素对照仍以本地 dev 为准。
 
 ## 说明
 
@@ -36,5 +39,6 @@
 - 移动端集成表不再显示完整 Webhook 地址，改用行内「复制」按钮取地址；地址列在 ≥sm 仍在。
 - MCP 密钥的启停开关在移动端渲染在名称行（桌面仍在状态列），同一行只显示一个实例。
 - 本地运行用的 `.dev.vars`、`wrangler.jsonc`、`.wrangler/`、`.env.local`、`.next/` 都在 `.gitignore` 内，未入库；生产数据未触碰。
+- 「推一次 CMCC」未做：本机没有 Roye 的生产推送地址与 `CMCC_API_KEY`（`env` 无相关变量，仓库与工作树也没有存过），发出去会到真机，属红线，未编造凭据试发。
 
 DONE

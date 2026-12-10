@@ -1,8 +1,64 @@
 import { CHANNEL_TYPES, type ChannelType } from "./index"
 
+const TEST_LINK = "https://push.outtw.com"
+const TEST_TITLE = "OnPush 测试：通知渠道连通性"
+
+function formatTestTime(): string {
+  return new Date().toLocaleString("zh-CN", {
+    timeZone: "Asia/Singapore",
+    hour12: false,
+  })
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+}
+
 export function formatChannelTestText(channelName: string): string {
-  const time = new Date().toLocaleString("zh-CN", { hour12: false })
-  return `OnPush 通知渠道连通性测试\n通知渠道：${channelName}\n时间：${time}`
+  const time = formatTestTime()
+  return `${TEST_TITLE}\n通道：${channelName}\n时间：${time}`
+}
+
+function formatTestMarkdown(channelName: string): string {
+  const time = formatTestTime()
+  return [
+    `### ${TEST_TITLE}`,
+    `**通道**：${channelName}`,
+    `**时间**：${time}`,
+    `[打开 OnPush 控制台](${TEST_LINK})`,
+  ].join("\n\n")
+}
+
+function formatTestHtml(channelName: string): string {
+  const time = formatTestTime()
+  return [
+    `<b>${TEST_TITLE}</b>`,
+    `通道：<b>${escapeHtml(channelName)}</b>`,
+    `时间：${time}`,
+    `<a href="${TEST_LINK}">打开 OnPush 控制台</a>`,
+  ].join("\n")
+}
+
+function formatTestFeishuPost(channelName: string) {
+  const time = formatTestTime()
+  return {
+    msg_type: "post",
+    content: {
+      post: {
+        zh_cn: {
+          title: TEST_TITLE,
+          content: [
+            [{ tag: "text", text: `通道：${channelName}`, style: ["bold"] }],
+            [{ tag: "text", text: `时间：${time}` }],
+            [{ tag: "a", text: "打开 OnPush 控制台", href: TEST_LINK }],
+          ],
+        },
+      },
+    },
+  }
 }
 
 export function buildChannelTestMessage(
@@ -13,15 +69,29 @@ export function buildChannelTestMessage(
 
   switch (type) {
     case CHANNEL_TYPES.DINGTALK:
-      return { msgtype: "text", text: { content: text } }
+      return {
+        msgtype: "markdown",
+        markdown: { title: TEST_TITLE, text: formatTestMarkdown(channelName) },
+      }
     case CHANNEL_TYPES.WECOM:
-      return { msgtype: "text", text: { content: text } }
+      return {
+        msgtype: "markdown",
+        markdown: { content: formatTestMarkdown(channelName) },
+      }
     case CHANNEL_TYPES.WECOM_APP:
-      return { msgtype: "text", text: { content: text }, touser: "@all" }
+      return {
+        msgtype: "markdown",
+        markdown: { content: formatTestMarkdown(channelName) },
+        touser: "@all",
+      }
     case CHANNEL_TYPES.TELEGRAM:
-      return { text, parse_mode: "HTML", disable_notification: false }
+      return {
+        text: formatTestHtml(channelName),
+        parse_mode: "HTML",
+        disable_notification: false,
+      }
     case CHANNEL_TYPES.FEISHU:
-      return { msg_type: "text", content: { text } }
+      return formatTestFeishuPost(channelName)
     case CHANNEL_TYPES.DISCORD:
       return { content: text }
     case CHANNEL_TYPES.BARK:

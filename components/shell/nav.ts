@@ -1,18 +1,19 @@
-import type { LucideIcon } from "lucide-react"
+import type { ComponentType } from "react"
 import {
-  Activity,
   BellRing,
-  Boxes,
   Braces,
   CalendarClock,
   GitBranch,
+  HeartPulse,
+  History,
+  LayerBoxes,
   MonitorCheck,
   Rocket,
-  ScrollText,
   ShieldAlert,
   Wallet,
   Webhook,
-} from "lucide-react"
+  type KeylineIconProps,
+} from "@/components/keyline-icons"
 
 export type AdminNavItem = {
   /** Stable id. Adding a page is setting `href` or appending an item. */
@@ -23,7 +24,7 @@ export type AdminNavItem = {
    * items, so they are not links and this file does not create pages.
    */
   href?: string
-  icon: LucideIcon
+  icon: ComponentType<KeylineIconProps>
 }
 
 export type AdminNavGroup = {
@@ -43,8 +44,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "推送",
     items: [
       { key: "endpoints", label: "接口", href: "/endpoints", icon: Braces },
-      { key: "endpoint-groups", label: "接口组", icon: Boxes },
-      { key: "push-history", label: "推送历史", icon: ScrollText },
+      { key: "endpoint-groups", label: "接口组", icon: LayerBoxes },
+      { key: "push-history", label: "推送历史", icon: History },
       { key: "schedules", label: "定时推送", href: "/schedules", icon: CalendarClock },
     ],
   },
@@ -53,7 +54,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "监控",
     items: [
       { key: "monitors", label: "监控", href: "/monitors", icon: MonitorCheck },
-      { key: "heartbeat", label: "心跳", href: "/monitors/heartbeats", icon: Activity },
+      { key: "heartbeat", label: "心跳", href: "/monitors/heartbeats", icon: HeartPulse },
     ],
   },
   {

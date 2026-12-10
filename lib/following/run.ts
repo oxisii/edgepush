@@ -8,7 +8,8 @@ import {
   type FollowingStatus,
 } from "@/lib/db/schema/followings"
 import { rsshubSettings } from "@/lib/db/schema/rsshub-settings"
-import { pushToTarget, type PushDb } from "@/lib/push"
+import { sendToChannels, type PushDb } from "@/lib/push"
+import { resolveFollowingChannels } from "@/lib/db/queries"
 import { generateId } from "@/lib/utils"
 import { FeedError, fetchAndParseFeed, isPrereleaseTag, type FeedItem } from "./feeds"
 import { buildRsshubUrl } from "./rsshub"
@@ -180,6 +181,12 @@ export async function checkFollowing(
     const result: CheckResult = { ...baseResult, newItems: fresh.length }
 
     const seenAt = iso(now)
+    // 直推通道：关注所挂的通道一次性解析，多个通道逐条目并发直发
+    const channelRows =
+      following.notify && fresh.length > 0 ? await resolveFollowingChannels(db, following) : []
+    if (following.notify && fresh.length > 0 && channelRows.length === 0) {
+      console.warn(`[following] no channels for ${following.id}`)
+    }
     for (const item of sortItems(fresh)) {
       // 预发布默认不推：记录为已见，之后也不再推
       if (following.type === "github" && !following.includePrerelease && isPrereleaseTag(item.title)) {
@@ -193,8 +200,14 @@ export async function checkFollowing(
 
       if (!following.notify) continue
       try {
-        const pushResult = await pushToTarget(db, "endpoint", following.targetId, buildPushPayload(following, item, now, displayUrl))
-        if (pushResult.ok) {
+        const pushResult = await sendToChannels(
+          db,
+          channelRows,
+          buildPushPayload(following, item, now, displayUrl),
+        )
+        // 多通道逐个 allSettled：只要有一个通道成功就视为已推送，单个失败不影响其他通道
+        const anyOk = pushResult.successCount > 0
+        if (anyOk) {
           await db
             .update(followingItems)
             .set({ pushedAt: seenAt })
@@ -202,10 +215,9 @@ export async function checkFollowing(
               and(eq(followingItems.followingId, following.id), eq(followingItems.itemId, item.id)),
             )
         }
-        result.pushed += pushResult.ok ? 1 : 0
-        if (!pushResult.ok) {
-          const reason = "message" in pushResult ? pushResult.message : "推送失败"
-          console.warn(`[following] push failed for ${following.id}`, reason)
+        result.pushed += anyOk ? 1 : 0
+        if (!anyOk) {
+          console.warn(`[following] push failed for ${following.id}`, pushResult.message)
         }
       } catch (error) {
         console.warn(`[following] push failed for ${following.id}`, error)

@@ -28,13 +28,16 @@ import {
   TableHead,
   TableCell,
 } from "@/components/ui/table"
+import { Checkbox } from "@/components/ui/checkbox"
 import { TablePanel } from "@/components/shell/table-panel"
 import { formatDate } from "@/lib/utils"
-import type { Following } from "@/lib/db/schema/followings"
+import { CHANNEL_LABELS } from "@/lib/channels"
+import type { FollowingWithChannels, FollowingChannelSummary } from "@/lib/db/schema/followings"
 
-interface Target {
+interface ChannelOption {
   id: string
   name: string
+  type: string
 }
 
 interface RsshubStatus {
@@ -54,7 +57,7 @@ const TYPE_LABELS: Record<string, string> = {
 /** 新建表单里的 RSSHub 目标（提交时映射为 type=rsshub + rsshubTarget） */
 const RSSHUB_FORM_TYPES = ["telegram", "x", "youtube"] as const
 
-function typeLabel(f: Following): string {
+function typeLabel(f: FollowingWithChannels): string {
   if (f.type === "rsshub") return TYPE_LABELS[f.rsshubTarget ?? ""] ?? "RSSHub"
   return TYPE_LABELS[f.type] ?? f.type
 }
@@ -73,24 +76,43 @@ const SOURCE_PLACEHOLDER: Record<string, string> = {
   youtube: "@handle、用户名、UC 开头的频道 ID 或频道链接",
 }
 
+function channelTypeLabel(type: string): string {
+  return CHANNEL_LABELS[type as keyof typeof CHANNEL_LABELS] ?? type
+}
+
+function ChannelBadges({ channels }: { channels: FollowingChannelSummary[] }) {
+  if (channels.length === 0) {
+    return <span className="text-xs text-muted-foreground">未挂通道</span>
+  }
+  return (
+    <div className="flex max-w-[200px] flex-wrap gap-1">
+      {channels.map((c) => (
+        <span key={c.id} className="kumo-badge" title={channelTypeLabel(c.type)}>
+          {c.name}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 export function FollowingManager({
   initialFollowings,
-  endpoints,
+  channels,
   initialRsshub,
 }: {
-  initialFollowings: Following[]
-  endpoints: Target[]
+  initialFollowings: FollowingWithChannels[]
+  channels: ChannelOption[]
   initialRsshub: RsshubStatus
 }) {
   const router = useRouter()
-  const [list, setList] = useState<Following[]>(initialFollowings)
+  const [list, setList] = useState<FollowingWithChannels[]>(initialFollowings)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [form, setForm] = useState({
     type: "github",
     source: "",
-    targetId: "",
+    channelIds: [] as string[],
     notify: true,
     includePrerelease: false,
   })
@@ -99,8 +121,15 @@ export function FollowingManager({
   const [rsshubBusy, setRsshubBusy] = useState(false)
   const [rsshubMsg, setRsshubMsg] = useState("")
 
+  function toggleChannel(id: string, checked: boolean) {
+    setForm((prev) => ({
+      ...prev,
+      channelIds: checked ? [...prev.channelIds, id] : prev.channelIds.filter((x) => x !== id),
+    }))
+  }
+
   function openCreate() {
-    setForm({ type: "github", source: "", targetId: "", notify: true, includePrerelease: false })
+    setForm({ type: "github", source: "", channelIds: [], notify: true, includePrerelease: false })
     setError("")
     setOpen(true)
   }
@@ -169,7 +198,7 @@ export function FollowingManager({
           type: isRsshub ? "rsshub" : form.type,
           rsshubTarget: isRsshub ? form.type : undefined,
           source: form.source,
-          targetId: form.targetId,
+          channelIds: form.channelIds,
           notify: form.notify,
           includePrerelease: form.type === "github" ? form.includePrerelease : false,
         }),
@@ -187,19 +216,19 @@ export function FollowingManager({
     }
   }
 
-  async function remove(f: Following) {
+  async function remove(f: FollowingWithChannels) {
     if (!window.confirm(`确认删除追踪「${f.name}」？`)) return
     await fetch(`/api/followings/${f.id}`, { method: "DELETE" })
     router.refresh()
     setList((prev) => prev.filter((x) => x.id !== f.id))
   }
 
-  async function runNow(f: Following) {
+  async function runNow(f: FollowingWithChannels) {
     await fetch(`/api/followings/${f.id}/run`, { method: "POST" })
     await refresh()
   }
 
-  async function toggleNotify(f: Following) {
+  async function toggleNotify(f: FollowingWithChannels) {
     await fetch(`/api/followings/${f.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -208,7 +237,7 @@ export function FollowingManager({
     await refresh()
   }
 
-  async function resume(f: Following) {
+  async function resume(f: FollowingWithChannels) {
     await fetch(`/api/followings/${f.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -270,6 +299,7 @@ export function FollowingManager({
             <TableRow>
               <TableHead>名称</TableHead>
               <TableHead className="hidden sm:table-cell">类型</TableHead>
+              <TableHead className="hidden sm:table-cell">通道</TableHead>
               <TableHead className="hidden sm:table-cell">源</TableHead>
               <TableHead className="hidden sm:table-cell">上次检查</TableHead>
               <TableHead className="hidden sm:table-cell">最新条目</TableHead>
@@ -290,12 +320,16 @@ export function FollowingManager({
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
                       <span>{typeLabel(f)}</span>
+                      <span>{(f.channels ?? []).map((c) => c.name).join("、") || "未挂通道"}</span>
                       <span className="truncate">{f.sourceLabel}</span>
                       <span>{f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "未检查"}</span>
                       <span className="truncate">{f.latestItemTitle ?? "暂无条目"}</span>
                     </div>
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">{typeLabel(f)}</TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <ChannelBadges channels={f.channels ?? []} />
+                  </TableCell>
                   <TableCell className="hidden max-w-[200px] text-muted-foreground sm:table-cell">
                     {f.type === "github" ? (
                       <a
@@ -378,45 +412,29 @@ export function FollowingManager({
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>新建追踪</DialogTitle>
-            <DialogDescription>
-              创建时只记录当前已有条目、不推送，之后有新内容才推送（GitHub 跟踪 Releases，不支持私有仓库）。
-            </DialogDescription>
+            <DialogDescription>创建时只记录现状不推送，之后有新内容才推送。</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>类型</Label>
-                <Select
-                  value={form.type}
-                  onValueChange={(v) => setForm({ ...form, type: v, source: "", includePrerelease: false })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="github">GitHub 新版本</SelectItem>
-                    <SelectItem value="rss">RSS/Atom 订阅</SelectItem>
-                    <SelectItem value="telegram" disabled={!rsshub.configured}>Telegram 频道</SelectItem>
-                    <SelectItem value="x" disabled={!rsshub.configured}>X 用户</SelectItem>
-                    <SelectItem value="youtube" disabled={!rsshub.configured}>YouTube 频道</SelectItem>
-                  </SelectContent>
-                </Select>
-                {!rsshub.configured ? (
-                  <p className="text-xs text-muted-foreground">
-                    未配置 RSSHub 实例，以上三个目标不可选，请先在页面上方填写实例地址并保存
-                  </p>
-                ) : null}
-              </div>
-              <div className="grid gap-1.5">
-                <Label>推送目标接口</Label>
-                <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })}>
-                  <SelectTrigger><SelectValue placeholder="选择接口" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">请选择</SelectItem>
-                    {endpoints.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="grid gap-1.5">
+              <Label>类型</Label>
+              <Select
+                value={form.type}
+                onValueChange={(v) => setForm({ ...form, type: v, source: "", includePrerelease: false })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="github">GitHub 新版本</SelectItem>
+                  <SelectItem value="rss">RSS/Atom 订阅</SelectItem>
+                  <SelectItem value="telegram" disabled={!rsshub.configured}>Telegram 频道</SelectItem>
+                  <SelectItem value="x" disabled={!rsshub.configured}>X 用户</SelectItem>
+                  <SelectItem value="youtube" disabled={!rsshub.configured}>YouTube 频道</SelectItem>
+                </SelectContent>
+              </Select>
+              {!rsshub.configured ? (
+                <p className="text-xs text-muted-foreground">
+                  未配置 RSSHub 实例，以上三个目标不可选，请先在页面上方填写实例地址并保存
+                </p>
+              ) : null}
             </div>
             <div className="grid gap-1.5">
               <Label>{(RSSHUB_FORM_TYPES as readonly string[]).includes(form.type) ? "名字或 ID" : "源地址"}</Label>
@@ -425,6 +443,32 @@ export function FollowingManager({
                 onChange={(e) => setForm({ ...form, source: e.target.value })}
                 placeholder={SOURCE_PLACEHOLDER[form.type]}
               />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>
+                推送通道
+                <span className="text-kumo-text-danger ml-1">*</span>
+              </Label>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {channels.map((c) => (
+                  <label
+                    key={c.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
+                  >
+                    <Checkbox
+                      checked={form.channelIds.includes(c.id)}
+                      onCheckedChange={(checked) => toggleChannel(c.id, checked === true)}
+                    />
+                    <span className="min-w-0 truncate text-sm">{c.name}</span>
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                      {channelTypeLabel(c.type)}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {channels.length === 0 ? (
+                <p className="text-xs text-muted-foreground">还没有通知通道，请先在「通道」页创建</p>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-6">
               <div className="flex items-center gap-2">
@@ -450,7 +494,7 @@ export function FollowingManager({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>取消</Button>
-            <Button onClick={submit} disabled={busy || !form.targetId || !form.source}>
+            <Button onClick={submit} disabled={busy || form.channelIds.length === 0 || !form.source}>
               {busy ? "创建中…" : "创建"}
             </Button>
           </DialogFooter>

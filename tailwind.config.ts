@@ -3,6 +3,7 @@ import { type Config } from "tailwindcss"
 const oklch = (token: string) => `oklch(var(${token}) / <alpha-value>)`
 
 const config = {
+  darkMode: ["class", 'html[data-mode="dark"]'],
   content: [
     './pages/**/*.{ts,tsx}',
     './components/**/*.{ts,tsx}',
@@ -90,6 +91,7 @@ const config = {
   				'danger-tint': oklch('--kumo-danger-tint'),
   				'info-tint': oklch('--kumo-info-tint'),
   				focus: oklch('--kumo-focus'),
+  				scrim: 'var(--kumo-scrim)',
   				line: 'oklch(14.5% 0 0 / 0.1)',
   				hairline: oklch('--border'),
   			},

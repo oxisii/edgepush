@@ -6,6 +6,7 @@ import {
   LAST_INBOUND_KEY,
   MAX_INBOX,
   MAX_TEXT_LENGTH,
+  MSG_SEQ_KEY,
   PASSIVE_REPLY_WINDOW_MS,
   RECIPIENT_KEY,
   type QqBotInfo,
@@ -107,6 +108,15 @@ async function inboxResponse(host: QqHost, rawLimit: string | null): Promise<Res
   })
 }
 
+// 主动消息没有 msg_id，QQ 按 msg_seq 去重（5 分钟内同序号重复发送报 40054005），
+// 所以每次主动发送都从持久化计数器取一个新序号并存回，DO 重启后继续递增
+async function nextActiveMsgSeq(host: QqHost): Promise<number> {
+  const current = (await host.storage.get<number>(MSG_SEQ_KEY)) ?? 0
+  const next = current + 1
+  await host.storage.put(MSG_SEQ_KEY, next)
+  return next
+}
+
 async function handleTextPush(host: QqHost, values: { to?: unknown; title?: unknown; body?: unknown }): Promise<Response> {
   const bodyText = String(values.body ?? "").trim()
   const title = String(values.title ?? "").trim()
@@ -122,13 +132,16 @@ async function handleTextPush(host: QqHost, values: { to?: unknown; title?: unkn
   // 被动回复优先：最近一条入站来自同一人且仍在回复窗口内时带上 msg_id
   const last = await host.storage.get<QqLastInbound>(LAST_INBOUND_KEY)
   let msgId: string | undefined
-  let msgSeq = 1
+  let msgSeq: number
   let mode = "active"
   if (last && last.from === recipient.id && last.msgId && Date.now() - last.at <= PASSIVE_REPLY_WINDOW_MS) {
+    // 被动回复的 msg_seq 与 msg_id 联合生效，按该 msg_id 的回复次数递增
     msgId = last.msgId
     msgSeq = (last.seq || 0) + 1
     await host.storage.put(LAST_INBOUND_KEY, { ...last, seq: msgSeq })
     mode = "passive"
+  } else {
+    msgSeq = await nextActiveMsgSeq(host)
   }
 
   try {
@@ -149,8 +162,8 @@ async function handleTextPush(host: QqHost, values: { to?: unknown; title?: unkn
       }, 502)
     }
     if (error instanceof QqApiError && error.code === 40034005 && mode === "passive") {
-      // 回复窗口已过期：去掉 msg_id 以主动消息方式再发一次
-      const result = await host.connection.sendC2cText(recipient.id, content, {})
+      // 回复窗口已过期：去掉 msg_id 以主动消息方式再发一次，序号同样取计数器，避免被去重
+      const result = await host.connection.sendC2cText(recipient.id, content, { msgSeq: await nextActiveMsgSeq(host) })
       return host.json({
         ok: true,
         code: 200,

@@ -205,6 +205,9 @@ export async function sendC2cText(
   const payload: Record<string, unknown> = { msg_type: 0, content }
   if (options.msgId) {
     payload.msg_id = options.msgId
+  }
+  // 显式传了 msg_seq 就必须带上：主动消息没有 msg_id，靠 msg_seq 区分，缺省 1 会被 QQ 去重
+  if (options.msgId || typeof options.msgSeq === "number") {
     payload.msg_seq = options.msgSeq ?? 1
   }
   const body = await qqApiRequest(

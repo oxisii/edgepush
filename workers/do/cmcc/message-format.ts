@@ -4,6 +4,7 @@ export const DEFAULT_CMCC_VERSION = "2.0"
 
 export const RECIPIENT_KEY = "currentRecipient"
 export const INBOX_KEY = "inbox"
+export const API_KEY_STORAGE_KEY = "cmccApiKey"
 export const MAX_INBOX = 100
 
 export const AUTH_TIMEOUT_MS = 10_000

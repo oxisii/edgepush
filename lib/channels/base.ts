@@ -22,6 +22,7 @@ export interface ChannelConfig {
 }
 
 export interface SendMessageOptions {
+  channelId?: string
   webhook?: string
   secret?: string
   corpId?: string

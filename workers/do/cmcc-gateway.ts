@@ -15,6 +15,9 @@ export class CmccGateway extends ServiceGatewayDO {
       waitUntil: (promise) => this.state.waitUntil(promise),
     }
     this.connection = new CmccConnection(runtime)
+    ctx.blockConcurrencyWhile(async () => {
+      await this.connection.loadApiKey()
+    })
     this.host = {
       ...runtime,
       connection: this.connection,

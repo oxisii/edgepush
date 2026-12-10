@@ -37,10 +37,14 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
   const [connecting, setConnecting] = useState(false)
   const [testing, setTesting] = useState(false)
 
+  const apiKey = String(form.watch("secret") || "").trim()
+  const keyFilled = Boolean(apiKey)
+
   const refreshStatus = useCallback(async () => {
+    if (!channelId) return
     setRefreshing(true)
     try {
-      const response = await fetch("/api/cmcc/status")
+      const response = await fetch(`/api/cmcc/status?channelId=${encodeURIComponent(channelId)}`)
       const data = (await response.json()) as CmccStatus & { ok?: boolean; error?: string }
       if (!response.ok || data.ok === false) {
         throw new Error(data.error || "获取状态失败")
@@ -62,16 +66,24 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
     } finally {
       setRefreshing(false)
     }
-  }, [toast])
+  }, [channelId, toast])
 
   useEffect(() => {
     refreshStatus()
   }, [refreshStatus])
 
   async function connectGateway() {
+    if (!channelId) {
+      toast({ title: "请先保存通知渠道", description: "保存后再建立连接" })
+      return
+    }
     setConnecting(true)
     try {
-      const response = await fetch("/api/cmcc/connect", { method: "POST" })
+      const response = await fetch("/api/cmcc/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channelId }),
+      })
       const data = (await response.json()) as { ok: boolean; error?: string; message?: string }
       if (!response.ok || !data.ok) {
         throw new Error(data.message || data.error || "连接失败")
@@ -113,10 +125,12 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
     }
   }
 
-  const connectedText = !status
-    ? "查询中"
-    : !status.configured
-      ? "未配置全局 CMCC_API_KEY"
+  const connectedText = !keyFilled
+    ? "未填写本通道的 CMCC_API_KEY"
+    : !status
+      ? channelId
+        ? "查询中"
+        : "保存渠道后可查询连接状态"
       : status.connected && status.authenticated
         ? "已连接并完成鉴权"
         : status.connected
@@ -128,26 +142,48 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
       <div className="flex items-center gap-1 text-sm font-medium">
         中国移动新消息 ClawBot
         <InfoHint label="说明">
-          CMCC_API_KEY 是全局配置，在部署的 Worker Secret 中设置一次即可（wrangler secret put CMCC_API_KEY），本表单不需要填写。一个 OnPush 实例对应一个新消息 ClawBot 绑定，发送经 CMCC_GATEWAY Durable Object 走中国移动 WebSocket
+          每个 CMCC 通道使用自己的 CMCC_API_KEY，一个通道对应一个独立的网关连接（各自连接中国移动、各自保存接收人与入站消息）。同一个 key 配置到多个通道时各自独立连接；不同 key 彻底分开。发送经该通道专属的 CMCC_GATEWAY Durable Object 走中国移动 WebSocket
         </InfoHint>
       </div>
 
-      {!status?.configured && (
+      <FormField
+        control={form.control}
+        name="secret"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>
+              CMCC_API_KEY
+              <span className="text-kumo-text-danger ml-1">*</span>
+            </FormLabel>
+            <FormControl>
+              <Input
+                type="password"
+                autoComplete="off"
+                placeholder="请输入本通道的 CMCC_API_KEY"
+                {...field}
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+
+      {!keyFilled && (
         <p className="text-sm font-medium text-kumo-text-danger">
-          尚未检测到全局 CMCC_API_KEY，请先在 Worker Secret 中设置 CMCC_API_KEY，再保存渠道并测试推送
+          请填写本通道的 CMCC_API_KEY，填写并保存后才能建立连接和测试推送
         </p>
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing}>
+        <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing || !channelId}>
           {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           刷新状态
         </Button>
-        <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !status?.configured}>
+        <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !keyFilled || !channelId}>
           {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           建立连接
         </Button>
-        <Button type="button" variant="outline" onClick={sendTest} disabled={testing}>
+        <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !keyFilled}>
           {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           测试
         </Button>
@@ -157,7 +193,7 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
         连接状态：
         <span className="ml-1 font-medium text-foreground">{connectedText}</span>
       </div>
-      {status?.configured && (
+      {keyFilled && status?.configured && (
         <div className="text-sm text-muted-foreground">
           默认接收人：
           <span className="ml-1 font-medium text-foreground">

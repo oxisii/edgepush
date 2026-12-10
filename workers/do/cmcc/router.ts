@@ -8,6 +8,11 @@ export async function handleFetch(host: CmccHost, request: Request): Promise<Res
   const path = url.pathname
 
   try {
+    const apiKey = String(request.headers.get("x-cmcc-api-key") || "").trim()
+    if (apiKey) {
+      await host.connection.setApiKey(apiKey)
+    }
+
     if (path === "/health") {
       return await healthResponse(host)
     }

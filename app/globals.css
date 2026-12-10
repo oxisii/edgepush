@@ -214,6 +214,20 @@ html[data-sidebar="collapsed"] .shell {
   color: oklch(var(--foreground));
 }
 
+.logo-square {
+  display: none;
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.shell-brand .logo-wide {
+  width: 40px;
+  height: auto;
+  aspect-ratio: 48 / 29;
+  flex: none;
+}
+
 .shell-collapse,
 .shell-menu {
   display: inline-grid;
@@ -384,6 +398,21 @@ html[data-sidebar="collapsed"] .shell-brand-row {
   padding-left: 0;
 }
 
+html[data-sidebar="collapsed"] .shell-brand {
+  flex: none;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+}
+
+html[data-sidebar="collapsed"] .shell-brand .logo-wide {
+  display: none;
+}
+
+html[data-sidebar="collapsed"] .shell-brand .logo-square {
+  display: block;
+}
+
 html[data-sidebar="collapsed"] .shell-collapse {
   display: none;
 }
@@ -440,6 +469,21 @@ html[data-sidebar="collapsed"] .shell-user button span {
     gap: 0;
     padding-right: 0;
     padding-left: 0;
+  }
+
+  .shell-brand {
+    flex: none;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+  }
+
+  .shell-brand .logo-wide {
+    display: none;
+  }
+
+  .shell-brand .logo-square {
+    display: block;
   }
 
   .shell-collapse {
@@ -546,6 +590,24 @@ html[data-sidebar="collapsed"] .shell-user button span {
     gap: 4px;
     justify-content: flex-start;
     padding: 2px 4px 0 8px;
+  }
+
+  .shell-brand,
+  html[data-sidebar="collapsed"] .shell-brand {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    width: auto;
+    height: auto;
+  }
+
+  .shell-brand .logo-wide,
+  html[data-sidebar="collapsed"] .shell-brand .logo-wide {
+    display: block;
+  }
+
+  .shell-brand .logo-square,
+  html[data-sidebar="collapsed"] .shell-brand .logo-square {
+    display: none;
   }
 
   html[data-sidebar="collapsed"] .shell-section-label,

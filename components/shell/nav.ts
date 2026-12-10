@@ -1,12 +1,12 @@
 import type { ComponentType } from "react"
 import {
   BellRing,
-  Bot,
   Braces,
   CalendarClock,
   GitBranch,
   HeartPulse,
   History,
+  KeyRound,
   MonitorCheck,
   Rocket,
   ShieldAlert,
@@ -72,7 +72,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "系统",
     items: [
       { key: "channels", label: "通知渠道", href: "/channels", icon: BellRing },
-      { key: "mcp-keys", label: "MCP 密钥", href: "/mcp-keys", icon: Bot },
+      { key: "mcp-keys", label: "MCP 密钥", href: "/mcp-keys", icon: KeyRound },
     ],
   },
 ]

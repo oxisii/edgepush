@@ -37,6 +37,8 @@ export function buildChannelTestMessage(
       }
     case CHANNEL_TYPES.WEIXIN:
       return { msgtype: "text", text }
+    case CHANNEL_TYPES.CMCC:
+      return { msgtype: "text", title: "OnPush 测试", text }
     default:
       throw new Error(`unsupported_channel_type:${type}`)
   }

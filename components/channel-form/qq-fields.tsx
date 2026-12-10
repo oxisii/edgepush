@@ -54,6 +54,7 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
   const appId = String(form.watch("botToken") || "").trim()
   const appSecret = String(form.watch("secret") || "").trim()
   const credentialsFilled = Boolean(appId && appSecret)
+  const boundRecipient = status?.hasRecipient && status.recipient ? status.recipient : null
 
   const refreshStatus = useCallback(async () => {
     if (!channelId) return
@@ -273,15 +274,33 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         <span className="ml-1 font-medium text-foreground">{connectedText}</span>
       </div>
       {credentialsFilled && status?.configured && (
-        <div className="text-sm text-muted-foreground">
-          默认接收人：
-          <span className="ml-1 font-medium text-foreground">
-            {status.hasRecipient && status.recipient
-              ? `${status.recipient.id.slice(0, 12)}…（${status.recipient.source === "inbound" ? "已绑定，最近入站发送方" : status.recipient.source}）`
-              : "尚未绑定：请扫码加机器人为好友，加完发任意一句话即可完成绑定"}
-          </span>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <div>
+            默认接收人：
+            {boundRecipient ? (
+              <span className="ml-1 inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle">
+                <span className="break-all font-mono font-medium text-foreground">{boundRecipient.id}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => copyText(boundRecipient.id, "默认接收人 openid")}
+                >
+                  <Copy className="mr-1 h-3 w-3" />
+                  复制
+                </Button>
+                <span className="text-xs">
+                  （{boundRecipient.source === "inbound" ? "已绑定，最近入站发送方" : boundRecipient.source}）
+                </span>
+              </span>
+            ) : (
+              <span className="ml-1 font-medium text-foreground">
+                尚未绑定：请扫码加机器人为好友，加完发任意一句话即可完成绑定
+              </span>
+            )}
+          </div>
           {status.lastError && (
-            <span className="ml-2 text-kumo-text-danger">最近错误：{status.lastError}</span>
+            <div className="break-words text-kumo-text-danger">最近错误：{status.lastError}</div>
           )}
         </div>
       )}

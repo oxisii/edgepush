@@ -23,6 +23,7 @@ import { handleFetch } from "@/workers/do/qq/router"
 import { QqConnection } from "@/workers/do/qq/connection"
 import {
   LAST_INBOUND_KEY,
+  MSG_SEQ_KEY,
   RECIPIENT_KEY,
   parseGatewayFrame,
   type QqLastInbound,
@@ -188,6 +189,12 @@ describe("QQ 官方 API 客户端（本地替身）", () => {
     expect(JSON.parse(last.body)).toEqual({ msg_type: 0, content: "你好", msg_id: "msgid-1", msg_seq: 2 })
   })
 
+  it("主动消息（无 msg_id）显式传 msg_seq 时也一并发送，不再缺省为 1", async () => {
+    await sendC2cText("USER_OPENID_A", "你好", "tok-1", { msgSeq: 7, endpoints: endpoints() })
+    const last = recorded[recorded.length - 1]
+    expect(JSON.parse(last.body)).toEqual({ msg_type: 0, content: "你好", msg_seq: 7 })
+  })
+
   it("主动消息无权限 40034105 映射为 QqApiError", async () => {
     stubBehavior.sendError = { status: 400, body: { err_code: 40034105, message: "主动消息失败, 无权限" } }
     await expect(sendC2cText("USER_OPENID_A", "hi", "tok-1", { endpoints: endpoints() })).rejects.toMatchObject({
@@ -296,6 +303,75 @@ describe("DO 路由 /push 链路（本地替身）", () => {
     expect(calls).toHaveLength(1)
     expect(calls[0].content).toBe("告警\n磁盘不足")
     expect(calls[0].options ?? {}).toEqual({ msgId: "ROBOT1.0_msg_1", msgSeq: 1 })
+  })
+
+  it("主动消息每次发送都取新的 msg_seq（持久化计数器），连续两次不会被去重", async () => {
+    const runtime = createQqRuntime()
+    runtime._storage._map.set(RECIPIENT_KEY, {
+      id: "USER_OPENID_A",
+      source: "inbound",
+      updatedAt: Date.now(),
+    } satisfies QqRecipient)
+    const connection = new QqConnection(runtime)
+    const calls: Array<{ msgId?: string; msgSeq?: number }> = []
+    connection.sendC2cText = async (_openid, _content, options) => {
+      calls.push(options ?? {})
+      return { id: `msg_out_${calls.length}`, raw: {} }
+    }
+    const host = createHost(runtime, connection)
+    const send = async () => {
+      const response = await handleFetch(host as never, new Request("https://qq-gateway.internal/push", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ body: "重复内容" }),
+      }))
+      return (await response.json()) as { ok: boolean; data: { mode: string } }
+    }
+
+    expect((await send()).data.mode).toBe("active")
+    expect((await send()).data.mode).toBe("active")
+    expect(calls[0]).toEqual({ msgSeq: 1 })
+    expect(calls[1]).toEqual({ msgSeq: 2 })
+    expect(await runtime._storage.get<number>(MSG_SEQ_KEY)).toBe(2)
+  })
+
+  it("被动回复遇 40034005 时 fallback 走主动消息，序号同样取计数器而非空对象", async () => {
+    const runtime = createQqRuntime()
+    runtime._storage._map.set(RECIPIENT_KEY, {
+      id: "USER_OPENID_A",
+      source: "inbound",
+      updatedAt: Date.now(),
+    } satisfies QqRecipient)
+    runtime._storage._map.set(LAST_INBOUND_KEY, {
+      msgId: "ROBOT1.0_msg_1",
+      from: "USER_OPENID_A",
+      content: "你好",
+      at: Date.now(),
+      seq: 0,
+    } satisfies QqLastInbound)
+    const connection = new QqConnection(runtime)
+    const calls: Array<{ msgId?: string; msgSeq?: number }> = []
+    connection.sendC2cText = async (_openid, _content, options) => {
+      const call = options ?? {}
+      calls.push(call)
+      if (call.msgId) {
+        throw new QqApiError("QQ API 回复窗口已过期 (code=40034005, HTTP 500)", 500, 40034005)
+      }
+      return { id: "msg_out_fallback", raw: {} }
+    }
+    const host = createHost(runtime, connection)
+    const response = await handleFetch(host as never, new Request("https://qq-gateway.internal/push", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body: "hi" }),
+    }))
+    const data = await response.json() as { ok: boolean; data: { mode: string; messageId: string } }
+    expect(data.ok).toBe(true)
+    expect(data.data.mode).toBe("active_fallback")
+    expect(data.data.messageId).toBe("msg_out_fallback")
+    expect(calls).toHaveLength(2)
+    expect(calls[0]).toEqual({ msgId: "ROBOT1.0_msg_1", msgSeq: 1 })
+    expect(calls[1]).toEqual({ msgSeq: 1 })
   })
 
   it("无绑定接收人时报错提示先加好友发消息", async () => {

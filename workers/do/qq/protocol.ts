@@ -17,6 +17,8 @@ export const CREDENTIALS_KEY = "qqCredentials"
 export const ACCESS_TOKEN_KEY = "qqAccessToken"
 export const RECIPIENT_KEY = "currentRecipient"
 export const LAST_INBOUND_KEY = "lastInbound"
+// 主动消息的 msg_seq 持久化计数器：QQ 按 msg_seq 去重，每次主动发送都要用新序号，否则重复发送报 40054005
+export const MSG_SEQ_KEY = "sendMsgSeq"
 export const INBOX_KEY = "inbox"
 export const BOT_INFO_KEY = "botInfo"
 

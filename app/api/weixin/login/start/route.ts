@@ -5,8 +5,8 @@ import { channels } from "@/lib/db/schema/channels"
 import { CHANNEL_TYPES } from "@/lib/channels"
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
-import { getWeixinRuntimeEnv, startQrLogin } from "@/lib/weixin/ilink"
-import { sealWeixinTicket } from "@/lib/weixin/tickets"
+import { sealWeixinTicket, startQrLogin } from "@/lib/weixin/login"
+import { getWeixinRuntimeEnv } from "@/lib/weixin/transport"
 
 export async function POST() {
   try {

@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm"
 import * as schema from "@/lib/db/schema"
 import { channels } from "@/lib/db/schema/channels"
 import { parseWeixinConfig, stringifyWeixinConfig, weixinAccountFromChannel, type WeixinChannelConfig } from "./config"
-import { getWeixinRuntimeEnv, pollUpdates } from "./ilink"
+import { pollUpdates } from "./ilink"
+import { getWeixinRuntimeEnv } from "./transport"
 
 const BATCH_SIZE = 5
 

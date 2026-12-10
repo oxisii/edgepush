@@ -271,31 +271,47 @@ html[data-sidebar="collapsed"] .shell {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  min-height: 36px;
   margin-bottom: 4px;
-  padding: 2px 4px 0 8px;
+  padding: 0 4px 0 12px;
 }
 
 .shell-brand {
+  gap: 10px;
+  height: 36px;
   min-width: 0;
   flex: 1 1 auto;
   color: oklch(var(--foreground));
+  border-radius: 10px;
 }
 
 .shell-brand span {
   color: oklch(var(--foreground));
 }
 
+.logo-wordmark {
+  font-family: var(--font-wordmark), ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.shell-brand .logo-wordmark {
+  font-size: 18px;
+}
+
 .logo-square {
   display: none;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex: none;
 }
 
 .shell-brand .logo-wide {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex: none;
 }
 
@@ -311,6 +327,11 @@ html[data-sidebar="collapsed"] .shell {
   background: transparent;
   border: 0;
   border-radius: 10px;
+}
+
+.shell-collapse {
+  width: 32px;
+  height: 32px;
 }
 
 .shell-collapse:hover,
@@ -487,8 +508,10 @@ html[data-sidebar="collapsed"] .shell-sidebar {
 }
 
 html[data-sidebar="collapsed"] .shell-brand-row {
+  min-height: 0;
+  flex-direction: column;
   justify-content: center;
-  gap: 0;
+  gap: 4px;
   padding-right: 0;
   padding-left: 0;
 }
@@ -498,6 +521,11 @@ html[data-sidebar="collapsed"] .shell-brand {
   justify-content: center;
   width: 40px;
   height: 40px;
+  border-radius: 10px;
+}
+
+html[data-sidebar="collapsed"] .shell-brand:hover {
+  background: oklch(var(--kumo-fill-hover));
 }
 
 html[data-sidebar="collapsed"] .shell-brand .logo-wide {
@@ -509,7 +537,9 @@ html[data-sidebar="collapsed"] .shell-brand .logo-square {
 }
 
 html[data-sidebar="collapsed"] .shell-collapse {
-  display: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 8px;
 }
 
 html[data-sidebar="collapsed"] .shell-section-label,
@@ -570,6 +600,7 @@ html[data-sidebar="collapsed"] .shell-account-name {
   }
 
   .shell-brand-row {
+    min-height: 40px;
     justify-content: center;
     gap: 0;
     padding-right: 0;
@@ -581,6 +612,11 @@ html[data-sidebar="collapsed"] .shell-account-name {
     justify-content: center;
     width: 40px;
     height: 40px;
+    border-radius: 10px;
+  }
+
+  .shell-brand:hover {
+    background: oklch(var(--kumo-fill-hover));
   }
 
   .shell-brand .logo-wide {
@@ -716,17 +752,25 @@ html[data-sidebar="collapsed"] .shell-account-name {
   }
 
   html[data-sidebar="collapsed"] .shell-brand-row {
-    gap: 4px;
+    min-height: 36px;
+    flex-direction: row;
+    gap: 6px;
     justify-content: flex-start;
-    padding: 2px 4px 0 8px;
+    padding: 0 4px 0 12px;
+  }
+
+  html[data-sidebar="collapsed"] .shell-collapse {
+    display: none;
   }
 
   .shell-brand,
   html[data-sidebar="collapsed"] .shell-brand {
     flex: 1 1 auto;
+    gap: 10px;
     justify-content: flex-start;
     width: auto;
-    height: auto;
+    height: 36px;
+    border-radius: 10px;
   }
 
   .shell-brand .logo-wide,

@@ -304,15 +304,15 @@ html[data-sidebar="collapsed"] .shell {
 
 .logo-square {
   display: none;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   flex: none;
 }
 
 .brand-expand {
   display: none;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   flex: none;
   place-items: center;
   color: oklch(var(--muted-foreground));

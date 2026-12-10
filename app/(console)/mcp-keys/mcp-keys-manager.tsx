@@ -21,6 +21,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
   TableHeader,
   TableBody,
   TableRow,
@@ -28,15 +34,22 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { useToast } from "@/components/ui/use-toast"
+import { MoreHorizontal } from "lucide-react"
 import { formatDate } from "@/lib/utils"
 
 export interface McpKeyItem {
   id: string
   name: string
-  keyHashMasked: string
   tier: string
   enabled: boolean
   createdAt: string
+  hasKeyValue: boolean
+}
+
+const TIER_LABELS: Record<string, string> = {
+  full: "全部（full）",
+  push: "推送（push）",
 }
 
 export function McpKeysManager({
@@ -53,6 +66,12 @@ export function McpKeysManager({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [rawKey, setRawKey] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<McpKeyItem | null>(null)
+  const [renameValue, setRenameValue] = useState("")
+  const [tierTarget, setTierTarget] = useState<McpKeyItem | null>(null)
+  const [tierValue, setTierValue] = useState("push")
+  const [keyCache, setKeyCache] = useState<Record<string, string>>({})
+  const { toast } = useToast()
 
   async function refresh() {
     const res = await fetch("/api/mcp-keys")
@@ -83,18 +102,76 @@ export function McpKeysManager({
   }
 
   async function toggle(item: McpKeyItem) {
+    await patch(item, { enabled: !item.enabled })
+  }
+
+  async function patch(item: McpKeyItem, body: Record<string, unknown>) {
     await fetch(`/api/mcp-keys/${item.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: !item.enabled }),
+      body: JSON.stringify(body),
+    })
+    await refresh()
+  }
+
+  async function fetchKey(item: McpKeyItem): Promise<string> {
+    const res = await fetch(`/api/mcp-keys/${item.id}/reveal`)
+    const data = (await res.json()) as { key?: string; error?: string }
+    if (!res.ok || !data.key) throw new Error(data.error || "复制失败")
+    setKeyCache((cache) => ({ ...cache, [item.id]: data.key as string }))
+    return data.key
+  }
+
+  async function prefetchKey(item: McpKeyItem) {
+    if (!item.hasKeyValue || keyCache[item.id]) return
+    await fetchKey(item).catch(() => undefined)
+  }
+
+  async function copyKey(item: McpKeyItem) {
+    try {
+      const cached = keyCache[item.id]
+      const key = cached ?? (await fetchKey(item))
+      await navigator.clipboard.writeText(key)
+      toast({ description: "密钥已复制" })
+    } catch (e) {
+      toast({
+        variant: "destructive",
+        description: e instanceof Error ? e.message : "复制失败",
+      })
+    }
+  }
+
+  async function regenerate(item: McpKeyItem) {
+    if (!window.confirm(`重新生成「${item.name}」的密钥？旧密钥立即失效`)) return
+    const res = await fetch(`/api/mcp-keys/${item.id}/regenerate`, { method: "POST" })
+    const data = (await res.json()) as { key?: string; error?: string }
+    if (!res.ok || !data.key) {
+      toast({ variant: "destructive", description: data.error || "重新生成失败" })
+      return
+    }
+    setRawKey(data.key)
+    setKeyCache((cache) => {
+      const next = { ...cache }
+      delete next[item.id]
+      return next
     })
     await refresh()
   }
 
   async function remove(item: McpKeyItem) {
-    if (!window.confirm(`确认删除密钥「${item.name}」？删除后立即失效。`)) return
+    if (!window.confirm(`确认删除密钥「${item.name}」？删除后立即失效`)) return
     await fetch(`/api/mcp-keys/${item.id}`, { method: "DELETE" })
     await refresh()
+  }
+
+  function openRename(item: McpKeyItem) {
+    setRenaming(item)
+    setRenameValue(item.name)
+  }
+
+  function openTier(item: McpKeyItem) {
+    setTierTarget(item)
+    setTierValue(item.tier)
   }
 
   return (
@@ -103,7 +180,6 @@ export function McpKeysManager({
         <TableHeader>
           <TableRow>
             <TableHead>名称</TableHead>
-            <TableHead className="hidden sm:table-cell">密钥</TableHead>
             <TableHead className="hidden sm:table-cell">权限</TableHead>
             <TableHead className="hidden sm:table-cell">状态</TableHead>
             <TableHead className="hidden lg:table-cell">创建时间</TableHead>
@@ -113,7 +189,7 @@ export function McpKeysManager({
         <TableBody>
           {list.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={6} className="text-center text-muted-foreground">
+              <TableCell colSpan={5} className="text-center text-muted-foreground">
                 暂无 MCP 密钥
               </TableCell>
             </TableRow>
@@ -130,21 +206,62 @@ export function McpKeysManager({
                     />
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
-                    <span className="font-mono sm:hidden">{item.keyHashMasked}</span>
-                    <span className="sm:hidden">{item.tier === "full" ? "全部（full）" : "推送（push）"}</span>
+                    <span className="sm:hidden">{TIER_LABELS[item.tier] ?? item.tier}</span>
                     <span>{formatDate(item.createdAt)}</span>
                   </div>
                 </TableCell>
-                <TableCell className="hidden font-mono text-xs sm:table-cell">{item.keyHashMasked}</TableCell>
-                <TableCell className="hidden sm:table-cell">{item.tier === "full" ? "全部（full）" : "推送（push）"}</TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  {TIER_LABELS[item.tier] ?? item.tier}
+                </TableCell>
                 <TableCell className="hidden sm:table-cell">
                   <Switch checked={item.enabled} onCheckedChange={() => toggle(item)} />
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground lg:table-cell">{formatDate(item.createdAt)}</TableCell>
+                <TableCell className="hidden text-muted-foreground lg:table-cell">
+                  {formatDate(item.createdAt)}
+                </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="sm" onClick={() => remove(item)}>
-                    删除
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-9 w-9 p-0 sm:h-8 sm:w-8"
+                        onPointerDown={() => prefetchKey(item)}
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        disabled={!item.hasKeyValue}
+                        onClick={() => copyKey(item)}
+                      >
+                        <span className="flex flex-col">
+                          复制密钥
+                          {!item.hasKeyValue && (
+                            <span className="text-xs text-muted-foreground">
+                              旧密钥无法查看原文
+                            </span>
+                          )}
+                        </span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => openRename(item)}>
+                        修改名字
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => openTier(item)}>
+                        修改权限
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => regenerate(item)}>
+                        重新生成密钥
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="text-kumo-text-danger"
+                        onClick={() => remove(item)}
+                      >
+                        删除
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </TableCell>
               </TableRow>
             ))
@@ -163,7 +280,7 @@ export function McpKeysManager({
           <DialogHeader>
             <DialogTitle>创建 MCP 密钥</DialogTitle>
             <DialogDescription>
-              原始密钥只在本次展示一次，请立即复制保存。
+              创建后可在操作菜单里随时复制密钥
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
@@ -201,19 +318,81 @@ export function McpKeysManager({
         </DialogContent>
       </Dialog>
 
+      <Dialog open={renaming !== null} onOpenChange={(o) => { if (!o) setRenaming(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>修改名字</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="mcp-key-rename">名称</Label>
+            <Input
+              id="mcp-key-rename"
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenaming(null)}>
+              取消
+            </Button>
+            <Button
+              disabled={!renameValue.trim()}
+              onClick={async () => {
+                if (!renaming) return
+                await patch(renaming, { name: renameValue.trim() })
+                setRenaming(null)
+              }}
+            >
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={tierTarget !== null} onOpenChange={(o) => { if (!o) setTierTarget(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>修改权限</DialogTitle>
+          </DialogHeader>
+          <Select value={tierValue} onValueChange={setTierValue}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="push">push（仅推送与只读查询）</SelectItem>
+              <SelectItem value="full">full（全部管理功能）</SelectItem>
+            </SelectContent>
+          </Select>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTierTarget(null)}>
+              取消
+            </Button>
+            <Button
+              onClick={async () => {
+                if (!tierTarget) return
+                await patch(tierTarget, { tier: tierValue })
+                setTierTarget(null)
+              }}
+            >
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={rawKey !== null} onOpenChange={(o) => { if (!o) setRawKey(null) }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>密钥已创建</DialogTitle>
+            <DialogTitle>密钥已生成</DialogTitle>
             <DialogDescription>
-              这是唯一一次展示原始密钥，之后只能看到掩码。请立即复制。
+              复制保存后关闭，之后可在操作菜单里再次复制
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-md bg-muted p-3 font-mono text-sm break-all select-all">
             {rawKey}
           </div>
           <DialogFooter>
-            <Button onClick={() => setRawKey(null)}>我已保存</Button>
+            <Button onClick={() => setRawKey(null)}>关闭</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

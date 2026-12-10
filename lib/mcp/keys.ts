@@ -11,7 +11,7 @@ export function generateMcpKey(): string {
   return `opm_${genKeyBody()}`
 }
 
-export async function hashMcpKey(key: string): Promise<string> {
+async function hashMcpKey(key: string): Promise<string> {
   const data = new TextEncoder().encode(key)
   const digest = await crypto.subtle.digest("SHA-256", data)
   return Array.from(new Uint8Array(digest))
@@ -21,10 +21,12 @@ export async function hashMcpKey(key: string): Promise<string> {
 
 export async function verifyMcpKey(db: PushDb, key: string): Promise<McpKey | null> {
   if (!key) return null
-  const keyHash = await hashMcpKey(key)
-  const row = await db.query.mcpKeys.findFirst({
-    where: eq(mcpKeys.keyHash, keyHash),
-  })
+  let row = await db.query.mcpKeys.findFirst({ where: eq(mcpKeys.keyValue, key) })
+  if (!row) {
+    row = await db.query.mcpKeys.findFirst({
+      where: eq(mcpKeys.keyHash, await hashMcpKey(key)),
+    })
+  }
   if (!row || !row.enabled) return null
   return row
 }
@@ -35,11 +37,11 @@ export async function createMcpKey(
   tier: McpKeyTier,
 ): Promise<{ rawKey: string; record: McpKey }> {
   const rawKey = generateMcpKey()
-  const keyHash = await hashMcpKey(rawKey)
   const row = {
     id: generateId(),
     name,
-    keyHash,
+    keyValue: rawKey,
+    keyHash: null,
     tier,
     enabled: true,
     createdAt: new Date().toISOString(),
@@ -48,6 +50,8 @@ export async function createMcpKey(
   return { rawKey, record: row as McpKey }
 }
 
-export function maskKeyHash(keyHash: string): string {
-  return `${keyHash.slice(0, 8)}…`
+export async function regenerateMcpKey(db: PushDb, id: string): Promise<string> {
+  const rawKey = generateMcpKey()
+  await db.update(mcpKeys).set({ keyValue: rawKey, keyHash: null }).where(eq(mcpKeys.id, id))
+  return rawKey
 }

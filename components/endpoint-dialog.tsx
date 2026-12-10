@@ -151,7 +151,7 @@ export function EndpointDialog({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[640px]">
+      <DialogContent className="sm:max-h-[calc(100dvh-1rem)] sm:max-w-[860px]">
         <DialogHeader>
           <DialogTitle>
             {mode === "edit" ? "接口设置" : "新建推送接口"}
@@ -161,181 +161,179 @@ export function EndpointDialog({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <div className="max-h-[min(60dvh,calc(80vh-160px))] overflow-y-auto overscroll-contain">
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4 px-1">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      名称
-                      <span className="text-kumo-text-danger ml-1">*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <Input placeholder="请输入接口名称" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="channelIds"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      推送通知渠道
-                      <span className="text-kumo-text-danger ml-1">*</span>
-                    </FormLabel>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {channels.map((channel) => (
-                        <label
-                          key={channel.id}
-                          className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
-                        >
-                          <Checkbox
-                            checked={field.value?.includes(channel.id) ?? false}
-                            onCheckedChange={(checked) => {
-                              const next = checked
-                                ? [...(field.value ?? []), channel.id]
-                                : (field.value ?? []).filter((id) => id !== channel.id)
-                              field.onChange(next)
-                            }}
-                          />
-                          <span className="min-w-0 truncate text-sm">{channel.name}</span>
-                          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                            {CHANNEL_LABELS[channel.type]}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="rule"
-                render={({ field }) => (
-                  <FormItem>
-                    {firstChannel && (
-                      <>
-                        <FormLabel>
-                          消息模版
-                          <span className="text-kumo-text-danger ml-1">*</span>
-                        </FormLabel>
-                        <Select
-                          onValueChange={(value) => {
-                            setSelectedTemplateType(value)
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4 px-1">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    名称
+                    <span className="text-kumo-text-danger ml-1">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <Input placeholder="请输入接口名称" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="channelIds"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    推送通知渠道
+                    <span className="text-kumo-text-danger ml-1">*</span>
+                  </FormLabel>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {channels.map((channel) => (
+                      <label
+                        key={channel.id}
+                        className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
+                      >
+                        <Checkbox
+                          checked={field.value?.includes(channel.id) ?? false}
+                          onCheckedChange={(checked) => {
+                            const next = checked
+                              ? [...(field.value ?? []), channel.id]
+                              : (field.value ?? []).filter((id) => id !== channel.id)
+                            field.onChange(next)
                           }}
-                          value={selectedTemplateType}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="选择消息类型" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {templates.map((t) => (
-                              <SelectItem key={t.type} value={t.type}>
-                                {t.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        {template && (
-                          <p className="text-sm text-muted-foreground mb-2">
-                            {template.description}
-                          </p>
-                        )}
-                        {template ? (
-                          <TemplateFields form={form} template={template} />
-                        ) : (
-                          <FormControl>
-                            <Textarea 
-                              placeholder="请先选择消息类型"
-                              className="font-mono resize-none h-32"
-                              disabled
-                              {...field} 
-                            />
-                          </FormControl>
-                        )}
-                      </>
-                    )}
-                    {!firstChannel && (
-                      <FormControl>
-                        <Textarea 
-                          placeholder="请先选择推送通知渠道"
-                          className="font-mono resize-none h-32"
-                          disabled
-                          {...field} 
                         />
-                      </FormControl>
-                    )}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              {mode === "edit" && (
-                <FormField
-                  control={form.control}
-                  name="status"
-                  render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center gap-2">
+                        <span className="min-w-0 truncate text-sm">{channel.name}</span>
+                        <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                          {CHANNEL_LABELS[channel.type]}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="rule"
+              render={({ field }) => (
+                <FormItem>
+                  {firstChannel && (
+                    <>
+                      <FormLabel>
+                        消息模版
+                        <span className="text-kumo-text-danger ml-1">*</span>
+                      </FormLabel>
+                      <Select
+                        onValueChange={(value) => {
+                          setSelectedTemplateType(value)
+                        }}
+                        value={selectedTemplateType}
+                      >
                         <FormControl>
-                          <Switch
-                            checked={field.value === "active"}
-                            onCheckedChange={(checked) => field.onChange(checked ? "active" : "inactive")}
+                          <SelectTrigger>
+                            <SelectValue placeholder="选择消息类型" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {templates.map((t) => (
+                            <SelectItem key={t.type} value={t.type}>
+                              {t.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {template && (
+                        <p className="text-sm text-muted-foreground mb-2">
+                          {template.description}
+                        </p>
+                      )}
+                      {template ? (
+                        <TemplateFields form={form} template={template} />
+                      ) : (
+                        <FormControl>
+                          <Textarea 
+                            placeholder="请先选择消息类型"
+                            className="font-mono resize-none h-32"
+                            disabled
+                            {...field} 
                           />
                         </FormControl>
-                        <FormLabel className="!mt-0">
-                          {field.value === "active" ? "启用" : "禁用"}
-                        </FormLabel>
-                      </div>
-                    </FormItem>
-                  )}
-                />
-              )}
-              <DialogFooter className="pt-2">
-                {mode === "edit" && endpoint && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="gap-2"
-                      onClick={() => setExampleOpen(true)}
-                    >
-                      <Eye className="h-4 w-4" />
-                      查看示例
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="gap-2"
-                      disabled={isTesting || form.watch("status") !== "active"}
-                      onClick={handleTest}
-                    >
-                      {isTesting ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Zap className="h-4 w-4" />
                       )}
-                      测试推送
-                    </Button>
-                  </>
+                    </>
+                  )}
+                  {!firstChannel && (
+                    <FormControl>
+                      <Textarea 
+                        placeholder="请先选择推送通知渠道"
+                        className="font-mono resize-none h-32"
+                        disabled
+                        {...field} 
+                      />
+                    </FormControl>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {mode === "edit" && (
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex items-center gap-2">
+                      <FormControl>
+                        <Switch
+                          checked={field.value === "active"}
+                          onCheckedChange={(checked) => field.onChange(checked ? "active" : "inactive")}
+                        />
+                      </FormControl>
+                      <FormLabel className="!mt-0">
+                        {field.value === "active" ? "启用" : "禁用"}
+                      </FormLabel>
+                    </div>
+                  </FormItem>
                 )}
-                <Button variant="outline" onClick={() => setOpen(false)} type="button">
-                  取消
-                </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  提交
-                </Button>
-              </DialogFooter>
-            </form>
-          </div>
+              />
+            )}
+            <DialogFooter className="pt-2">
+              {mode === "edit" && endpoint && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => setExampleOpen(true)}
+                  >
+                    <Eye className="h-4 w-4" />
+                    查看示例
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="gap-2"
+                    disabled={isTesting || form.watch("status") !== "active"}
+                    onClick={handleTest}
+                  >
+                    {isTesting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Zap className="h-4 w-4" />
+                    )}
+                    测试推送
+                  </Button>
+                </>
+              )}
+              <Button variant="outline" onClick={() => setOpen(false)} type="button">
+                取消
+              </Button>
+              <Button type="submit" disabled={isPending}>
+                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                提交
+              </Button>
+            </DialogFooter>
+          </form>
         </Form>
       </DialogContent>
       {mode === "edit" && endpoint && (

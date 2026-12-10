@@ -52,8 +52,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: "monitor",
     label: "监控",
     items: [
-      { key: "monitors", label: "监控", href: "/monitors", icon: MonitorCheck },
-      { key: "heartbeat", label: "心跳", href: "/monitors/heartbeats", icon: HeartPulse },
+      { key: "monitors", label: "健康检查", href: "/monitors", icon: MonitorCheck },
+      { key: "heartbeat", label: "心跳监控", href: "/monitors/heartbeats", icon: HeartPulse },
     ],
   },
   {

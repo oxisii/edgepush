@@ -25,8 +25,8 @@ export default async function MonitorsPage() {
   return (
     <div>
       <PageHeader
-        title="监控"
-        description="网站 / TCP / DNS / 多步 API 巡检与心跳监控，故障确认后推送一次，恢复再推一次。心跳管理见下方入口。"
+        title="健康检查"
+        description="网站 / TCP / DNS / 多步 API 主动巡检，故障确认后推送一次，恢复再推一次"
       />
       <MonitorsManager
         initialMonitors={monitorList}

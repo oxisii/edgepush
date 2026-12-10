@@ -3,7 +3,7 @@ import { desc, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { requireUserId } from "@/lib/api-auth"
 import { mcpKeys, MCP_KEY_TIERS, type McpKeyTier } from "@/lib/db/schema/mcp-keys"
-import { createMcpKey, maskKeyHash } from "@/lib/mcp/keys"
+import { createMcpKey } from "@/lib/mcp/keys"
 import { z } from "zod"
 
 const createSchema = z.object({
@@ -22,10 +22,10 @@ export async function GET() {
     list.map((k) => ({
       id: k.id,
       name: k.name,
-      keyHashMasked: maskKeyHash(k.keyHash),
       tier: k.tier,
       enabled: k.enabled,
       createdAt: k.createdAt,
+      hasKeyValue: Boolean(k.keyValue),
     })),
   )
 }
@@ -41,10 +41,10 @@ export async function POST(request: Request) {
       {
         id: record.id,
         name: record.name,
-        keyHashMasked: maskKeyHash(record.keyHash),
         tier: record.tier,
         enabled: record.enabled,
         createdAt: record.createdAt,
+        hasKeyValue: true,
         rawKey,
       },
       { status: 201 },

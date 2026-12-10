@@ -42,6 +42,22 @@ interface EndpointTableProps {
   channels: Channel[]
 }
 
+function ChannelBadges({ channels }: { channels: EndpointWithChannels["channels"] }) {
+  return (
+    <div className="flex min-h-[2.875rem] flex-wrap content-start gap-1.5">
+      {channels.length === 0 ? (
+        <span className="text-xs text-muted-foreground">未配置渠道</span>
+      ) : (
+        channels.map((channel) => (
+          <span key={channel.id} className="kumo-badge kumo-badge-neutral whitespace-nowrap">
+            {channel.name}
+          </span>
+        ))
+      )}
+    </div>
+  )
+}
+
 export function EndpointTable({ 
   initialEndpoints,
   channels,
@@ -165,12 +181,12 @@ export function EndpointTable({
           description="先创建一个推送接口，配好通知渠道和消息模板后就能发请求"
         />
       ) : (
-      <TablePanel minWidthClass="lg:min-w-[36rem]">
+      <TablePanel minWidthClass="lg:min-w-[36rem]" tableClassName="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead>名称</TableHead>
+              <TableHead className="w-auto sm:w-[12rem] lg:w-[15rem]">名称</TableHead>
               <TableHead className="hidden sm:table-cell">通知渠道</TableHead>
-              <TableHead className="hidden sm:table-cell">状态</TableHead>
+              <TableHead className="hidden w-[88px] sm:table-cell">状态</TableHead>
               <TableHead className="w-[56px] sm:w-[80px]">操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -187,28 +203,16 @@ export function EndpointTable({
                   <TableCell>
                     <div className="flex min-w-0 items-center gap-1.5 font-medium">
                       <span className="truncate">{endpoint.name}</span>
-                      <span className={`${getStatusBadgeClass(endpoint.status)} sm:hidden`}>
+                      <span className={`${getStatusBadgeClass(endpoint.status)} shrink-0 whitespace-nowrap sm:hidden`}>
                         {STATUS_LABELS[endpoint.status]}
                       </span>
                     </div>
-                    <div className="mt-1 text-xs text-muted-foreground sm:hidden">
-                      {endpoint.channels.length === 0
-                        ? "未配置渠道"
-                        : `${endpoint.channels.length} 个渠道`}
+                    <div className="mt-1 sm:hidden">
+                      <ChannelBadges channels={endpoint.channels} />
                     </div>
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
-                    <div className="flex max-w-[18rem] flex-wrap gap-1.5">
-                      {endpoint.channels.length === 0 ? (
-                        <span className="text-xs text-muted-foreground">未配置渠道</span>
-                      ) : (
-                        endpoint.channels.map((channel) => (
-                          <span key={channel.id} className="kumo-badge kumo-badge-neutral">
-                            {channel.name}
-                          </span>
-                        ))
-                      )}
-                    </div>
+                    <ChannelBadges channels={endpoint.channels} />
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     <span className={getStatusBadgeClass(endpoint.status)}>

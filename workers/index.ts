@@ -23,6 +23,12 @@ export default {
     }
 
     // 每 5 分钟：监控巡检 + 证书/域名到期 + 个人微信轮询
+    // 兜底：账号 cron 上限挂不上每分钟触发器时，5 分钟巡检里也跑一次分钟任务（复查/心跳/定时），粒度变 5 分钟
+    ctx.waitUntil(
+      runMinuteSweep(db).catch((error) => {
+        console.warn("minute sweep failed", error)
+      }),
+    )
     ctx.waitUntil(
       pollWeixinChannels(env).catch((error) => {
         console.warn("weixin scheduled poll failed", error)

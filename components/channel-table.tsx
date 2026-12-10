@@ -152,13 +152,13 @@ export function ChannelTable({ channels }: ChannelTableProps) {
           description="先添加一个推送通知渠道，之后就可以为它创建接口"
         />
       ) : (
-      <TablePanel minWidthClass="min-w-[32rem]">
+      <TablePanel minWidthClass="lg:min-w-[32rem]">
           <TableHeader>
             <TableRow>
               <TableHead className="hidden md:table-cell">ID</TableHead>
               <TableHead>名称</TableHead>
-              <TableHead>类型</TableHead>
-              <TableHead>状态</TableHead>
+              <TableHead className="hidden sm:table-cell">类型</TableHead>
+              <TableHead className="hidden sm:table-cell">状态</TableHead>
               <TableHead className="hidden lg:table-cell">创建时间</TableHead>
               <TableHead className="w-[56px] sm:w-[80px]">操作</TableHead>
             </TableRow>
@@ -174,9 +174,20 @@ export function ChannelTable({ channels }: ChannelTableProps) {
               filteredChannels.map((channel) => (
                 <TableRow key={channel.id}>
                   <TableCell className="hidden max-w-[8rem] truncate font-mono text-xs md:table-cell">{channel.id}</TableCell>
-                  <TableCell className="max-w-[10rem] truncate font-medium sm:max-w-none">{channel.name}</TableCell>
-                  <TableCell className="whitespace-nowrap">{getChannelText(channel.type)}</TableCell>
-                  <TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate">{channel.name}</span>
+                      <span className={`${getStatusBadgeClass(channel.status)} sm:hidden`}>
+                        {getStatusText(channel.status)}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
+                      <span className="sm:hidden">{getChannelText(channel.type)}</span>
+                      <span>{channel.createdAt}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden whitespace-nowrap sm:table-cell">{getChannelText(channel.type)}</TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <span className={getStatusBadgeClass(channel.status)}>
                       {getStatusText(channel.status)}
                     </span>
@@ -185,7 +196,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                        <Button variant="ghost" size="sm" className="h-9 w-9 p-0 sm:h-8 sm:w-8">
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>

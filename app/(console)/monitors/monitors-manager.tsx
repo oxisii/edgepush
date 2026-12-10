@@ -201,15 +201,15 @@ export function MonitorsManager({
           还没有监控，点击右上角新建一个
         </div>
       ) : (
-        <TablePanel minWidthClass="min-w-[820px]">
+        <TablePanel minWidthClass="lg:min-w-[820px]">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
-              <TableHead>类型</TableHead>
-              <TableHead>间隔</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead>上次检查</TableHead>
-              <TableHead>推送目标</TableHead>
+              <TableHead className="hidden sm:table-cell">类型</TableHead>
+              <TableHead className="hidden sm:table-cell">间隔</TableHead>
+              <TableHead className="hidden sm:table-cell">状态</TableHead>
+              <TableHead className="hidden sm:table-cell">上次检查</TableHead>
+              <TableHead className="hidden sm:table-cell">推送目标</TableHead>
               <TableHead className="text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -218,22 +218,36 @@ export function MonitorsManager({
               const meta = STATUS_META[m.status] ?? STATUS_META.unknown
               return (
                 <TableRow key={m.id}>
-                  <TableCell className="font-medium text-foreground">{m.name}</TableCell>
-                  <TableCell className="text-muted-foreground">{TYPE_LABELS[m.type] ?? m.type}</TableCell>
-                  <TableCell className="text-muted-foreground">{m.intervalMinutes} 分钟</TableCell>
-                  <TableCell><span className={meta.cls}>{meta.label}</span></TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="font-medium text-foreground">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate">{m.name}</span>
+                      <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                      <span>{TYPE_LABELS[m.type] ?? m.type}</span>
+                      <span>{m.intervalMinutes} 分钟</span>
+                      <span>{m.lastCheckAt ? formatDate(m.lastCheckAt) : "未检查"}</span>
+                      <span>
+                        {m.targetType === "group" ? "组" : m.targetType === "endpoint" ? "接口" : "不推送"}
+                        {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{TYPE_LABELS[m.type] ?? m.type}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{m.intervalMinutes} 分钟</TableCell>
+                  <TableCell className="hidden sm:table-cell"><span className={meta.cls}>{meta.label}</span></TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {m.lastCheckAt ? formatDate(m.lastCheckAt) : "—"}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {m.targetType === "group" ? "组" : m.targetType === "endpoint" ? "接口" : "不推送"}
                     {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="outline" onClick={() => runNow(m)}>检查</Button>
-                      <Button size="sm" variant="outline" onClick={() => openEdit(m)}>编辑</Button>
-                      <Button size="sm" variant="destructive" onClick={() => remove(m)}>删除</Button>
+                    <div className="flex justify-end gap-1 sm:gap-2">
+                      <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => runNow(m)}>检查</Button>
+                      <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => openEdit(m)}>编辑</Button>
+                      <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(m)}>删除</Button>
                     </div>
                   </TableCell>
                 </TableRow>

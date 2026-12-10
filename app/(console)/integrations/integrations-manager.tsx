@@ -170,29 +170,42 @@ export function IntegrationsManager({
           还没有 Webhook 集成
         </div>
       ) : (
-        <TablePanel minWidthClass="min-w-[860px]">
+        <TablePanel minWidthClass="lg:min-w-[860px]">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
-              <TableHead>平台</TableHead>
-              <TableHead>Webhook 地址</TableHead>
-              <TableHead>密钥</TableHead>
-              <TableHead>状态</TableHead>
+              <TableHead className="hidden sm:table-cell">平台</TableHead>
+              <TableHead className="hidden sm:table-cell">Webhook 地址</TableHead>
+              <TableHead className="hidden sm:table-cell">密钥</TableHead>
+              <TableHead className="hidden sm:table-cell">状态</TableHead>
               <TableHead className="text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {list.map((i) => (
               <TableRow key={i.id}>
-                <TableCell className="font-medium text-foreground">{i.name}</TableCell>
-                <TableCell className="text-muted-foreground">{PROVIDER_LABELS[i.provider] ?? i.provider}</TableCell>
-                <TableCell className="max-w-[300px] truncate font-mono text-xs text-muted-foreground" title={webhookUrl(i)}>
+                <TableCell className="font-medium text-foreground">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate">{i.name}</span>
+                    {i.isActive ? (
+                      <span className="kumo-badge kumo-badge-success sm:hidden">启用</span>
+                    ) : (
+                      <span className="kumo-badge kumo-badge-neutral sm:hidden">停用</span>
+                    )}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                    <span>{PROVIDER_LABELS[i.provider] ?? i.provider}</span>
+                    <span className="font-mono">{i.secret.slice(0, 6)}…</span>
+                  </div>
+                </TableCell>
+                <TableCell className="hidden text-muted-foreground sm:table-cell">{PROVIDER_LABELS[i.provider] ?? i.provider}</TableCell>
+                <TableCell className="hidden break-all font-mono text-xs text-muted-foreground sm:table-cell" title={webhookUrl(i)}>
                   {webhookUrl(i)}
                 </TableCell>
-                <TableCell className="font-mono text-xs text-muted-foreground">
+                <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">
                   {i.secret.slice(0, 6)}…
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden whitespace-nowrap sm:table-cell">
                   {i.isActive ? (
                     <span className="kumo-badge kumo-badge-success">启用</span>
                   ) : (
@@ -200,9 +213,9 @@ export function IntegrationsManager({
                   )}
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(webhookUrl(i))}>复制地址</Button>
-                    <Button size="sm" variant="outline" onClick={() => rotate(i)}>轮换密钥</Button>
+                  <div className="flex flex-wrap justify-end gap-1.5 sm:gap-2 lg:flex-nowrap">
+                    <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(webhookUrl(i))}><span>复制<span className="hidden sm:inline">地址</span></span></Button>
+                    <Button size="sm" variant="outline" onClick={() => rotate(i)}><span>轮换<span className="hidden sm:inline">密钥</span></span></Button>
                     <Button size="sm" variant="outline" onClick={() => openEdit(i)}>编辑</Button>
                     <Button size="sm" variant="destructive" onClick={() => remove(i)}>删除</Button>
                   </div>

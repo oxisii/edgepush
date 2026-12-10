@@ -53,9 +53,7 @@ export function Logo({
       <LogoWide className="shrink-0" />
       <LogoMark />
       {showWordmark && (
-        <span className="truncate text-[15px] font-semibold leading-none tracking-tight text-kumo-text-brand">
-          OnPush
-        </span>
+        <span className="logo-wordmark truncate text-kumo-text-brand">OnPush</span>
       )}
     </Link>
   );

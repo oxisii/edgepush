@@ -294,9 +294,8 @@ html[data-sidebar="collapsed"] .shell {
 }
 
 .shell-brand .logo-wide {
-  width: 40px;
-  height: auto;
-  aspect-ratio: 48 / 29;
+  width: 28px;
+  height: 28px;
   flex: none;
 }
 

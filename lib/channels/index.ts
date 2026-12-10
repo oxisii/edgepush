@@ -10,6 +10,7 @@ import { BarkChannel } from "./bark"
 import { WebhookChannel } from "./webhook"
 import { WeixinChannel } from "./weixin"
 import { CmccChannel } from "./cmcc"
+import { QqChannel } from "./qq"
 import { appendCloudMailTemplates } from "./cloudmail-webhook"
 
 // 渠道类型常量
@@ -24,6 +25,7 @@ export const CHANNEL_TYPES = {
   WEBHOOK: "webhook",
   WEIXIN: "weixin",
   CMCC: "cmcc",
+  QQ: "qq",
 } as const
 
 export type ChannelType = typeof CHANNEL_TYPES[keyof typeof CHANNEL_TYPES]
@@ -40,6 +42,7 @@ const channels: Record<ChannelType, BaseChannel> = {
   [CHANNEL_TYPES.WEBHOOK]: new WebhookChannel(),
   [CHANNEL_TYPES.WEIXIN]: new WeixinChannel(),
   [CHANNEL_TYPES.CMCC]: new CmccChannel(),
+  [CHANNEL_TYPES.QQ]: new QqChannel(),
 }
 
 // 获取所有渠道标签

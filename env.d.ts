@@ -17,6 +17,10 @@ declare global {
     CMCC_UPLOAD_URL?: string;
     CMCC_VERSION?: string;
     CMCC_DEFAULT_RECIPIENT?: string;
+    QQ_GATEWAY: DurableObjectNamespace;
+    QQ_API_BASE?: string;
+    QQ_TOKEN_URL?: string;
+    QQ_DEFAULT_RECIPIENT?: string;
   }
 
   type Env = CloudflareEnv

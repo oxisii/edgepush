@@ -120,8 +120,13 @@ describe("buildChannelTestMessage", () => {
     for (const type of channelTypes) {
       expect(() => buildChannelTestMessage(type, "通道")).not.toThrow()
     }
-    expect(() => buildChannelTestMessage("qq" as ChannelType, "通道")).toThrow(
-      "unsupported_channel_type:qq",
+    expect(() => buildChannelTestMessage("qq" as ChannelType, "通道")).not.toThrow()
+    expect(buildChannelTestMessage("qq" as ChannelType, "通道")).toMatchObject({
+      msgtype: "text",
+      title: "OnPush 测试",
+    })
+    expect(() => buildChannelTestMessage("__unknown__" as ChannelType, "通道")).toThrow(
+      "unsupported_channel_type:__unknown__",
     )
   })
 })

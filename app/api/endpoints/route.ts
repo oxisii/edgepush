@@ -1,6 +1,11 @@
 import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
-import { endpoints, insertEndpointSchema, NewEndpoint } from "@/lib/db/schema/endpoints"
+import {
+  endpoints,
+  endpointChannels,
+  insertEndpointSchema,
+} from "@/lib/db/schema/endpoints"
+import { listEndpointsForUser } from "@/lib/db/queries"
 import { generateId } from "@/lib/utils"
 import { eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
@@ -15,10 +20,7 @@ export async function GET() {
       return new NextResponse("Unauthorized", { status: 401 })
     }
 
-    const endpointList = await db.query.endpoints.findMany({
-      where: eq(endpoints.userId, session.user.id!),
-      orderBy: (endpoints, { desc }) => [desc(endpoints.createdAt)],
-    })
+    const endpointList = await listEndpointsForUser(db, session.user.id!)
 
     return NextResponse.json(endpointList)
   } catch (error) {
@@ -35,14 +37,29 @@ export async function POST(req: Request) {
       return new NextResponse("Unauthorized", { status: 401 })
     }
 
-    const json = await req.json() as NewEndpoint
+    const json = await req.json() as Record<string, any>
+    const rawChannelIds = Array.isArray(json?.channelIds) && json.channelIds.length > 0
+      ? [...new Set(json.channelIds as string[])]
+      : (json?.channelId ? [json.channelId] : [])
+
     const body = insertEndpointSchema.parse({
       ...json,
+      channelIds: rawChannelIds,
       id: generateId(),
       userId: session.user.id!,
     })
 
-    const endpoint = await db.insert(endpoints).values(body as any).returning()
+    const { channelIds, ...endpointValues } = body
+    endpointValues.channelId = channelIds![0]
+
+    const endpoint = await db.insert(endpoints).values(endpointValues as any).returning()
+
+    await db.insert(endpointChannels).values(
+      channelIds!.map((channelId) => ({
+        endpointId: endpoint[0].id,
+        channelId,
+      })),
+    )
 
     return NextResponse.json(endpoint[0])
   } catch (error) {
@@ -52,4 +69,4 @@ export async function POST(req: Request) {
     console.error("[ENDPOINTS_POST]", error)
     return new NextResponse("Internal Error", { status: 500 })
   }
-} 
+}

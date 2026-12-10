@@ -1,9 +1,8 @@
 import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
-import { endpoints, NewEndpoint } from "@/lib/db/schema/endpoints"
+import { endpoints, endpointChannels } from "@/lib/db/schema/endpoints"
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
-import { z } from "zod"
 
 
 export async function PATCH(
@@ -17,7 +16,7 @@ export async function PATCH(
       return new NextResponse("Unauthorized", { status: 401 })
     }
 
-    const json = await req.json()
+    const json = await req.json() as Record<string, any>
     const { endpointId } = await params
 
     const endpoint = await db.query.endpoints.findFirst({
@@ -31,16 +30,44 @@ export async function PATCH(
       return new NextResponse("Not found", { status: 404 })
     }
 
+    const { channelIds, channelId, ...rest } = json ?? ({ } as Record<string, any>)
+
+    const updates: Record<string, unknown> = {}
+    if (rest.name !== undefined) updates.name = rest.name
+    if (rest.rule !== undefined) updates.rule = rest.rule
+    if (rest.status !== undefined) updates.status = rest.status
+
+    let newChannelIds: string[] | undefined
+    if (Array.isArray(channelIds)) {
+      newChannelIds = [...new Set(channelIds.filter(Boolean))]
+      if (newChannelIds.length === 0) {
+        return new NextResponse("请选择推送通知渠道", { status: 400 })
+      }
+    } else if (typeof channelId === "string" && channelId) {
+      newChannelIds = [channelId]
+    }
+    if (newChannelIds) {
+      updates.channelId = newChannelIds[0]
+    }
+
     const updated = await db.update(endpoints)
-      .set(json as NewEndpoint)
+      .set(updates as any)
       .where(eq(endpoints.id, endpointId))
       .returning()
 
+    if (newChannelIds) {
+      await db.delete(endpointChannels)
+        .where(eq(endpointChannels.endpointId, endpointId))
+      await db.insert(endpointChannels).values(
+        newChannelIds.map((cid) => ({
+          endpointId,
+          channelId: cid,
+        })),
+      )
+    }
+
     return NextResponse.json(updated[0])
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return new NextResponse(error.message, { status: 400 })
-    }
     console.error("[ENDPOINT_PATCH]", error)
     return new NextResponse("Internal Error", { status: 500 })
   }
@@ -70,6 +97,8 @@ export async function DELETE(
       return new NextResponse("Not found", { status: 404 })
     }
 
+    await db.delete(endpointChannels)
+      .where(eq(endpointChannels.endpointId, endpointId))
     await db.delete(endpoints).where(eq(endpoints.id, endpointId))
 
     return new NextResponse(null, { status: 204 })
@@ -77,4 +106,4 @@ export async function DELETE(
     console.error("[ENDPOINT_DELETE]", error)
     return new NextResponse("Internal Error", { status: 500 })
   }
-} 
+}

@@ -1,11 +1,13 @@
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type * as schema from "@/lib/db/schema"
-import { endpoints } from "@/lib/db/schema/endpoints"
+import { endpoints, endpointChannels, Endpoint } from "@/lib/db/schema/endpoints"
+import { channels } from "@/lib/db/schema/channels"
 import { endpointGroups, endpointToGroup } from "@/lib/db/schema/endpoint-groups"
 import { safeInterpolate } from "@/lib/template"
-import { CHANNEL_TYPES, sendChannelMessage } from "@/lib/channels"
+import { CHANNEL_TYPES, getChannel, sendChannelMessage } from "@/lib/channels"
 import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin/poll"
+import { normalizeMessageForTemplates } from "@/lib/message-normalize"
 
 export type PushDb = DrizzleD1Database<typeof schema>
 
@@ -15,35 +17,61 @@ export interface PushResult {
   message: string
 }
 
-type EndpointWithChannel = typeof endpoints.$inferSelect & {
-  channel: typeof import("@/lib/db/schema/channels").channels.$inferSelect | null
+export interface ChannelPushDetail {
+  channelId: string
+  channelName: string
+  ok: boolean
+  message: string
 }
 
-/**
- * 与 app/api/push/[id]/route.ts 相同的发送逻辑，供 Opush 兼容地址、
- * 监控、集成、定时推送复用（现有路由保持不变）。
- */
-export async function sendToEndpoint(
+export interface DetailedPushResult extends PushResult {
+  total: number
+  successCount: number
+  failedCount: number
+  details: ChannelPushDetail[]
+}
+
+type ChannelRow = typeof channels.$inferSelect
+
+export async function resolveEndpointChannels(
   db: PushDb,
-  endpoint: EndpointWithChannel,
-  payload: Record<string, any>,
-  ruleOverride?: string | null,
-): Promise<PushResult> {
-  if (!endpoint.channel) {
-    return { ok: false, status: 404, message: "接口不存在" }
+  endpoint: Endpoint,
+): Promise<ChannelRow[]> {
+  const rows = await db.query.endpointChannels.findMany({
+    where: eq(endpointChannels.endpointId, endpoint.id),
+    with: { channel: true },
+  })
+  const list = rows.map((r) => r.channel).filter((c): c is ChannelRow => Boolean(c))
+  if (list.length > 0) return list
+  if (endpoint.channelId) {
+    const fallback = await db.query.channels.findFirst({
+      where: eq(channels.id, endpoint.channelId),
+    })
+    if (fallback) return [fallback]
   }
-  if (endpoint.status !== "active") {
-    return { ok: false, status: 403, message: "接口已禁用" }
+  return []
+}
+
+async function sendToChannel(
+  db: PushDb,
+  channel: ChannelRow,
+  messageObj: any,
+): Promise<void> {
+  let channelConfig = channel.config
+  let outboundMessage = messageObj
+
+  try {
+    outboundMessage = normalizeMessageForTemplates(
+      getChannel(channel.type as any).config.templates,
+      messageObj,
+    )
+  } catch {
+    outboundMessage = messageObj
   }
 
-  const rule = ruleOverride ?? endpoint.rule
-  const processedTemplate = safeInterpolate(rule, { body: payload })
-  const messageObj = JSON.parse(processedTemplate)
-  let channelConfig = endpoint.channel.config
-
-  if (endpoint.channel.type === CHANNEL_TYPES.WEIXIN) {
+  if (channel.type === CHANNEL_TYPES.WEIXIN) {
     try {
-      const synced = await syncWeixinChannelRecord(db, endpoint.channel)
+      const synced = await syncWeixinChannelRecord(db, channel)
       channelConfig = synced.config
     } catch (error) {
       console.warn("weixin pre-send poll failed", error)
@@ -52,34 +80,79 @@ export async function sendToEndpoint(
 
   try {
     await sendChannelMessage(
-      endpoint.channel.type as any,
-      messageObj,
+      channel.type as any,
+      outboundMessage,
       {
-        channelId: endpoint.channel.id,
-        webhook: endpoint.channel.webhook,
-        secret: endpoint.channel.secret,
-        corpId: endpoint.channel.corpId,
-        agentId: endpoint.channel.agentId,
-        botToken: endpoint.channel.botToken,
-        chatId: endpoint.channel.chatId,
+        channelId: channel.id,
+        webhook: channel.webhook,
+        secret: channel.secret,
+        corpId: channel.corpId,
+        agentId: channel.agentId,
+        botToken: channel.botToken,
+        chatId: channel.chatId,
         config: channelConfig,
       }
     )
   } catch (error) {
     if (
-      endpoint.channel.type === CHANNEL_TYPES.WEIXIN &&
+      channel.type === CHANNEL_TYPES.WEIXIN &&
       error instanceof Error &&
       (error.message.includes("会话已失效") || error.message.includes("会话尚未就绪"))
     ) {
       await clearWeixinChannelContext(db, {
-        ...endpoint.channel,
+        ...channel,
         config: channelConfig,
       })
     }
     throw error
   }
+}
 
-  return { ok: true, status: 200, message: "推送成功" }
+export async function sendToEndpoint(
+  db: PushDb,
+  endpoint: Endpoint,
+  payload: Record<string, any>,
+  ruleOverride?: string | null,
+): Promise<DetailedPushResult> {
+  const channelList = await resolveEndpointChannels(db, endpoint)
+  if (channelList.length === 0) {
+    return { ok: false, status: 404, message: "接口不存在", total: 0, successCount: 0, failedCount: 0, details: [] }
+  }
+  if (endpoint.status !== "active") {
+    return { ok: false, status: 403, message: "接口已禁用", total: 0, successCount: 0, failedCount: 0, details: [] }
+  }
+
+  const rule = ruleOverride ?? endpoint.rule
+  const processedTemplate = safeInterpolate(rule, { body: payload })
+  const messageObj = JSON.parse(processedTemplate)
+
+  const results = await Promise.allSettled(
+    channelList.map((channel) => sendToChannel(db, channel, messageObj)),
+  )
+
+  const details = results.map((r, i) => ({
+    channelId: channelList[i].id,
+    channelName: channelList[i].name,
+    ok: r.status === "fulfilled",
+    message: r.status === "fulfilled" ? "推送成功" : (r.reason instanceof Error ? r.reason.message : "推送失败"),
+  }))
+  const successCount = details.filter((d) => d.ok).length
+  const failedCount = details.length - successCount
+  const total = details.length
+  const firstError = details.find((d) => !d.ok)?.message ?? "推送失败"
+
+  if (failedCount === 0) {
+    return { ok: true, status: 200, message: "推送成功", total, successCount, failedCount, details }
+  }
+  return {
+    ok: false,
+    status: 500,
+    message: successCount === 0 ? firstError : `${successCount}/${total} 个渠道推送成功，失败：${firstError}`,
+    total,
+    successCount,
+    failedCount,
+    details,
+  }
 }
 
 export async function pushToEndpointId(
@@ -90,13 +163,12 @@ export async function pushToEndpointId(
 ): Promise<PushResult> {
   const endpoint = await db.query.endpoints.findFirst({
     where: eq(endpoints.id, endpointId),
-    with: { channel: true },
   })
   if (!endpoint) {
     return { ok: false, status: 404, message: "接口不存在" }
   }
   try {
-    return await sendToEndpoint(db, endpoint as EndpointWithChannel, payload, ruleOverride)
+    return await sendToEndpoint(db, endpoint, payload, ruleOverride)
   } catch (error) {
     return {
       ok: false,
@@ -106,12 +178,43 @@ export async function pushToEndpointId(
   }
 }
 
+export interface GroupPushResult {
+  ok: boolean
+  total: number
+  successCount: number
+  failedCount: number
+  details: Array<{ endpoint: string; ok: boolean; message: string }>
+}
+
 export async function pushToGroupId(
   db: PushDb,
   groupId: string,
   payload: Record<string, any>,
   ruleOverride?: string | null,
-): Promise<{ ok: boolean; total: number; successCount: number; failedCount: number; details: Array<{ endpoint: string; ok: boolean; message: string }> }> {
+): Promise<GroupPushResult> {
+  const merged = await db.query.endpoints.findFirst({
+    where: eq(endpoints.id, groupId),
+  })
+
+  if (merged) {
+    try {
+      const result = await sendToEndpoint(db, merged, payload, ruleOverride)
+      return {
+        ok: result.ok,
+        total: result.total,
+        successCount: result.successCount,
+        failedCount: result.failedCount,
+        details: result.details.map((d) => ({
+          endpoint: d.channelName,
+          ok: d.ok,
+          message: d.message,
+        })),
+      }
+    } catch (error) {
+      return { ok: false, total: 0, successCount: 0, failedCount: 0, details: [] }
+    }
+  }
+
   const group = await db.query.endpointGroups.findFirst({
     where: eq(endpointGroups.id, groupId),
   })
@@ -120,26 +223,30 @@ export async function pushToGroupId(
   }
   const relations = await db.query.endpointToGroup.findMany({
     where: eq(endpointToGroup.groupId, groupId),
-    with: { endpoint: { with: { channel: true } } },
   })
-  const targets = relations.map((r) => r.endpoint).filter(Boolean) as EndpointWithChannel[]
+  const targets = relations
+    .map((r) => r.endpointId)
+    .filter(Boolean)
   if (targets.length === 0) {
     return { ok: false, total: 0, successCount: 0, failedCount: 0, details: [] }
   }
+  const memberEndpoints = await db.query.endpoints.findMany({
+    where: inArray(endpoints.id, targets),
+  })
   const results = await Promise.allSettled(
-    targets.map((endpoint) => sendToEndpoint(db, endpoint, payload, ruleOverride)),
+    memberEndpoints.map((endpoint) => sendToEndpoint(db, endpoint, payload, ruleOverride)),
   )
-  const details = results.map((r, i) => ({
-    endpoint: targets[i].name,
-    ok: r.status === "fulfilled" && r.value.ok,
-    message: r.status === "fulfilled" ? r.value.message : (r.reason?.message ?? "推送失败"),
-  }))
+  const details = results.flatMap((r, i) =>
+    r.status === "fulfilled"
+      ? r.value.details.map((d) => ({ endpoint: d.channelName, ok: d.ok, message: d.message }))
+      : [{ endpoint: memberEndpoints[i].name, ok: false, message: r.reason instanceof Error ? r.reason.message : "推送失败" }],
+  )
   const successCount = details.filter((d) => d.ok).length
   return {
-    ok: successCount === targets.length,
-    total: targets.length,
+    ok: successCount === details.length && details.length > 0,
+    total: details.length,
     successCount,
-    failedCount: targets.length - successCount,
+    failedCount: details.length - successCount,
     details,
   }
 }
@@ -150,7 +257,7 @@ export async function pushToTarget(
   targetId: string | null | undefined,
   payload: Record<string, any>,
   ruleOverride?: string | null,
-): Promise<PushResult | { ok: boolean; total: number; successCount: number; failedCount: number; details: any[] }> {
+): Promise<PushResult | GroupPushResult> {
   if (targetType === "group" && targetId) {
     return pushToGroupId(db, targetId, payload, ruleOverride)
   }

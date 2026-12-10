@@ -198,7 +198,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
                           {testingId === channel.id && (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                           )}
-                          测试推送
+                          测试
                         </DropdownMenuItem>
                         <ChannelDialog 
                           mode="edit"

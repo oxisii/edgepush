@@ -159,6 +159,14 @@ export const insertChannelSchema = createInsertSchema(channels).extend({
 }, {
   message: "请填写默认收件人 ID",
   path: ["chatId"],
+}).refine((data) => {
+  if (data.type === CHANNEL_TYPES.CMCC) {
+    return !!data.secret
+  }
+  return true
+}, {
+  message: "请填写本通道的 CMCC_API_KEY",
+  path: ["secret"],
 })
 
 export const selectChannelSchema = createSelectSchema(channels)

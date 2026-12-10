@@ -55,6 +55,7 @@ export async function sendToEndpoint(
       endpoint.channel.type as any,
       messageObj,
       {
+        channelId: endpoint.channel.id,
         webhook: endpoint.channel.webhook,
         secret: endpoint.channel.secret,
         corpId: endpoint.channel.corpId,

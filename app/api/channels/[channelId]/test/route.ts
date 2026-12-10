@@ -53,6 +53,7 @@ export async function POST(
 
     try {
       await sendChannelMessage(type, message, {
+        channelId: channel.id,
         webhook: channel.webhook,
         secret: channel.secret,
         corpId: channel.corpId,

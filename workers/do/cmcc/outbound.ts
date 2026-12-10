@@ -44,7 +44,7 @@ export async function sendMedia(
 
 export async function uploadMedia(connection: CmccConnection, file: File): Promise<{ mediaUrl: unknown }> {
   if (!connection.cmccApiKey) {
-    throw new Error("CMCC_API_KEY 未配置。请在 Worker Secret 中设置 CMCC_API_KEY")
+    throw new Error("尚未填写本通道的 CMCC_API_KEY，请在通道表单中填写并保存")
   }
   const form = new FormData()
   form.append("file", file, file.name || "upload.bin")

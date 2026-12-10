@@ -7,6 +7,7 @@ import {
   PONG_TIMEOUT_MS,
   RECONNECT_DELAY_MS,
 } from "./message-format"
+import { API_KEY_STORAGE_KEY } from "./message-format"
 import { handleInbound } from "./inbound"
 
 export interface CmccRuntime {
@@ -38,8 +39,22 @@ export class CmccConnection {
 
   constructor(private readonly runtime: CmccRuntime) {}
 
+  private apiKey = ""
+
   get cmccApiKey(): string {
-    return String(this.runtime.env.CMCC_API_KEY || "").trim()
+    return this.apiKey
+  }
+
+  async setApiKey(key: string): Promise<void> {
+    this.apiKey = key.trim()
+    await this.runtime.storage.put(API_KEY_STORAGE_KEY, this.apiKey)
+  }
+
+  async loadApiKey(): Promise<void> {
+    const stored = await this.runtime.storage.get<string>(API_KEY_STORAGE_KEY)
+    if (stored) {
+      this.apiKey = stored
+    }
   }
 
   get serverUrl(): string {
@@ -64,7 +79,7 @@ export class CmccConnection {
 
   async ensureConnected(): Promise<void> {
     if (!this.cmccApiKey) {
-      throw new Error("CMCC_API_KEY 未配置。请在 Worker Secret 中设置 CMCC_API_KEY")
+      throw new Error("尚未填写本通道的 CMCC_API_KEY，请在通道表单中填写并保存")
     }
     if (this.isOpen() && this.authenticated) return
     if (this.connectPromise) return this.connectPromise

@@ -19,7 +19,8 @@ interface CmccMessage {
   mediaMimeType?: string
 }
 
-const CMCC_KEY_MISSING = "尚未配置全局 CMCC_API_KEY。请在部署的 Worker Secret 中设置 CMCC_API_KEY（wrangler secret put CMCC_API_KEY），无需在通道里填写"
+const CMCC_KEY_MISSING = "尚未填写本通道的 CMCC_API_KEY，请在通道表单中填写并保存后再推送"
+const CMCC_CHANNEL_MISSING = "缺少通道 ID，无法定位本通道的 CMCC 网关"
 
 function throwGatewayError(result: CmccGatewayResult): never {
   const message = result.message || "CMCC 推送失败"
@@ -113,8 +114,13 @@ export class CmccChannel extends BaseChannel {
   }
 
   async sendMessage(message: CmccMessage, options: SendMessageOptions): Promise<Response> {
-    if (!isCmccKeyConfigured()) {
+    const apiKey = String(options.secret || "").trim()
+    const channelId = String(options.channelId || "").trim()
+    if (!isCmccKeyConfigured(apiKey)) {
       throw new Error(CMCC_KEY_MISSING)
+    }
+    if (!channelId) {
+      throw new Error(CMCC_CHANNEL_MISSING)
     }
 
     const recipient = String(options.chatId || "").trim()
@@ -125,16 +131,20 @@ export class CmccChannel extends BaseChannel {
       if (!mediaUrl) {
         throw new Error("媒体消息必须提供 mediaUrl")
       }
-      result = await pushCmccMedia({
-        to: recipient || undefined,
-        mediaType: String(message.mediaType || "FILE"),
-        content: message.content ? String(message.content) : undefined,
-        mediaUrl,
-        thumbnailUrl: message.thumbnailUrl ? String(message.thumbnailUrl) : undefined,
-        mediaFileName: message.mediaFileName ? String(message.mediaFileName) : undefined,
-        mediaSize: typeof message.mediaSize === "number" ? message.mediaSize : undefined,
-        mediaMimeType: message.mediaMimeType ? String(message.mediaMimeType) : undefined,
-      })
+      result = await pushCmccMedia(
+        {
+          to: recipient || undefined,
+          mediaType: String(message.mediaType || "FILE"),
+          content: message.content ? String(message.content) : undefined,
+          mediaUrl,
+          thumbnailUrl: message.thumbnailUrl ? String(message.thumbnailUrl) : undefined,
+          mediaFileName: message.mediaFileName ? String(message.mediaFileName) : undefined,
+          mediaSize: typeof message.mediaSize === "number" ? message.mediaSize : undefined,
+          mediaMimeType: message.mediaMimeType ? String(message.mediaMimeType) : undefined,
+        },
+        channelId,
+        apiKey,
+      )
     } else {
       const text = String(message.text ?? message.content ?? "").trim()
       if (!text) {
@@ -143,11 +153,15 @@ export class CmccChannel extends BaseChannel {
       if (text.length > 4000) {
         throw new Error("消息内容不能超过 4000 个字符")
       }
-      result = await pushCmccText({
-        to: recipient || undefined,
-        title: message.title ? String(message.title) : undefined,
-        body: text,
-      })
+      result = await pushCmccText(
+        {
+          to: recipient || undefined,
+          title: message.title ? String(message.title) : undefined,
+          body: text,
+        },
+        channelId,
+        apiKey,
+      )
     }
 
     if (!result.ok) {

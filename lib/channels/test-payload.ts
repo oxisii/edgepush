@@ -2,6 +2,7 @@ import { CHANNEL_TYPES, type ChannelType } from "./index"
 
 const TEST_LINK = "https://push.outtw.com"
 const TEST_TITLE = "OnPush 测试：通知渠道连通性"
+const TEST_MEDIA_IMAGE_URL = "https://push.outtw.com/onpush-logo.png"
 
 function formatTestTime(): string {
   return new Date().toLocaleString("zh-CN", {
@@ -108,7 +109,14 @@ export function buildChannelTestMessage(
     case CHANNEL_TYPES.WEIXIN:
       return { msgtype: "text", text }
     case CHANNEL_TYPES.CMCC:
-      return { msgtype: "text", title: "OnPush 测试", text }
+      return {
+        msgtype: "media",
+        mediaType: "IMAGE",
+        mediaUrl: TEST_MEDIA_IMAGE_URL,
+        content: text,
+        mediaFileName: "onpush-logo.png",
+        mediaMimeType: "image/png",
+      }
     default:
       throw new Error(`unsupported_channel_type:${type}`)
   }

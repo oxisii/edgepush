@@ -147,14 +147,14 @@ export function SchedulesManager({
           还没有定时推送
         </div>
       ) : (
-        <TablePanel minWidthClass="min-w-[760px]">
+        <TablePanel minWidthClass="lg:min-w-[760px]">
           <TableHeader>
             <TableRow>
               <TableHead>标题</TableHead>
-              <TableHead>内容</TableHead>
-              <TableHead>触发时间</TableHead>
-              <TableHead>重复</TableHead>
-              <TableHead>状态</TableHead>
+              <TableHead className="hidden sm:table-cell">内容</TableHead>
+              <TableHead className="hidden sm:table-cell">触发时间</TableHead>
+              <TableHead className="hidden sm:table-cell">重复</TableHead>
+              <TableHead className="hidden sm:table-cell">状态</TableHead>
               <TableHead className="text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -163,17 +163,27 @@ export function SchedulesManager({
               const meta = STATUS_META[s.status] ?? STATUS_META.pending
               return (
                 <TableRow key={s.id}>
-                  <TableCell className="font-medium text-foreground">{s.title || "（无标题）"}</TableCell>
-                  <TableCell className="max-w-[280px] truncate text-muted-foreground">{s.content}</TableCell>
-                  <TableCell className="text-muted-foreground">{formatDate(s.fireAt)}</TableCell>
-                  <TableCell className="text-muted-foreground">{s.repeat === "daily" ? "每天" : "一次"}</TableCell>
-                  <TableCell><span className={meta.cls}>{meta.label}</span></TableCell>
+                  <TableCell className="font-medium text-foreground">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate">{s.title || "（无标题）"}</span>
+                      <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                      <span>{formatDate(s.fireAt)}</span>
+                      <span>{s.repeat === "daily" ? "每天" : "一次"}</span>
+                      <span className="truncate">{s.content}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden max-w-[280px] truncate text-muted-foreground sm:table-cell">{s.content}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{formatDate(s.fireAt)}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{s.repeat === "daily" ? "每天" : "一次"}</TableCell>
+                  <TableCell className="hidden sm:table-cell"><span className={meta.cls}>{meta.label}</span></TableCell>
                   <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
+                    <div className="flex justify-end gap-1 sm:gap-2">
                       {s.status === "pending" ? (
-                        <Button size="sm" variant="outline" onClick={() => cancel(s)}>取消</Button>
+                        <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => cancel(s)}>取消</Button>
                       ) : null}
-                      <Button size="sm" variant="destructive" onClick={() => remove(s)}>删除</Button>
+                      <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(s)}>删除</Button>
                     </div>
                   </TableCell>
                 </TableRow>

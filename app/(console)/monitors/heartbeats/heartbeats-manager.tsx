@@ -132,31 +132,41 @@ export function HeartbeatsManager({
           还没有心跳监控
         </div>
       ) : (
-        <TablePanel minWidthClass="min-w-[820px]">
+        <TablePanel minWidthClass="lg:min-w-[820px]">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
-              <TableHead>cron</TableHead>
-              <TableHead>下次到期</TableHead>
-              <TableHead>上次打卡</TableHead>
-              <TableHead>打卡地址</TableHead>
+              <TableHead className="hidden sm:table-cell">cron</TableHead>
+              <TableHead className="hidden sm:table-cell">下次到期</TableHead>
+              <TableHead className="hidden sm:table-cell">上次打卡</TableHead>
+              <TableHead className="hidden sm:table-cell">打卡地址</TableHead>
               <TableHead className="text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {list.map((h) => (
               <TableRow key={h.id}>
-                <TableCell className="font-medium text-foreground">{h.name}</TableCell>
-                <TableCell className="font-mono text-xs text-muted-foreground">{h.cron}</TableCell>
-                <TableCell className="text-muted-foreground">{formatDate(h.nextDueAt)}</TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className="font-medium text-foreground">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate">{h.name}</span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                    <span className="font-mono">{h.cron}</span>
+                    <span>{formatDate(h.nextDueAt)}</span>
+                    <span>{h.lastPingAt ? formatDate(h.lastPingAt) : "从未打卡"}</span>
+                    <span className="truncate font-mono">/hb/{h.id}</span>
+                  </div>
+                </TableCell>
+                <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">{h.cron}</TableCell>
+                <TableCell className="hidden text-muted-foreground sm:table-cell">{formatDate(h.nextDueAt)}</TableCell>
+                <TableCell className="hidden text-muted-foreground sm:table-cell">
                   {h.lastPingAt ? formatDate(h.lastPingAt) : "从未打卡"}
                 </TableCell>
-                <TableCell className="font-mono text-xs text-muted-foreground">/hb/{h.id}</TableCell>
+                <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">/hb/{h.id}</TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => openEdit(h)}>编辑</Button>
-                    <Button size="sm" variant="destructive" onClick={() => remove(h)}>删除</Button>
+                  <div className="flex justify-end gap-1 sm:gap-2">
+                    <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => openEdit(h)}>编辑</Button>
+                    <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(h)}>删除</Button>
                   </div>
                 </TableCell>
               </TableRow>

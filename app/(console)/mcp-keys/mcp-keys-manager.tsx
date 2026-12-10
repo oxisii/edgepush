@@ -99,14 +99,14 @@ export function McpKeysManager({
 
   return (
     <div>
-      <TablePanel>
+      <TablePanel minWidthClass="lg:min-w-[640px]">
         <TableHeader>
           <TableRow>
             <TableHead>名称</TableHead>
-            <TableHead>密钥</TableHead>
-            <TableHead>权限</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>创建时间</TableHead>
+            <TableHead className="hidden sm:table-cell">密钥</TableHead>
+            <TableHead className="hidden sm:table-cell">权限</TableHead>
+            <TableHead className="hidden sm:table-cell">状态</TableHead>
+            <TableHead className="hidden lg:table-cell">创建时间</TableHead>
             <TableHead className="text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
@@ -120,13 +120,27 @@ export function McpKeysManager({
           ) : (
             list.map((item) => (
               <TableRow key={item.id}>
-                <TableCell className="font-medium">{item.name}</TableCell>
-                <TableCell className="font-mono text-xs">{item.keyHashMasked}</TableCell>
-                <TableCell>{item.tier === "full" ? "全部（full）" : "推送（push）"}</TableCell>
-                <TableCell>
+                <TableCell className="font-medium">
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <span className="truncate">{item.name}</span>
+                    <Switch
+                      className="sm:hidden"
+                      checked={item.enabled}
+                      onCheckedChange={() => toggle(item)}
+                    />
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
+                    <span className="font-mono sm:hidden">{item.keyHashMasked}</span>
+                    <span className="sm:hidden">{item.tier === "full" ? "全部（full）" : "推送（push）"}</span>
+                    <span>{formatDate(item.createdAt)}</span>
+                  </div>
+                </TableCell>
+                <TableCell className="hidden font-mono text-xs sm:table-cell">{item.keyHashMasked}</TableCell>
+                <TableCell className="hidden sm:table-cell">{item.tier === "full" ? "全部（full）" : "推送（push）"}</TableCell>
+                <TableCell className="hidden sm:table-cell">
                   <Switch checked={item.enabled} onCheckedChange={() => toggle(item)} />
                 </TableCell>
-                <TableCell className="text-muted-foreground">{formatDate(item.createdAt)}</TableCell>
+                <TableCell className="hidden text-muted-foreground lg:table-cell">{formatDate(item.createdAt)}</TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" onClick={() => remove(item)}>
                     删除

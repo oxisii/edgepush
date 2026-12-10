@@ -79,16 +79,16 @@ export default async function StatusPage() {
             暂无启用的监控
           </div>
         ) : (
-          <TablePanel minWidthClass="min-w-[760px]" className="mb-6">
+          <TablePanel minWidthClass="lg:min-w-[760px]" className="mb-6">
             <TableHeader>
               <TableRow>
                 <TableHead>监控</TableHead>
-                <TableHead>类型</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>24h 可用率</TableHead>
-                <TableHead>30d 可用率</TableHead>
-                <TableHead>最近检查</TableHead>
-                <TableHead>耗时</TableHead>
+                <TableHead className="hidden sm:table-cell">类型</TableHead>
+                <TableHead className="hidden sm:table-cell">状态</TableHead>
+                <TableHead className="hidden sm:table-cell">24h 可用率</TableHead>
+                <TableHead className="hidden sm:table-cell">30d 可用率</TableHead>
+                <TableHead className="hidden sm:table-cell">最近检查</TableHead>
+                <TableHead className="hidden sm:table-cell">耗时</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -97,23 +97,37 @@ export default async function StatusPage() {
                 return (
                   <TableRow key={m.id}>
                     <TableCell className="font-medium text-foreground">
-                      {m.name}
-                      {m.openIncident ? (
-                        <span className="kumo-badge ml-2">故障中</span>
-                      ) : null}
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{m.name}</span>
+                        <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
+                        {m.openIncident ? (
+                          <span className="kumo-badge">故障中</span>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                        <span>{TYPE_LABELS[m.type] ?? m.type}</span>
+                        <span>24h {fmtPercent(m.uptime24h)}</span>
+                        <span>30d {fmtPercent(m.uptime30d)}</span>
+                        <span>{m.lastCheckAt ? formatDate(m.lastCheckAt) : "未检查"}</span>
+                        <span>
+                          {m.lastLatencyMs !== null && m.lastLatencyMs !== undefined
+                            ? `${m.lastLatencyMs} ms`
+                            : "—"}
+                        </span>
+                      </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {TYPE_LABELS[m.type] ?? m.type}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <span className={meta.cls}>{meta.label}</span>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{fmtPercent(m.uptime24h)}</TableCell>
-                    <TableCell className="text-muted-foreground">{fmtPercent(m.uptime30d)}</TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">{fmtPercent(m.uptime24h)}</TableCell>
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">{fmtPercent(m.uptime30d)}</TableCell>
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {m.lastCheckAt ? formatDate(m.lastCheckAt) : "—"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {m.lastLatencyMs !== null && m.lastLatencyMs !== undefined
                         ? `${m.lastLatencyMs} ms`
                         : "—"}
@@ -131,36 +145,51 @@ export default async function StatusPage() {
             近 30 天无故障记录
           </div>
         ) : (
-          <TablePanel minWidthClass="min-w-[680px]">
+          <TablePanel minWidthClass="lg:min-w-[680px]">
             <TableHeader>
               <TableRow>
                 <TableHead>监控</TableHead>
-                <TableHead>开始时间</TableHead>
-                <TableHead>结束时间</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>持续</TableHead>
-                <TableHead>摘要</TableHead>
+                <TableHead className="hidden sm:table-cell">开始时间</TableHead>
+                <TableHead className="hidden sm:table-cell">结束时间</TableHead>
+                <TableHead className="hidden sm:table-cell">状态</TableHead>
+                <TableHead className="hidden sm:table-cell">持续</TableHead>
+                <TableHead className="hidden sm:table-cell">摘要</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.incidents.map((inc) => (
                 <TableRow key={inc.id}>
-                  <TableCell className="font-medium text-foreground">{inc.monitorName}</TableCell>
-                  <TableCell className="text-muted-foreground">{formatDate(inc.startedAt)}</TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="font-medium text-foreground">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate">{inc.monitorName}</span>
+                      {inc.status === "open" ? (
+                        <span className="kumo-badge sm:hidden">进行中</span>
+                      ) : (
+                        <span className="kumo-badge kumo-badge-success sm:hidden">已恢复</span>
+                      )}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                      <span>{formatDate(inc.startedAt)}</span>
+                      <span>{inc.endedAt ? formatDate(inc.endedAt) : "—"}</span>
+                      <span>{fmtDuration(inc.durationSeconds)}</span>
+                      <span className="truncate">{inc.summary ?? "—"}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{formatDate(inc.startedAt)}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {inc.endedAt ? formatDate(inc.endedAt) : "—"}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     {inc.status === "open" ? (
                       <span className="kumo-badge">进行中</span>
                     ) : (
                       <span className="kumo-badge kumo-badge-success">已恢复</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {fmtDuration(inc.durationSeconds)}
                   </TableCell>
-                  <TableCell className="max-w-[320px] truncate text-muted-foreground">
+                  <TableCell className="hidden max-w-[320px] truncate text-muted-foreground sm:table-cell">
                     {inc.summary ?? "—"}
                   </TableCell>
                 </TableRow>

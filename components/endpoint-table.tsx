@@ -16,7 +16,7 @@ import {
   DropdownMenuItem, 
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu"
-import { MoreHorizontal, Loader2, Trash, Pencil, Zap, KeyRound } from "lucide-react"
+import { MoreHorizontal, Loader2, Trash, Pencil, Zap, KeyRound, Link2 } from "lucide-react"
 import { useState } from "react"
 import { EndpointDialog } from "@/components/endpoint-dialog"
 import { EndpointWithChannels } from "@/lib/db/schema/endpoints"
@@ -129,6 +129,19 @@ export function EndpointTable({
     return STATUS_COLORS[status]
   }
 
+  async function handleCopyLink(endpoint: EndpointWithChannels) {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/api/push/${endpoint.id}`)
+      toast({ description: "接口链接已复制" })
+    } catch (error) {
+      console.error('Copy endpoint link error:', error)
+      toast({
+        variant: "destructive",
+        description: "复制失败，请手动复制",
+      })
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="kumo-toolbar">
@@ -152,12 +165,12 @@ export function EndpointTable({
           description="先创建一个推送接口，配好通知渠道和消息模板后就能发请求"
         />
       ) : (
-      <TablePanel minWidthClass="min-w-[36rem]">
+      <TablePanel minWidthClass="lg:min-w-[36rem]">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
-              <TableHead>通知渠道</TableHead>
-              <TableHead>状态</TableHead>
+              <TableHead className="hidden sm:table-cell">通知渠道</TableHead>
+              <TableHead className="hidden sm:table-cell">状态</TableHead>
               <TableHead className="w-[56px] sm:w-[80px]">操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -171,12 +184,20 @@ export function EndpointTable({
             ) : (
               filteredEndpoints.map((endpoint) => (
                 <TableRow key={endpoint.id}>
-                  <TableCell className="max-w-[9rem] sm:max-w-none">
-                    <div className="min-w-0 font-medium">
-                      <span className="block truncate">{endpoint.name}</span>
+                  <TableCell>
+                    <div className="flex min-w-0 items-center gap-1.5 font-medium">
+                      <span className="truncate">{endpoint.name}</span>
+                      <span className={`${getStatusBadgeClass(endpoint.status)} sm:hidden`}>
+                        {STATUS_LABELS[endpoint.status]}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground sm:hidden">
+                      {endpoint.channels.length === 0
+                        ? "未配置渠道"
+                        : `${endpoint.channels.length} 个渠道`}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <div className="flex max-w-[18rem] flex-wrap gap-1.5">
                       {endpoint.channels.length === 0 ? (
                         <span className="text-xs text-muted-foreground">未配置渠道</span>
@@ -189,7 +210,7 @@ export function EndpointTable({
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <span className={getStatusBadgeClass(endpoint.status)}>
                       {STATUS_LABELS[endpoint.status]}
                     </span>
@@ -197,11 +218,15 @@ export function EndpointTable({
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                        <Button variant="ghost" size="sm" className="h-9 w-9 p-0 sm:h-8 sm:w-8">
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleCopyLink(endpoint)}>
+                          <Link2 className="h-4 w-4 mr-2" />
+                          复制接口链接
+                        </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => handleTest(endpoint)}
                           disabled={isTesting === endpoint.id || endpoint.status !== 'active'}

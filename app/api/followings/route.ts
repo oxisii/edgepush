@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { and, desc, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
-import { followings, FOLLOWING_TYPES, type FollowingType } from "@/lib/db/schema/followings"
+import { followings, FOLLOWING_TYPES, RSSHUB_TARGETS, type FollowingType } from "@/lib/db/schema/followings"
+import { rsshubSettings } from "@/lib/db/schema/rsshub-settings"
 import { endpoints } from "@/lib/db/schema/endpoints"
 import { requireUserId } from "@/lib/api-auth"
 import { generateId } from "@/lib/utils"
@@ -13,11 +14,14 @@ import {
   parseGithubInput,
   resolveRssSourceUrl,
 } from "@/lib/following/feeds"
+import { buildRsshubUrl, rsshubRoute } from "@/lib/following/rsshub"
 import { recordInitialItems } from "@/lib/following/run"
 
 const createSchema = z.object({
   type: z.enum(FOLLOWING_TYPES),
   source: z.string().min(1, "请填写源地址"),
+  /** type=rsshub 时必填：telegram / x / youtube */
+  rsshubTarget: z.enum(RSSHUB_TARGETS).optional(),
   name: z.string().max(100).optional(),
   targetId: z.string().min(1, "请选择推送目标接口"),
   notify: z.boolean().optional(),
@@ -42,6 +46,17 @@ export async function POST(request: NextRequest) {
     const parsed = createSchema.parse(await request.json())
     const db = getDb()
 
+    // rsshub 类型依赖实例设置，先检查，给出明确提示
+    let rsshubConf: typeof rsshubSettings.$inferSelect | null | undefined = null
+    if (parsed.type === "rsshub") {
+      rsshubConf = await db.query.rsshubSettings.findFirst({
+        where: eq(rsshubSettings.userId, userId),
+      })
+      if (!rsshubConf) {
+        return NextResponse.json({ error: "请先在追踪页配置 RSSHub 实例地址" }, { status: 400 })
+      }
+    }
+
     const endpoint = await db.query.endpoints.findFirst({
       where: and(eq(endpoints.id, parsed.targetId), eq(endpoints.userId, userId)),
     })
@@ -52,6 +67,9 @@ export async function POST(request: NextRequest) {
     let sourceUrl: string
     let sourceLabel: string
     let feedTitle = ""
+    let fetchUrl: string | null = null
+    let rsshubTarget: (typeof RSSHUB_TARGETS)[number] | null = null
+    let rsshubIdentifier: string | null = null
 
     if (parsed.type === "github") {
       const repo = parseGithubInput(parsed.source)
@@ -60,6 +78,22 @@ export async function POST(request: NextRequest) {
       }
       sourceUrl = githubReleasesAtomUrl(repo.owner, repo.repo)
       sourceLabel = `${repo.owner}/${repo.repo}`
+    } else if (parsed.type === "rsshub") {
+      if (!parsed.rsshubTarget) {
+        return NextResponse.json({ error: "请选择 RSSHub 追踪目标" }, { status: 400 })
+      }
+      let route: string
+      try {
+        route = rsshubRoute(parsed.rsshubTarget, parsed.source)
+      } catch (error) {
+        return NextResponse.json({ error: error instanceof Error ? error.message : "标识无效" }, { status: 400 })
+      }
+      rsshubTarget = parsed.rsshubTarget
+      rsshubIdentifier = parsed.source.trim()
+      // 库里只存路由路径，完整地址（含密钥）只在拉取时现场拼
+      sourceUrl = route
+      sourceLabel = rsshubIdentifier
+      fetchUrl = buildRsshubUrl(rsshubConf!.baseUrl, route, rsshubConf!.accessKey)
     } else {
       sourceUrl = await resolveRssSourceUrl(parsed.source)
       sourceLabel = parsed.source.trim()
@@ -68,7 +102,7 @@ export async function POST(request: NextRequest) {
     // 创建时先拉一次：校验源可用，并把当前已有条目记为已见（不推送）
     let initialItems: Awaited<ReturnType<typeof fetchAndParseFeed>>["feed"]["items"] = []
     try {
-      const { feed } = await fetchAndParseFeed(sourceUrl)
+      const { feed } = await fetchAndParseFeed(fetchUrl ?? sourceUrl)
       initialItems = feed.items
       feedTitle = feed.title
     } catch (error) {
@@ -78,10 +112,15 @@ export async function POST(request: NextRequest) {
             error:
               parsed.type === "github"
                 ? "仓库不存在、是私有仓库，或从未发布过 Release（只支持公开仓库的 Releases）"
-                : error.message,
+                : parsed.type === "rsshub"
+                  ? `RSSHub 实例返回 ${error.httpStatus ?? ""}：路由不存在或该内容不可订阅`
+                  : error.message,
           },
           { status: 400 },
         )
+      }
+      if (error instanceof FeedError && error.httpStatus === 403) {
+        return NextResponse.json({ error: "RSSHub 实例返回 403：密钥无效或无权访问该路由" }, { status: 400 })
       }
       throw error
     }
@@ -89,7 +128,7 @@ export async function POST(request: NextRequest) {
     const now = new Date().toISOString()
     const name =
       parsed.name?.trim() ||
-      (parsed.type === "github" ? sourceLabel : feedTitle || safeHostname(sourceUrl) || sourceLabel)
+      (parsed.type === "github" ? sourceLabel : feedTitle || safeHostname(fetchUrl ?? sourceUrl) || sourceLabel)
 
     const row = {
       id: generateId(),
@@ -98,6 +137,8 @@ export async function POST(request: NextRequest) {
       type: parsed.type as FollowingType,
       sourceUrl,
       sourceLabel,
+      rsshubTarget,
+      rsshubIdentifier,
       targetId: parsed.targetId,
       notify: parsed.notify ?? true,
       includePrerelease: parsed.includePrerelease ?? false,

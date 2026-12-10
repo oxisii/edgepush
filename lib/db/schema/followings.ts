@@ -1,8 +1,12 @@
 import { sql } from "drizzle-orm"
 import { text, integer, sqliteTable, index, uniqueIndex } from "drizzle-orm/sqlite-core"
 
-export const FOLLOWING_TYPES = ["github", "rss"] as const
+export const FOLLOWING_TYPES = ["github", "rss", "rsshub"] as const
 export type FollowingType = (typeof FOLLOWING_TYPES)[number]
+
+/** RSSHub 关注的目标平台（type=rsshub 时存于 rsshubTarget） */
+export const RSSHUB_TARGETS = ["telegram", "x", "youtube"] as const
+export type RssHubTarget = (typeof RSSHUB_TARGETS)[number]
 
 export const FOLLOWING_STATUSES = ["active", "paused", "invalid"] as const
 export type FollowingStatus = (typeof FOLLOWING_STATUSES)[number]
@@ -17,10 +21,15 @@ export const followings = sqliteTable("followings", {
   userId: text("user_id").notNull(),
   name: text("name").notNull(),
   type: text("type", { enum: FOLLOWING_TYPES }).notNull(),
-  // github = https://github.com/:owner/:repo/releases.atom；rss = 订阅源地址
+  // github = https://github.com/:owner/:repo/releases.atom；rss = 订阅源地址；
+  // rsshub = 路由路径（如 /telegram/channel/:username），拉取时再拼实例地址，不存完整地址
   sourceUrl: text("source_url").notNull(),
-  // 展示用源地址（GitHub 为 owner/repo，RSS 为用户输入的地址）
+  // 展示用源地址（GitHub 为 owner/repo，RSS 为用户输入的地址，rsshub 为用户输入的名字或 ID）
   sourceLabel: text("source_label").notNull(),
+  // rsshub 目标平台（仅 type=rsshub 时有值）
+  rsshubTarget: text("rsshub_target", { enum: RSSHUB_TARGETS }),
+  // rsshub 目标标识（频道名 / 用户名 / handle / 频道 ID，仅 type=rsshub 时有值）
+  rsshubIdentifier: text("rsshub_identifier"),
   // 推送目标：仅支持已有接口
   targetId: text("target_id").notNull(),
   // 推送开关（静音）：关掉后照常检查与去重，但不推送

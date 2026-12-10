@@ -108,24 +108,12 @@ async function sendToChannel(
   }
 }
 
-export async function sendToEndpoint(
+/** 同一条消息逐个发给多个通道：Promise.allSettled，单个失败不拖垮其他 */
+export async function sendToChannels(
   db: PushDb,
-  endpoint: Endpoint,
-  payload: Record<string, any>,
-  ruleOverride?: string | null,
+  channelList: ChannelRow[],
+  messageObj: Record<string, any>,
 ): Promise<DetailedPushResult> {
-  const channelList = await resolveEndpointChannels(db, endpoint)
-  if (channelList.length === 0) {
-    return { ok: false, status: 404, message: "接口不存在", total: 0, successCount: 0, failedCount: 0, details: [] }
-  }
-  if (endpoint.status !== "active") {
-    return { ok: false, status: 403, message: "接口已禁用", total: 0, successCount: 0, failedCount: 0, details: [] }
-  }
-
-  const rule = ruleOverride ?? endpoint.rule
-  const processedTemplate = safeInterpolate(rule, { body: payload })
-  const messageObj = JSON.parse(processedTemplate)
-
   const results = await Promise.allSettled(
     channelList.map((channel) => sendToChannel(db, channel, messageObj)),
   )
@@ -153,6 +141,27 @@ export async function sendToEndpoint(
     failedCount,
     details,
   }
+}
+
+export async function sendToEndpoint(
+  db: PushDb,
+  endpoint: Endpoint,
+  payload: Record<string, any>,
+  ruleOverride?: string | null,
+): Promise<DetailedPushResult> {
+  const channelList = await resolveEndpointChannels(db, endpoint)
+  if (channelList.length === 0) {
+    return { ok: false, status: 404, message: "接口不存在", total: 0, successCount: 0, failedCount: 0, details: [] }
+  }
+  if (endpoint.status !== "active") {
+    return { ok: false, status: 403, message: "接口已禁用", total: 0, successCount: 0, failedCount: 0, details: [] }
+  }
+
+  const rule = ruleOverride ?? endpoint.rule
+  const processedTemplate = safeInterpolate(rule, { body: payload })
+  const messageObj = JSON.parse(processedTemplate)
+
+  return sendToChannels(db, channelList, messageObj)
 }
 
 export async function pushToEndpointId(

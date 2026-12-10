@@ -1,8 +1,8 @@
 import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
-import { followings } from "@/lib/db/schema/followings"
+import { channels } from "@/lib/db/schema/channels"
+import { listFollowingsForUser } from "@/lib/db/queries"
 import { rsshubSettings } from "@/lib/db/schema/rsshub-settings"
-import { endpoints } from "@/lib/db/schema/endpoints"
 import { eq } from "drizzle-orm"
 import { PageHeader } from "@/components/shell/page-header"
 import { FollowingManager } from "./following-manager"
@@ -13,12 +13,9 @@ export default async function FollowingPage() {
   const session = await auth()
   const userId = session!.user!.id!
   const db = getDb()
-  const [followingList, endpointList, rsshub] = await Promise.all([
-    db.query.followings.findMany({
-      where: eq(followings.userId, userId),
-      orderBy: (f, { desc }) => [desc(f.createdAt)],
-    }),
-    db.query.endpoints.findMany({ where: eq(endpoints.userId, userId) }),
+  const [followingList, channelList, rsshub] = await Promise.all([
+    listFollowingsForUser(db, userId),
+    db.query.channels.findMany({ where: eq(channels.userId, userId) }),
     db.query.rsshubSettings.findFirst({ where: eq(rsshubSettings.userId, userId) }),
   ])
 
@@ -30,7 +27,7 @@ export default async function FollowingPage() {
       />
       <FollowingManager
         initialFollowings={followingList}
-        endpoints={endpointList.map((e) => ({ id: e.id, name: e.name }))}
+        channels={channelList.map((c) => ({ id: c.id, name: c.name, type: c.type }))}
         initialRsshub={{
           configured: !!rsshub,
           baseUrl: rsshub?.baseUrl ?? null,

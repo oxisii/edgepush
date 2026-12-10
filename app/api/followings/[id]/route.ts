@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { getDb } from "@/lib/db"
-import { followings } from "@/lib/db/schema/followings"
-import { endpoints } from "@/lib/db/schema/endpoints"
+import { followings, followingChannels } from "@/lib/db/schema/followings"
+import { channels } from "@/lib/db/schema/channels"
+import { attachFollowingChannels } from "@/lib/db/queries"
 import { requireUserId } from "@/lib/api-auth"
 import { z } from "zod"
 
 const patchSchema = z.object({
   name: z.string().min(1, "名称不能为空").max(100).optional(),
-  targetId: z.string().min(1).optional(),
+  channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道").optional(),
   notify: z.boolean().optional(),
   includePrerelease: z.boolean().optional(),
   /** 恢复已暂停/失效的关注 */
@@ -31,7 +32,7 @@ export async function GET(
   const { id } = await params
   const following = await ownedFollowing(userId, id)
   if (!following) return NextResponse.json({ error: "关注不存在" }, { status: 404 })
-  return NextResponse.json(following)
+  return NextResponse.json((await attachFollowingChannels(getDb(), [following]))[0])
 }
 
 export async function PATCH(
@@ -48,12 +49,18 @@ export async function PATCH(
     const db = getDb()
     const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
     if (parsed.name !== undefined) updates.name = parsed.name
-    if (parsed.targetId !== undefined) {
-      const endpoint = await db.query.endpoints.findFirst({
-        where: and(eq(endpoints.id, parsed.targetId), eq(endpoints.userId, userId)),
+    if (parsed.channelIds !== undefined) {
+      const uniqueChannelIds = [...new Set(parsed.channelIds)]
+      const channelRows = await db.query.channels.findMany({
+        where: and(inArray(channels.id, uniqueChannelIds), eq(channels.userId, userId)),
       })
-      if (!endpoint) return NextResponse.json({ error: "推送目标接口不存在" }, { status: 400 })
-      updates.targetId = parsed.targetId
+      if (channelRows.length !== uniqueChannelIds.length) {
+        return NextResponse.json({ error: "推送通道不存在" }, { status: 400 })
+      }
+      await db.delete(followingChannels).where(eq(followingChannels.followingId, id))
+      await db.insert(followingChannels).values(
+        channelRows.map((channel) => ({ followingId: id, channelId: channel.id })),
+      )
     }
     if (parsed.notify !== undefined) updates.notify = parsed.notify
     if (parsed.includePrerelease !== undefined) updates.includePrerelease = parsed.includePrerelease
@@ -64,7 +71,7 @@ export async function PATCH(
     }
     await db.update(followings).set(updates).where(eq(followings.id, id))
     const updated = await ownedFollowing(userId, id)
-    return NextResponse.json(updated)
+    return NextResponse.json((await attachFollowingChannels(db, [updated!]))[0])
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })

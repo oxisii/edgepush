@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm"
-import { text, integer, sqliteTable, index, uniqueIndex } from "drizzle-orm/sqlite-core"
+import { text, integer, sqliteTable, index, uniqueIndex, primaryKey } from "drizzle-orm/sqlite-core"
+import { relations } from "drizzle-orm"
+import { channels } from "./channels"
 
 export const FOLLOWING_TYPES = ["github", "rss", "rsshub"] as const
 export type FollowingType = (typeof FOLLOWING_TYPES)[number]
@@ -30,7 +32,7 @@ export const followings = sqliteTable("followings", {
   rsshubTarget: text("rsshub_target", { enum: RSSHUB_TARGETS }),
   // rsshub 目标标识（频道名 / 用户名 / handle / 频道 ID，仅 type=rsshub 时有值）
   rsshubIdentifier: text("rsshub_identifier"),
-  // 推送目标：仅支持已有接口
+  // 遗留列（回滚用）：迁移前旧关注所挂的接口 ID，新关注写空串，推送一律走 following_channels
   targetId: text("target_id").notNull(),
   // 推送开关（静音）：关掉后照常检查与去重，但不推送
   notify: integer("notify", { mode: "boolean" }).notNull().default(true),
@@ -68,7 +70,40 @@ export const followingItems = sqliteTable("following_items", {
   uniqueIdx: uniqueIndex("following_items_following_item_unique").on(t.followingId, t.itemId),
 }))
 
+/** 关注 → 通知通道 直推关联（与 endpoint_channels 同形态） */
+export const followingChannels = sqliteTable("following_channels", {
+  followingId: text("following_id").notNull().references(() => followings.id, { onDelete: "cascade" }),
+  channelId: text("channel_id").notNull().references(() => channels.id, { onDelete: "cascade" }),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.followingId, table.channelId] }),
+  followingIdIdx: index("following_channels_following_id_idx").on(table.followingId),
+}))
+
+export const followingsRelations = relations(followings, ({ many }) => ({
+  followingChannels: many(followingChannels),
+}))
+
+export const followingChannelsRelations = relations(followingChannels, ({ one }) => ({
+  following: one(followings, {
+    fields: [followingChannels.followingId],
+    references: [followings.id],
+  }),
+  channel: one(channels, {
+    fields: [followingChannels.channelId],
+    references: [channels.id],
+  }),
+}))
+
 export type Following = typeof followings.$inferSelect
 export type NewFollowing = typeof followings.$inferInsert
 export type FollowingItem = typeof followingItems.$inferSelect
 export type NewFollowingItem = typeof followingItems.$inferInsert
+export type FollowingChannel = typeof followingChannels.$inferSelect
+export type NewFollowingChannel = typeof followingChannels.$inferInsert
+/** 列表展示用的通道摘要 */
+export type FollowingChannelSummary = {
+  id: string
+  name: string
+  type: string
+}
+export type FollowingWithChannels = Following & { channels: FollowingChannelSummary[] }

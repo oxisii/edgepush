@@ -1,7 +1,15 @@
 import { eq, inArray } from "drizzle-orm"
 import type { PushDb } from "@/lib/push"
+import { resolveEndpointChannels } from "@/lib/push"
 import { endpoints, endpointChannels, EndpointWithChannels } from "@/lib/db/schema/endpoints"
 import { channels } from "@/lib/db/schema/channels"
+import {
+  followings,
+  followingChannels,
+  type Following,
+  type FollowingChannelSummary,
+  type FollowingWithChannels,
+} from "@/lib/db/schema/followings"
 
 export async function listEndpointsForUser(
   db: PushDb,
@@ -39,4 +47,67 @@ export async function listEndpointsForUser(
     }
     return { ...endpoint, channels: channelSummaries }
   })
+}
+
+type ChannelRow = typeof channels.$inferSelect
+
+/** 关注直推所选通道；关联行为空且遗留 targetId 还挂着接口时，回退走该接口的通道（迁移前的老数据兜底） */
+export async function resolveFollowingChannels(
+  db: PushDb,
+  following: Following,
+): Promise<ChannelRow[]> {
+  const rows = await db.query.followingChannels.findMany({
+    where: eq(followingChannels.followingId, following.id),
+    with: { channel: true },
+  })
+  const list = rows.map((r) => r.channel).filter((c): c is ChannelRow => Boolean(c))
+  if (list.length > 0) return list
+  if (!following.targetId) return []
+  const endpoint = await db.query.endpoints.findFirst({
+    where: eq(endpoints.id, following.targetId),
+  })
+  if (!endpoint) return []
+  return resolveEndpointChannels(db, endpoint)
+}
+
+/** 用户的关注列表（倒序）+ 每条所挂通道摘要（老关注走接口通道兜底） */
+export async function listFollowingsForUser(
+  db: PushDb,
+  userId: string,
+): Promise<FollowingWithChannels[]> {
+  const followingList = await db.query.followings.findMany({
+    where: eq(followings.userId, userId),
+    orderBy: (followings, { desc }) => [desc(followings.createdAt)],
+  })
+  if (followingList.length === 0) return []
+  return attachFollowingChannels(db, followingList)
+}
+
+export async function attachFollowingChannels(
+  db: PushDb,
+  followingList: Following[],
+): Promise<FollowingWithChannels[]> {
+  if (followingList.length === 0) return []
+  const relations = await db.query.followingChannels.findMany({
+    where: inArray(followingChannels.followingId, followingList.map((f) => f.id)),
+    with: { channel: true },
+  })
+  const summariesByFollowing = new Map<string, FollowingChannelSummary[]>()
+  for (const row of relations) {
+    if (!row.channel) continue
+    const list = summariesByFollowing.get(row.followingId) ?? []
+    list.push({ id: row.channel.id, name: row.channel.name, type: row.channel.type })
+    summariesByFollowing.set(row.followingId, list)
+  }
+
+  const result: FollowingWithChannels[] = []
+  for (const following of followingList) {
+    let summaries = summariesByFollowing.get(following.id) ?? []
+    if (summaries.length === 0) {
+      const rows = await resolveFollowingChannels(db, following)
+      summaries = rows.map((c) => ({ id: c.id, name: c.name, type: c.type }))
+    }
+    result.push({ ...following, channels: summaries })
+  }
+  return result
 }

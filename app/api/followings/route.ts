@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
-import { and, desc, eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { getDb } from "@/lib/db"
-import { followings, FOLLOWING_TYPES, RSSHUB_TARGETS, type FollowingType } from "@/lib/db/schema/followings"
+import { followings, followingChannels, FOLLOWING_TYPES, RSSHUB_TARGETS, type FollowingType } from "@/lib/db/schema/followings"
 import { rsshubSettings } from "@/lib/db/schema/rsshub-settings"
-import { endpoints } from "@/lib/db/schema/endpoints"
+import { channels } from "@/lib/db/schema/channels"
+import { listFollowingsForUser } from "@/lib/db/queries"
 import { requireUserId } from "@/lib/api-auth"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
@@ -23,7 +24,7 @@ const createSchema = z.object({
   /** type=rsshub 时必填：telegram / x / youtube */
   rsshubTarget: z.enum(RSSHUB_TARGETS).optional(),
   name: z.string().max(100).optional(),
-  targetId: z.string().min(1, "请选择推送目标接口"),
+  channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道"),
   notify: z.boolean().optional(),
   includePrerelease: z.boolean().optional(),
 })
@@ -32,10 +33,7 @@ export async function GET() {
   const userId = await requireUserId()
   if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
   const db = getDb()
-  const list = await db.query.followings.findMany({
-    where: eq(followings.userId, userId),
-    orderBy: [desc(followings.createdAt)],
-  })
+  const list = await listFollowingsForUser(db, userId)
   return NextResponse.json(list)
 }
 
@@ -57,11 +55,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const endpoint = await db.query.endpoints.findFirst({
-      where: and(eq(endpoints.id, parsed.targetId), eq(endpoints.userId, userId)),
+    // 推送通道：至少一个，且都必须是本用户自己的通道
+    const uniqueChannelIds = [...new Set(parsed.channelIds)]
+    const channelRows = await db.query.channels.findMany({
+      where: and(inArray(channels.id, uniqueChannelIds), eq(channels.userId, userId)),
     })
-    if (!endpoint) {
-      return NextResponse.json({ error: "推送目标接口不存在" }, { status: 400 })
+    if (channelRows.length !== uniqueChannelIds.length) {
+      return NextResponse.json({ error: "推送通道不存在" }, { status: 400 })
     }
 
     let sourceUrl: string
@@ -139,7 +139,8 @@ export async function POST(request: NextRequest) {
       sourceLabel,
       rsshubTarget,
       rsshubIdentifier,
-      targetId: parsed.targetId,
+      // 遗留列保留（回滚用），新关注写空串，推送走 following_channels
+      targetId: "",
       notify: parsed.notify ?? true,
       includePrerelease: parsed.includePrerelease ?? false,
       status: "active" as const,
@@ -147,10 +148,20 @@ export async function POST(request: NextRequest) {
       updatedAt: now,
     }
     await db.insert(followings).values(row)
+    await db.insert(followingChannels).values(
+      channelRows.map((channel) => ({
+        followingId: row.id,
+        channelId: channel.id,
+      })),
+    )
     await recordInitialItems(getDb(), row.id, initialItems, new Date())
 
     return NextResponse.json(
-      { ...row, initialItemCount: initialItems.length },
+      {
+        ...row,
+        channels: channelRows.map((c) => ({ id: c.id, name: c.name, type: c.type })),
+        initialItemCount: initialItems.length,
+      },
       { status: 201 },
     )
   } catch (error) {

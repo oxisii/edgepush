@@ -9,6 +9,7 @@ import {
   KeyRound,
   MonitorCheck,
   Rocket,
+  Rss,
   ShieldAlert,
   Wallet,
   Webhook,
@@ -54,6 +55,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     items: [
       { key: "monitors", label: "健康检查", href: "/monitors", icon: MonitorCheck },
       { key: "heartbeat", label: "心跳监控", href: "/monitors/heartbeats", icon: HeartPulse },
+      { key: "following", label: "追踪", href: "/following", icon: Rss },
     ],
   },
   {

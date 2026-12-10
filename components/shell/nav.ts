@@ -7,7 +7,6 @@ import {
   GitBranch,
   HeartPulse,
   History,
-  LayerBoxes,
   MonitorCheck,
   Rocket,
   ShieldAlert,
@@ -45,7 +44,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "推送",
     items: [
       { key: "endpoints", label: "接口", href: "/endpoints", icon: Braces },
-      { key: "endpoint-groups", label: "接口组", icon: LayerBoxes },
       { key: "push-history", label: "推送历史", icon: History },
       { key: "schedules", label: "定时推送", href: "/schedules", icon: CalendarClock },
     ],

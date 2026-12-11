@@ -21,7 +21,11 @@ export async function POST(req: Request) {
   const record = await verifyMcpKey(db, key)
   if (!record) return unauthorized()
 
-  const server = await createMcpServer(db, record.tier)
+  const server = await createMcpServer(db, record.tier, {
+    keyName: record.name,
+    ip: req.headers.get("cf-connecting-ip"),
+    userAgent: req.headers.get("user-agent"),
+  })
   if (!server) {
     return new Response(JSON.stringify({ error: "no user" }), {
       status: 500,

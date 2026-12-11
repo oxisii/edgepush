@@ -28,7 +28,11 @@ async function notify(
 ) {
   if (!monitor.targetType || !monitor.targetId) return
   try {
-    await pushToTarget(db, monitor.targetType, monitor.targetId, payload)
+    await pushToTarget(db, monitor.targetType, monitor.targetId, payload, null, {
+      type: "monitor",
+      label: monitor.name,
+      userId: monitor.userId,
+    })
   } catch (error) {
     console.warn(`[monitors] notify failed for ${monitor.id}`, error)
   }
@@ -265,6 +269,10 @@ export async function runHeartbeatSweep(db: PushDb, now = new Date()) {
             body: `${hb.name} 未按计划打卡（cron: ${hb.cron}），应于 ${iso(nextDue)} 前收到心跳。\n时间：${iso(now)}`,
             dueAt: iso(nextDue),
             time: iso(now),
+          }, null, {
+            type: "monitor",
+            label: hb.name,
+            userId: hb.userId,
           })
         }
         // 下次到期推进到 now 之后，避免 next_due_at 远落后时逐分钟重复推送
@@ -319,6 +327,10 @@ export async function runScheduledPushes(db: PushDb, now = new Date()) {
         title: job.title,
         body: job.content,
         time: iso(now),
+      }, null, {
+        type: "schedule",
+        label: job.title || job.id,
+        userId: job.userId,
       })
       if (job.repeat === "daily") {
         const nextFire = new Date(new Date(job.fireAt).getTime() + 24 * 60 * 60_000)

@@ -70,7 +70,13 @@ export async function handleIntegrationWebhook(
   }
 
   try {
-    const result = await pushToTarget(db, integration.targetType, integration.targetId, event, integration.rule)
+    const result = await pushToTarget(db, integration.targetType, integration.targetId, event, integration.rule, {
+      type: "integration",
+      label: integration.name,
+      userId: integration.userId,
+      ip: request.headers.get("cf-connecting-ip"),
+      userAgent: request.headers.get("user-agent"),
+    })
     if (typeof (result as any).ok === "boolean" && !(result as any).ok) {
       return { status: 502, body: { error: (result as any).message ?? "推送失败" } }
     }

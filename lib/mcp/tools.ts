@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { PushDb } from "@/lib/push"
 import { pushToTarget, sendToChannels } from "@/lib/push"
+import { listPushHistory, PUSH_SOURCE_TYPES } from "@/lib/push-history"
 import type { McpKeyTier } from "@/lib/db/schema/mcp-keys"
 import { endpoints, insertEndpointSchema } from "@/lib/db/schema/endpoints"
 import { channels, insertChannelSchema, type Channel } from "@/lib/db/schema/channels"
@@ -46,6 +47,9 @@ export interface McpContext {
   db: PushDb
   ownerId: string
   tier: McpKeyTier
+  keyName?: string
+  ip?: string | null
+  userAgent?: string | null
 }
 
 type ToolResult = {
@@ -284,10 +288,14 @@ const followingPatchSchema = z.object({
   rsshubTarget: z.enum(RSSHUB_TARGETS).optional(),
 })
 
-export async function buildMcpContext(db: PushDb, tier: McpKeyTier): Promise<McpContext | null> {
+export async function buildMcpContext(
+  db: PushDb,
+  tier: McpKeyTier,
+  meta?: { keyName?: string; ip?: string | null; userAgent?: string | null },
+): Promise<McpContext | null> {
   const ownerId = await resolveOwnerId(db)
   if (!ownerId) return null
-  return { db, ownerId, tier }
+  return { db, ownerId, tier, keyName: meta?.keyName, ip: meta?.ip ?? null, userAgent: meta?.userAgent ?? null }
 }
 
 export function registerTools(server: McpServer, ctx: McpContext) {
@@ -334,7 +342,13 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         if (mediaFileName) message.mediaFileName = mediaFileName
         if (mediaSize !== undefined) message.mediaSize = mediaSize
         if (mediaMimeType) message.mediaMimeType = mediaMimeType
-        return ok(await sendToChannels(db, channelRows, message))
+        return ok(await sendToChannels(db, channelRows, message, {
+          type: "mcp",
+          label: ctx.keyName ? ctx.keyName + "（" + ctx.tier + "）" : "mcp（" + ctx.tier + "）",
+          userId: ownerId,
+          ip: ctx.ip,
+          userAgent: ctx.userAgent,
+        }))
       } catch (error) {
         return fail(error instanceof Error ? error.message : "推送失败")
       }
@@ -429,6 +443,37 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           channelType: e.channel?.type ?? null,
         })),
       )
+    },
+  )
+
+  server.registerTool(
+    "list_push_history",
+    {
+      description: "查询推送历史记录（时间倒序），可按来源类型与成败筛选，不含任何密钥",
+      inputSchema: {
+        sourceType: z.enum(PUSH_SOURCE_TYPES).optional().describe("来源类型：endpoint/mcp/following/monitor/schedule/integration/channel_test"),
+        ok: z.boolean().optional().describe("只看成功或失败"),
+        limit: z.number().int().min(1).max(200).optional().describe("返回条数，默认 50"),
+      },
+    },
+    async ({ sourceType, ok: okFilter, limit }) => {
+      const rows = await listPushHistory(db, ownerId, {
+        sourceType,
+        ok: okFilter,
+        limit: limit ?? 50,
+      })
+      return ok(rows.map((r) => ({
+        id: r.id,
+        createdAt: r.createdAt,
+        sourceType: r.sourceType,
+        sourceLabel: r.sourceLabel,
+        title: r.title,
+        summary: r.summary,
+        ok: r.ok,
+        channels: JSON.parse(r.channels || "[]"),
+        ip: r.ip,
+        userAgent: r.userAgent,
+      })))
     },
   )
 
@@ -982,6 +1027,10 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const result = await pushToTarget(db, row.targetType, row.targetId, {
         title: row.title,
         content: row.content,
+      }, null, {
+        type: "schedule",
+        label: row.title || row.id,
+        userId: ownerId,
       })
       return ok({ scheduleId: id, ...result })
     },

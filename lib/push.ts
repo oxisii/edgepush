@@ -7,8 +7,10 @@ import { safeInterpolate } from "@/lib/template"
 import { CHANNEL_TYPES, getChannel, sendChannelMessage } from "@/lib/channels"
 import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin/poll"
 import { normalizeMessageForTemplates } from "@/lib/message-normalize"
+import { recordPushHistory, type PushSourceMeta } from "@/lib/push-history"
 
 export type PushDb = DrizzleD1Database<typeof schema>
+export type { PushSourceMeta }
 
 export interface PushResult {
   ok: boolean
@@ -112,6 +114,7 @@ export async function sendToChannels(
   db: PushDb,
   channelList: ChannelRow[],
   messageObj: Record<string, any>,
+  source?: PushSourceMeta,
 ): Promise<DetailedPushResult> {
   const results = await Promise.allSettled(
     channelList.map((channel) => sendToChannel(db, channel, messageObj)),
@@ -128,18 +131,19 @@ export async function sendToChannels(
   const total = details.length
   const firstError = details.find((d) => !d.ok)?.message ?? "推送失败"
 
-  if (failedCount === 0) {
-    return { ok: true, status: 200, message: "推送成功", total, successCount, failedCount, details }
-  }
-  return {
-    ok: false,
-    status: 500,
-    message: successCount === 0 ? firstError : `${successCount}/${total} 个渠道推送成功，失败：${firstError}`,
-    total,
-    successCount,
-    failedCount,
-    details,
-  }
+  const result: DetailedPushResult = failedCount === 0
+    ? { ok: true, status: 200, message: "推送成功", total, successCount, failedCount, details }
+    : {
+        ok: false,
+        status: 500,
+        message: successCount === 0 ? firstError : `${successCount}/${total} 个渠道推送成功，失败：${firstError}`,
+        total,
+        successCount,
+        failedCount,
+        details,
+      }
+  await recordPushHistory(db, { source, messageObj, details, ok: result.ok })
+  return result
 }
 
 export async function sendToEndpoint(
@@ -147,6 +151,7 @@ export async function sendToEndpoint(
   endpoint: Endpoint,
   payload: Record<string, any>,
   ruleOverride?: string | null,
+  source?: PushSourceMeta,
 ): Promise<DetailedPushResult> {
   const channelList = await resolveEndpointChannels(db, endpoint)
   if (channelList.length === 0) {
@@ -160,7 +165,14 @@ export async function sendToEndpoint(
   const processedTemplate = safeInterpolate(rule, { body: payload })
   const messageObj = JSON.parse(processedTemplate)
 
-  return sendToChannels(db, channelList, messageObj)
+  const enriched: PushSourceMeta | undefined = source
+    ? {
+        ...source,
+        userId: source.userId ?? endpoint.userId,
+        label: source.label ?? (source.type === "endpoint" ? endpoint.name : source.label),
+      }
+    : undefined
+  return sendToChannels(db, channelList, messageObj, enriched)
 }
 
 export async function pushToEndpointId(
@@ -168,6 +180,7 @@ export async function pushToEndpointId(
   endpointId: string,
   payload: Record<string, any>,
   ruleOverride?: string | null,
+  source?: PushSourceMeta,
 ): Promise<PushResult> {
   const endpoint = await db.query.endpoints.findFirst({
     where: eq(endpoints.id, endpointId),
@@ -176,7 +189,7 @@ export async function pushToEndpointId(
     return { ok: false, status: 404, message: "推送接口不存在" }
   }
   try {
-    return await sendToEndpoint(db, endpoint, payload, ruleOverride)
+    return await sendToEndpoint(db, endpoint, payload, ruleOverride, source)
   } catch (error) {
     return {
       ok: false,
@@ -192,9 +205,10 @@ export async function pushToTarget(
   targetId: string | null | undefined,
   payload: Record<string, any>,
   ruleOverride?: string | null,
+  source?: PushSourceMeta,
 ): Promise<PushResult> {
   if (targetId) {
-    return pushToEndpointId(db, targetId, payload, ruleOverride)
+    return pushToEndpointId(db, targetId, payload, ruleOverride, source)
   }
   return { ok: false, status: 400, message: "未配置推送目标" }
 }

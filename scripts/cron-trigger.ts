@@ -4,13 +4,9 @@ export const ALLOWED_CRON_INTERVALS = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60]
 export const isValidCronInterval = (value: number): boolean =>
   Number.isInteger(value) && value >= 1 && value <= 60 && 60 % value === 0;
 
-/** 60 分钟用每小时整点形式 */
 export const cronExpressionFor = (minutes: number): string =>
   minutes === 60 ? '0 * * * *' : `*/${minutes} * * * *`;
 
-/**
- * 解析 CRON_INTERVAL_MINUTES：未设置默认 5 分钟；非法值回落 5 分钟并在日志明示
- */
 export const resolveCronTrigger = (
   raw: string | undefined,
 ): { minutes: number; expression: string } => {

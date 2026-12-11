@@ -58,7 +58,6 @@ export default {
 
     // 追踪（GitHub 新版本 / RSS / RSSHub）：按 lastCheckedAt 错峰，每个关注最多每 30 分钟一次
     ctx.waitUntil(task("following", () => runFollowingSweep(db, now, readRsshubConfig(env))))
-    // 监控巡检 + pending 复查（复查并入监控任务，随监控间隔走）
     ctx.waitUntil(
       task("monitor", async () => {
         await runMonitorSweep(db, now)
@@ -67,9 +66,7 @@ export default {
     )
     ctx.waitUntil(task("heartbeat", () => runHeartbeatSweep(db, now)))
     ctx.waitUntil(task("scheduled_push", () => runScheduledPushes(db, now)))
-    // 推送历史过期清理：只删过期记录
     ctx.waitUntil(task("history_cleanup", () => cleanupExpiredPushHistory(db, now)))
-    // 个人微信轮询：固定节奏，不在系统设置面开放
     ctx.waitUntil(runTask(WEIXIN_POLL_TASK_KEY, WEIXIN_POLL_INTERVAL_MINUTES, () => pollWeixinChannels(env)))
   },
 } satisfies ExportedHandler<CloudflareEnv>

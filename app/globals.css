@@ -158,6 +158,19 @@
     scroll-padding-inline: 0.5rem;
   }
 
+  .kumo-dialog-content,
+  .kumo-table-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .kumo-dialog-content::-webkit-scrollbar,
+  .kumo-table-scroll::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
   .kumo-mobile-topbar {
     min-height: calc(3rem + env(safe-area-inset-top, 0px));
     padding-top: env(safe-area-inset-top, 0px);

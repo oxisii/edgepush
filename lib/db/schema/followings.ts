@@ -106,4 +106,13 @@ export type FollowingChannelSummary = {
   name: string
   type: string
 }
-export type FollowingWithChannels = Following & { channels: FollowingChannelSummary[] }
+/** 设置面板展示用的最新条目摘要（取自已见记录，标题 + 链接 + 时间） */
+export type FollowingLatestItem = {
+  title: string | null
+  url: string | null
+  publishedAt: string | null
+}
+export type FollowingWithChannels = Following & {
+  channels: FollowingChannelSummary[]
+  latestItem?: FollowingLatestItem | null
+}

@@ -5,6 +5,7 @@ import * as schema from "../lib/db/schema"
 import { pollWeixinChannels } from "../lib/weixin/poll"
 import { runMonitorSweep, runMinuteSweep } from "../lib/monitors/run"
 import { runFollowingSweep } from "../lib/following/run"
+import { readRsshubConfig } from "../lib/following/rsshub-config"
 
 export { CmccGateway } from "./do/cmcc-gateway"
 export { QqGateway } from "./do/qq-gateway"
@@ -43,9 +44,9 @@ export default {
         console.warn("monitor sweep failed", error)
       }),
     )
-    // 追踪（GitHub 新版本 / RSS）：按 lastCheckedAt 错峰，每个关注最多每 30 分钟一次
+    // 追踪（GitHub 新版本 / RSS / RSSHub）：按 lastCheckedAt 错峰，每个关注最多每 30 分钟一次
     ctx.waitUntil(
-      runFollowingSweep(db).catch((error) => {
+      runFollowingSweep(db, new Date(), readRsshubConfig(env)).catch((error) => {
         console.warn("following sweep failed", error)
       }),
     )

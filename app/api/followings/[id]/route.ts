@@ -1,11 +1,24 @@
 import { NextRequest, NextResponse } from "next/server"
 import { and, eq, inArray } from "drizzle-orm"
+import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { getDb } from "@/lib/db"
-import { followings, followingChannels } from "@/lib/db/schema/followings"
+import {
+  followings,
+  followingItems,
+  followingChannels,
+  FOLLOWING_TYPES,
+  RSSHUB_TARGETS,
+  type FollowingType,
+  type RssHubTarget,
+} from "@/lib/db/schema/followings"
 import { channels } from "@/lib/db/schema/channels"
 import { attachFollowingChannels } from "@/lib/db/queries"
 import { requireUserId } from "@/lib/api-auth"
 import { z } from "zod"
+import { FeedError } from "@/lib/following/feeds"
+import { computeFollowingSource, fetchInitialItems, type FollowingSourceAddress } from "@/lib/following/source"
+import { readRsshubConfig } from "@/lib/following/rsshub-config"
+import { recordInitialItems } from "@/lib/following/run"
 
 const patchSchema = z.object({
   name: z.string().min(1, "名称不能为空").max(100).optional(),
@@ -14,6 +27,10 @@ const patchSchema = z.object({
   includePrerelease: z.boolean().optional(),
   /** 恢复已暂停/失效的关注 */
   resume: z.boolean().optional(),
+  /** 源字段：改源时按创建逻辑校验并重置已见记录（只记不推） */
+  type: z.enum(FOLLOWING_TYPES).optional(),
+  source: z.string().min(1).optional(),
+  rsshubTarget: z.enum(RSSHUB_TARGETS).optional(),
 })
 
 async function ownedFollowing(userId: string, id: string) {
@@ -35,6 +52,21 @@ export async function GET(
   return NextResponse.json((await attachFollowingChannels(getDb(), [following]))[0])
 }
 
+/**
+ * 源是否变化：按存储字段比较（sourceUrl / rsshubTarget / rsshubIdentifier）。
+ * 用户改个写法但指向同一源时视为没变，绝不碰已见记录。
+ */
+function sourceChanged(
+  address: FollowingSourceAddress,
+  following: { sourceUrl: string; rsshubTarget: string | null; rsshubIdentifier: string | null },
+): boolean {
+  return (
+    address.sourceUrl !== following.sourceUrl ||
+    (address.rsshubTarget ?? null) !== (following.rsshubTarget ?? null) ||
+    (address.rsshubIdentifier ?? null) !== (following.rsshubIdentifier ?? null)
+  )
+}
+
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -48,6 +80,7 @@ export async function PATCH(
     const parsed = patchSchema.parse(await request.json())
     const db = getDb()
     const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
+
     if (parsed.name !== undefined) updates.name = parsed.name
     if (parsed.channelIds !== undefined) {
       const uniqueChannelIds = [...new Set(parsed.channelIds)]
@@ -64,6 +97,54 @@ export async function PATCH(
     }
     if (parsed.notify !== undefined) updates.notify = parsed.notify
     if (parsed.includePrerelease !== undefined) updates.includePrerelease = parsed.includePrerelease
+
+    // 改源：与新建同一套校验；源变化时删已见记录并按创建逻辑重新记现状（只记不推）
+    const sourceTouched =
+      parsed.type !== undefined || parsed.source !== undefined || parsed.rsshubTarget !== undefined
+    if (sourceTouched) {
+      const effectiveType = (parsed.type ?? following.type) as FollowingType
+      const effectiveTarget: RssHubTarget | null | undefined =
+        parsed.rsshubTarget ?? (effectiveType === "rsshub" ? (following.rsshubTarget as RssHubTarget | null) : null)
+      let effectiveSource = parsed.source
+      if (effectiveSource === undefined) {
+        // 只改了类型/目标没给源：用当前存储的源继续
+        if (effectiveType === "github") effectiveSource = following.sourceLabel
+        else if (effectiveType === "rss") effectiveSource = following.sourceUrl
+        else effectiveSource = following.rsshubIdentifier ?? ""
+      }
+      const address = await computeFollowingSource({
+        type: effectiveType,
+        source: effectiveSource,
+        rsshubTarget: effectiveTarget,
+        rsshub: readRsshubConfig(getCloudflareContext().env),
+      })
+
+      if (sourceChanged(address, following)) {
+        // 先拉新源：校验失败明示，成功才落库
+        const initial = await fetchInitialItems(address, effectiveType)
+        const now = new Date()
+        await db.delete(followingItems).where(eq(followingItems.followingId, id))
+        await recordInitialItems(db, id, initial.items, now)
+        Object.assign(updates, {
+          type: effectiveType,
+          sourceUrl: address.sourceUrl,
+          sourceLabel: address.sourceLabel,
+          rsshubTarget: address.rsshubTarget,
+          rsshubIdentifier: address.rsshubIdentifier,
+          // 换源后恢复追踪：清失败计数与错误，etag/lastModified 属于旧源一并清掉
+          status: "active",
+          consecutiveFailures: 0,
+          lastError: null,
+          etag: null,
+          lastModified: null,
+          lastCheckedAt: now.toISOString(),
+          latestItemTitle: initial.items[0]?.title ?? null,
+          latestItemUrl: initial.items[0]?.url ?? null,
+        })
+      }
+      // 源没变（改了写法但指向同一源）：不碰已见记录
+    }
+
     if (parsed.resume) {
       updates.status = "active"
       updates.consecutiveFailures = 0
@@ -76,7 +157,10 @@ export async function PATCH(
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })
     }
-    console.error("[FOLLOWINGS_PATCH]", error)
+    if (error instanceof FeedError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
+    console.error("[FOLLOWINGS_PATCH] error:", error instanceof Error ? error.message : error)
     return NextResponse.json({ error: "更新失败" }, { status: 500 })
   }
 }

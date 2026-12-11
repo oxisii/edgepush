@@ -7,12 +7,12 @@ import {
   type Following,
   type FollowingStatus,
 } from "@/lib/db/schema/followings"
-import { rsshubSettings } from "@/lib/db/schema/rsshub-settings"
 import { sendToChannels, type PushDb } from "@/lib/push"
 import { resolveFollowingChannels } from "@/lib/db/queries"
 import { generateId } from "@/lib/utils"
 import { FeedError, fetchAndParseFeed, isPrereleaseTag, type FeedItem } from "./feeds"
 import { buildRsshubUrl } from "./rsshub"
+import type { RsshubConfig } from "./rsshub-config"
 
 const MAX_ERROR_LENGTH = 300
 
@@ -127,6 +127,7 @@ export async function checkFollowing(
   db: PushDb,
   following: Following,
   now: Date = new Date(),
+  rsshub: RsshubConfig | null = null,
 ): Promise<CheckResult> {
   const baseResult: CheckResult = {
     ok: true,
@@ -139,18 +140,18 @@ export async function checkFollowing(
   }
 
   try {
-    // rsshub 关注只存路由路径，按当前实例地址现场拼完整地址（带密钥拉取、不带密钥展示）
+    // rsshub 关注只存路由路径，按注入的实例配置现场拼完整地址（带密钥拉取、不带密钥展示）
     let fetchUrl = following.sourceUrl
     let displayUrl = following.sourceUrl
     if (following.type === "rsshub") {
-      const settings = await db.query.rsshubSettings.findFirst({
-        where: eq(rsshubSettings.userId, following.userId),
-      })
-      if (!settings) {
-        throw new FeedError("fetch-failed", "未配置 RSSHub 实例，暂无法拉取（请在追踪页重新配置实例地址）")
+      if (!rsshub) {
+        throw new FeedError(
+          "fetch-failed",
+          "未配置 RSSHub 实例，暂无法拉取（请配置仓库机密 RSSHUB_BASE_URL / RSSHUB_ACCESS_KEY 并重新部署）",
+        )
       }
-      fetchUrl = buildRsshubUrl(settings.baseUrl, following.sourceUrl, settings.accessKey)
-      displayUrl = buildRsshubUrl(settings.baseUrl, following.sourceUrl, null)
+      fetchUrl = buildRsshubUrl(rsshub.baseUrl, following.sourceUrl, rsshub.accessKey)
+      displayUrl = buildRsshubUrl(rsshub.baseUrl, following.sourceUrl, null)
     }
 
     const { feed, notModified, etag, lastModified } = await fetchAndParseFeed(fetchUrl, {
@@ -275,7 +276,11 @@ export async function checkFollowing(
 }
 
 /** 每 5 分钟一轮：检查到期的关注（每个关注最多每 30 分钟一次，按 lastCheckedAt 错峰） */
-export async function runFollowingSweep(db: PushDb, now: Date = new Date()) {
+export async function runFollowingSweep(
+  db: PushDb,
+  now: Date = new Date(),
+  rsshub: RsshubConfig | null = null,
+) {
   const active = await db.query.followings.findMany({
     where: eq(followings.status, "active"),
   })
@@ -286,7 +291,7 @@ export async function runFollowingSweep(db: PushDb, now: Date = new Date()) {
       now.getTime() - new Date(following.lastCheckedAt).getTime() >= FOLLOWING_CHECK_INTERVAL_MS
     if (!due) continue
     try {
-      const result = await checkFollowing(db, following, now)
+      const result = await checkFollowing(db, following, now, rsshub)
       results.push({ followingId: following.id, result })
     } catch (error) {
       console.warn(`[following] sweep failed for ${following.id}`, error)

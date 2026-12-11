@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm"
+import { eq, inArray, sql } from "drizzle-orm"
 import type { PushDb } from "@/lib/push"
 import { resolveEndpointChannels } from "@/lib/push"
 import { endpoints, endpointChannels, EndpointWithChannels } from "@/lib/db/schema/endpoints"
@@ -6,6 +6,7 @@ import { channels } from "@/lib/db/schema/channels"
 import {
   followings,
   followingChannels,
+  followingItems,
   type Following,
   type FollowingChannelSummary,
   type FollowingWithChannels,
@@ -107,7 +108,17 @@ export async function attachFollowingChannels(
       const rows = await resolveFollowingChannels(db, following)
       summaries = rows.map((c) => ({ id: c.id, name: c.name, type: c.type }))
     }
-    result.push({ ...following, channels: summaries })
+    // 最新条目（标题 + 链接 + 时间）：取已见记录里最近的一条，设置面板展示用
+    const latestRows = await db.query.followingItems.findMany({
+      where: eq(followingItems.followingId, following.id),
+      columns: { title: true, url: true, publishedAt: true },
+      orderBy: (items, { desc }) => [desc(sql`coalesce(${items.publishedAt}, ${items.seenAt})`)],
+      limit: 1,
+    })
+    const latest = latestRows[0]
+      ? { title: latestRows[0].title, url: latestRows[0].url, publishedAt: latestRows[0].publishedAt }
+      : null
+    result.push({ ...following, channels: summaries, latestItem: latest })
   }
   return result
 }

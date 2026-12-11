@@ -2,7 +2,9 @@ import { sql } from "drizzle-orm"
 import { text, sqliteTable } from "drizzle-orm/sqlite-core"
 
 /**
- * 每用户的 RSSHub 实例设置。accessKey 只落库，任何接口、日志、报告都不回传原文。
+ * 【遗留表，代码已不再读写】RSSHub 实例配置已改为部署时从仓库机密
+ * （RSSHUB_BASE_URL / RSSHUB_ACCESS_KEY）注入 Worker 环境变量。
+ * 旧设置行留置不动（是否清理由维护者决定），本 schema 仅作表结构映射保留。
  */
 export const rsshubSettings = sqliteTable("rsshub_settings", {
   userId: text("user_id").primaryKey(),

@@ -26,6 +26,9 @@ jobs:
       AUTH_GITHUB_ID: ${{ secrets.AUTH_GITHUB_ID }}
       AUTH_GITHUB_SECRET: ${{ secrets.AUTH_GITHUB_SECRET }}
       DISABLE_REGISTER: ${{ secrets.DISABLE_REGISTER }}
+      # RSSHub 实例配置（可选）：设为 Worker secret；未配置时 RSSHub 目标保持禁用
+      RSSHUB_BASE_URL: ${{ secrets.RSSHUB_BASE_URL }}
+      RSSHUB_ACCESS_KEY: ${{ secrets.RSSHUB_ACCESS_KEY }}
 
     steps:
       - name: Checkout

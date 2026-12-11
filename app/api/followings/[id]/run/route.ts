@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { and, eq } from "drizzle-orm"
+import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { getDb } from "@/lib/db"
 import { followings } from "@/lib/db/schema/followings"
 import { requireUserId } from "@/lib/api-auth"
 import { checkFollowing } from "@/lib/following/run"
+import { readRsshubConfig } from "@/lib/following/rsshub-config"
 
 /** 手动触发一次检查（忽略 30 分钟节流；成功后自动从暂停/失效恢复） */
 export async function POST(
@@ -19,7 +21,12 @@ export async function POST(
   })
   if (!following) return NextResponse.json({ error: "关注不存在" }, { status: 404 })
 
-  const result = await checkFollowing(db, following, new Date())
+  const result = await checkFollowing(
+    db,
+    following,
+    new Date(),
+    readRsshubConfig(getCloudflareContext().env),
+  )
   if (result.ok && following.status !== "active") {
     await db
       .update(followings)

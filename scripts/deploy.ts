@@ -99,6 +99,13 @@ const writeEnvFile = () => {
     `AUTH_GITHUB_SECRET=${process.env.AUTH_GITHUB_SECRET ?? ''}`,
     `DISABLE_REGISTER=${process.env.DISABLE_REGISTER ?? ''}`,
   ];
+  // RSSHub 实例配置由仓库机密注入（可选，未配置时 RSSHub 目标保持禁用）
+  if (process.env.RSSHUB_BASE_URL) {
+    envVariables.push(`RSSHUB_BASE_URL=${process.env.RSSHUB_BASE_URL}`);
+  }
+  if (process.env.RSSHUB_ACCESS_KEY) {
+    envVariables.push(`RSSHUB_ACCESS_KEY=${process.env.RSSHUB_ACCESS_KEY}`);
+  }
   fs.writeFileSync(envFilePath, envVariables.join('\n') + '\n');
 };
 

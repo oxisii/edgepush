@@ -142,10 +142,12 @@ export function normalizeRsshubBaseUrl(input: string): string {
 
 /**
  * 拼完整拉取地址：<base><路由>，配了密钥则追加 ?key=（已有查询参数时用 &key=）。
+ * base 统一走 normalizeRsshubBaseUrl 归一化（去首尾空格、去尾部斜杠、补协议头），
+ * 保证 base 与路由之间只有一个斜杠。拉取与健康检查都走这条路径。
  * 密钥只出现在出站请求里，调用方不得把返回值写进日志或接口返回。
  */
 export function buildRsshubUrl(baseUrl: string, route: string, accessKey?: string | null): string {
-  const base = baseUrl.replace(/\/+$/, "")
+  const base = normalizeRsshubBaseUrl(baseUrl)
   const path = route.startsWith("/") ? route : `/${route}`
   let url = `${base}${path}`
   if (accessKey) {
@@ -165,7 +167,7 @@ const HEALTHZ_TIMEOUT_MS = 10_000
 
 /** 测试连接：GET <base>/healthz（带密钥）。返回信息不含密钥与带密钥的完整地址 */
 export async function testRsshubInstance(baseUrl: string, accessKey?: string | null): Promise<RsshubTestResult> {
-  const base = baseUrl.replace(/\/+$/, "")
+  const base = normalizeRsshubBaseUrl(baseUrl)
   const healthz = buildRsshubUrl(base, "/healthz", accessKey)
   let response: Response
   try {

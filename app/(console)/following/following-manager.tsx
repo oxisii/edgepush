@@ -40,26 +40,27 @@ interface ChannelOption {
   type: string
 }
 
+/** RSSHub 配置只暴露「是否已配置」，地址与密钥由部署注入，页面不展示 */
 interface RsshubStatus {
   configured: boolean
-  baseUrl: string | null
-  hasAccessKey: boolean
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  github: "GitHub 新版本",
-  rss: "RSS 订阅",
-  telegram: "Telegram 频道",
-  x: "X 用户",
-  youtube: "YouTube 频道",
-}
-
-/** 新建表单里的 RSSHub 目标（提交时映射为 type=rsshub + rsshubTarget） */
+/** 新建/编辑表单里的 RSSHub 目标（提交时映射为 type=rsshub + rsshubTarget） */
 const RSSHUB_FORM_TYPES = ["telegram", "x", "youtube"] as const
 
+/**
+ * 列表类型列显示平台：github→GitHub、rsshub 按 telegram/x/youtube→Telegram/X/YouTube、
+ * 纯 rss→RSS。桌面端与移动端共用本函数。
+ */
 function typeLabel(f: FollowingWithChannels): string {
-  if (f.type === "rsshub") return TYPE_LABELS[f.rsshubTarget ?? ""] ?? "RSSHub"
-  return TYPE_LABELS[f.type] ?? f.type
+  if (f.type === "rsshub") {
+    if (f.rsshubTarget === "telegram") return "Telegram"
+    if (f.rsshubTarget === "x") return "X"
+    if (f.rsshubTarget === "youtube") return "YouTube"
+    return "RSSHub"
+  }
+  if (f.type === "github") return "GitHub"
+  return "RSS"
 }
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
@@ -95,6 +96,33 @@ function ChannelBadges({ channels }: { channels: FollowingChannelSummary[] }) {
   )
 }
 
+/** 设置面板里的最新条目（标题 + 链接 + 时间） */
+function LatestItem({ f }: { f: FollowingWithChannels }) {
+  const item = f.latestItem ?? null
+  if (!item || (!item.title && !item.url)) {
+    return <p className="text-sm text-muted-foreground">暂无条目</p>
+  }
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {item.url ? (
+        <a
+          className="truncate text-kumo-link hover:underline"
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {item.title || item.url}
+        </a>
+      ) : (
+        <span className="truncate">{item.title}</span>
+      )}
+      {item.publishedAt ? (
+        <span className="text-xs text-muted-foreground">{formatDate(item.publishedAt)}</span>
+      ) : null}
+    </div>
+  )
+}
+
 export function FollowingManager({
   initialFollowings,
   channels,
@@ -107,9 +135,12 @@ export function FollowingManager({
   const router = useRouter()
   const [list, setList] = useState<FollowingWithChannels[]>(initialFollowings)
   const [open, setOpen] = useState(false)
+  /** 正在编辑的条目；null = 新建模式 */
+  const [editing, setEditing] = useState<FollowingWithChannels | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [form, setForm] = useState({
+    name: "",
     type: "github",
     source: "",
     channelIds: [] as string[],
@@ -117,7 +148,6 @@ export function FollowingManager({
     includePrerelease: false,
   })
   const [rsshub, setRsshub] = useState<RsshubStatus>(initialRsshub)
-  const [rsshubForm, setRsshubForm] = useState({ baseUrl: initialRsshub.baseUrl ?? "", accessKey: "" })
   const [rsshubBusy, setRsshubBusy] = useState(false)
   const [rsshubMsg, setRsshubMsg] = useState("")
 
@@ -129,49 +159,34 @@ export function FollowingManager({
   }
 
   function openCreate() {
-    setForm({ type: "github", source: "", channelIds: [], notify: true, includePrerelease: false })
+    setEditing(null)
+    setForm({ name: "", type: "github", source: "", channelIds: [], notify: true, includePrerelease: false })
     setError("")
     setOpen(true)
   }
 
-  async function saveRsshub() {
-    setRsshubBusy(true)
-    setRsshubMsg("")
-    try {
-      const res = await fetch("/api/followings/rsshub-settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          baseUrl: rsshubForm.baseUrl,
-          ...(rsshubForm.accessKey ? { accessKey: rsshubForm.accessKey } : {}),
-        }),
-      })
-      const data = (await res.json().catch(() => ({}))) as any
-      if (!res.ok) throw new Error(data.error || "保存失败")
-      setRsshub({ configured: data.configured, baseUrl: data.baseUrl, hasAccessKey: data.hasAccessKey })
-      setRsshubForm((prev) => ({ ...prev, baseUrl: data.baseUrl ?? prev.baseUrl, accessKey: "" }))
-      setRsshubMsg(data.hasAccessKey ? "已保存（密钥已加密存储，不会显示原文）" : "已保存")
-    } catch (e) {
-      setRsshubMsg(e instanceof Error ? e.message : "保存失败")
-    } finally {
-      setRsshubBusy(false)
-    }
+  /** 每行「设置」入口：打开该条目的设置面板（编辑模式，复用新建表单） */
+  function openSettings(f: FollowingWithChannels) {
+    setEditing(f)
+    setForm({
+      name: f.name,
+      type: f.type === "rsshub" ? (f.rsshubTarget ?? "telegram") : f.type,
+      source: f.sourceLabel,
+      channelIds: (f.channels ?? []).map((c) => c.id),
+      notify: f.notify,
+      includePrerelease: f.includePrerelease,
+    })
+    setError("")
+    setOpen(true)
   }
 
   async function testRsshub() {
     setRsshubBusy(true)
     setRsshubMsg("")
     try {
-      const res = await fetch("/api/followings/rsshub-settings/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          baseUrl: rsshubForm.baseUrl,
-          ...(rsshubForm.accessKey ? { accessKey: rsshubForm.accessKey } : {}),
-        }),
-      })
+      const res = await fetch("/api/followings/rsshub-test", { method: "POST" })
       const data = (await res.json().catch(() => ({}))) as any
-      if (!res.ok) throw new Error(data.error || "测试失败")
+      if (!res.ok) throw new Error(data.error || data.message || "测试失败")
       setRsshubMsg(data.ok ? "连接成功" : data.message || "连接失败")
     } catch (e) {
       setRsshubMsg(e instanceof Error ? e.message : "测试失败")
@@ -186,31 +201,47 @@ export function FollowingManager({
     setList(fresh)
   }
 
+  function requestBody() {
+    const isRsshub = (RSSHUB_FORM_TYPES as readonly string[]).includes(form.type)
+    return {
+      type: isRsshub ? "rsshub" : form.type,
+      rsshubTarget: isRsshub ? form.type : undefined,
+      source: form.source,
+      channelIds: form.channelIds,
+      notify: form.notify,
+      includePrerelease: form.type === "github" ? form.includePrerelease : false,
+    }
+  }
+
   async function submit() {
     setBusy(true)
     setError("")
     try {
-      const isRsshub = (RSSHUB_FORM_TYPES as readonly string[]).includes(form.type)
-      const res = await fetch("/api/followings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: isRsshub ? "rsshub" : form.type,
-          rsshubTarget: isRsshub ? form.type : undefined,
-          source: form.source,
-          channelIds: form.channelIds,
-          notify: form.notify,
-          includePrerelease: form.type === "github" ? form.includePrerelease : false,
-        }),
-      })
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as any
-        throw new Error(data.error || "创建失败")
+      if (editing) {
+        const res = await fetch(`/api/followings/${editing.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: form.name.trim() || editing.name, ...requestBody() }),
+        })
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as any
+          throw new Error(data.error || "保存失败")
+        }
+      } else {
+        const res = await fetch("/api/followings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: form.name.trim() || undefined, ...requestBody() }),
+        })
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as any
+          throw new Error(data.error || "创建失败")
+        }
       }
       setOpen(false)
       await refresh()
     } catch (e) {
-      setError(e instanceof Error ? e.message : "创建失败")
+      setError(e instanceof Error ? e.message : "保存失败")
     } finally {
       setBusy(false)
     }
@@ -246,42 +277,28 @@ export function FollowingManager({
     await refresh()
   }
 
+  const canSubmit = !busy && form.channelIds.length > 0 && !!form.source
+
   return (
     <div>
-      <div className="kumo-panel mb-3 flex flex-wrap items-end gap-3 px-3 py-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="rsshub-base">RSSHub 实例地址</Label>
-          <Input
-            id="rsshub-base"
-            className="w-64"
-            value={rsshubForm.baseUrl}
-            onChange={(e) => setRsshubForm({ ...rsshubForm, baseUrl: e.target.value })}
-            placeholder="https://rsshub.example.com"
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="rsshub-key">密钥（可选）</Label>
-          <Input
-            id="rsshub-key"
-            type="password"
-            className="w-48"
-            value={rsshubForm.accessKey}
-            onChange={(e) => setRsshubForm({ ...rsshubForm, accessKey: e.target.value })}
-            placeholder={rsshub.hasAccessKey ? "已保存密钥，留空则保留" : "实例配置了 ACCESS_KEY 时填写"}
-            autoComplete="off"
-          />
-        </div>
-        <Button size="sm" variant="outline" onClick={saveRsshub} disabled={rsshubBusy || !rsshubForm.baseUrl}>
-          保存设置
-        </Button>
-        <Button size="sm" variant="outline" onClick={testRsshub} disabled={rsshubBusy || !rsshubForm.baseUrl}>
+      <div className="kumo-panel mb-3 flex flex-wrap items-center gap-3 px-3 py-2.5">
+        <span className="text-sm font-medium">RSSHub</span>
+        <span className={rsshub.configured ? "kumo-badge kumo-badge-success" : "kumo-badge"}>
+          {rsshub.configured ? "已配置" : "未配置"}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={testRsshub}
+          disabled={rsshubBusy || !rsshub.configured}
+        >
           测试连接
         </Button>
         <span className="text-xs text-muted-foreground">
           {rsshubMsg ||
             (rsshub.configured
-              ? `已配置实例${rsshub.baseUrl ? `（${rsshub.baseUrl}）` : ""}${rsshub.hasAccessKey ? "，已配密钥" : ""}`
-              : "未配置实例：配置后可追踪 Telegram / X / YouTube")}
+              ? "实例由部署注入（仓库机密 RSSHUB_BASE_URL / RSSHUB_ACCESS_KEY）"
+              : "未配置实例：在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署后，可追踪 Telegram / X / YouTube")}
         </span>
       </div>
 
@@ -294,15 +311,13 @@ export function FollowingManager({
           还没有追踪，点击右上角新建一个
         </div>
       ) : (
-        <TablePanel minWidthClass="lg:min-w-[860px]">
+        <TablePanel minWidthClass="lg:min-w-[720px]">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
               <TableHead className="hidden sm:table-cell">类型</TableHead>
               <TableHead className="hidden sm:table-cell">通道</TableHead>
-              <TableHead className="hidden sm:table-cell">源</TableHead>
               <TableHead className="hidden sm:table-cell">上次检查</TableHead>
-              <TableHead className="hidden sm:table-cell">最新条目</TableHead>
               <TableHead className="hidden sm:table-cell">状态</TableHead>
               <TableHead className="hidden sm:table-cell">推送</TableHead>
               <TableHead className="text-right">操作</TableHead>
@@ -321,65 +336,15 @@ export function FollowingManager({
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
                       <span>{typeLabel(f)}</span>
                       <span>{(f.channels ?? []).map((c) => c.name).join("、") || "未挂通道"}</span>
-                      <span className="truncate">{f.sourceLabel}</span>
                       <span>{f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "未检查"}</span>
-                      <span className="truncate">{f.latestItemTitle ?? "暂无条目"}</span>
                     </div>
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">{typeLabel(f)}</TableCell>
                   <TableCell className="hidden sm:table-cell">
                     <ChannelBadges channels={f.channels ?? []} />
                   </TableCell>
-                  <TableCell className="hidden max-w-[200px] text-muted-foreground sm:table-cell">
-                    {f.type === "github" ? (
-                      <a
-                        className="truncate text-kumo-link hover:underline"
-                        href={`https://github.com/${f.sourceLabel}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {f.sourceLabel}
-                      </a>
-                    ) : f.type === "rsshub" ? (
-                      rsshub.baseUrl ? (
-                        <a
-                          className="truncate text-kumo-link hover:underline"
-                          href={`${rsshub.baseUrl}${f.sourceUrl}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {f.sourceLabel}
-                        </a>
-                      ) : (
-                        <span className="truncate" title={f.sourceUrl}>{f.sourceLabel}</span>
-                      )
-                    ) : (
-                      <a
-                        className="truncate text-kumo-link hover:underline"
-                        href={f.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {f.sourceLabel}
-                      </a>
-                    )}
-                  </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "—"}
-                  </TableCell>
-                  <TableCell className="hidden max-w-[220px] text-muted-foreground sm:table-cell">
-                    {f.latestItemUrl ? (
-                      <a
-                        className="truncate text-kumo-link hover:underline"
-                        href={f.latestItemUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {f.latestItemTitle ?? f.latestItemUrl}
-                      </a>
-                    ) : (
-                      f.latestItemTitle ?? "—"
-                    )}
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     <span className={meta.cls}>{meta.label}</span>
@@ -398,6 +363,7 @@ export function FollowingManager({
                         <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => resume(f)}>恢复</Button>
                       ) : null}
                       <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => runNow(f)}>检查</Button>
+                      <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => openSettings(f)}>设置</Button>
                       <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(f)}>删除</Button>
                     </div>
                   </TableCell>
@@ -411,10 +377,23 @@ export function FollowingManager({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
-            <DialogTitle>新建追踪</DialogTitle>
-            <DialogDescription>创建时只记录现状不推送，之后有新内容才推送。</DialogDescription>
+            <DialogTitle>{editing ? "追踪设置" : "新建追踪"}</DialogTitle>
+            <DialogDescription>
+              {editing
+                ? "修改名称、源与推送设置；改源后会重新记录现状（只记不推），之后只推新内容。"
+                : "创建时只记录现状不推送，之后有新内容才推送。"}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="following-name">名称</Label>
+              <Input
+                id="following-name"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder={editing ? form.name : "留空自动取源名称"}
+              />
+            </div>
             <div className="grid gap-1.5">
               <Label>类型</Label>
               <Select
@@ -432,7 +411,7 @@ export function FollowingManager({
               </Select>
               {!rsshub.configured ? (
                 <p className="text-xs text-muted-foreground">
-                  未配置 RSSHub 实例，以上三个目标不可选，请先在页面上方填写实例地址并保存
+                  未配置 RSSHub 实例，以上三个目标不可选；请在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署
                 </p>
               ) : null}
             </div>
@@ -490,12 +469,18 @@ export function FollowingManager({
                 </div>
               ) : null}
             </div>
+            {editing ? (
+              <div className="grid gap-1.5 rounded-md border border-kumo-hairline px-3 py-2">
+                <Label className="text-muted-foreground">最新条目</Label>
+                <LatestItem f={editing} />
+              </div>
+            ) : null}
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>取消</Button>
-            <Button onClick={submit} disabled={busy || form.channelIds.length === 0 || !form.source}>
-              {busy ? "创建中…" : "创建"}
+            <Button onClick={submit} disabled={!canSubmit}>
+              {busy ? (editing ? "保存中…" : "创建中…") : editing ? "保存" : "创建"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -70,5 +70,6 @@ DONE
 - 本地 D1 实测到期逻辑：默认五任务均 5 分钟；`monitor` 间隔改 30 分钟后上次运行 1 分钟前判未到期跳过、31 分钟前判到期执行；无上次运行记录判到期；保存后读取即生效（30 持久化）；tick=60 时间隔被下限截断到 60。
 - 设置界面下限随 env 变化：`CRON_INTERVAL_MINUTES=1` 档位 1,5,10…；`=15` 为 15,30,60…；未设置为 5,10,15…。
 - 页面桌面与 390px、深色模式沿用现有响应式 shell 与组件（本环境无浏览器，未做像素级核对，属人工复核项）。
+- 推送说明：主体提交 929a4fa 已推送到远端 feat/push-history；`.github/workflows/deploy.yml` 改动（本地提交 ea2c725）因当前 gh 凭据缺少 `workflow` scope 被 GitHub 拒收，需用带 workflow scope 的凭据推送或由协调员代推。
 
 DONE

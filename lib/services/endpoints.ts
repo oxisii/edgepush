@@ -73,7 +73,7 @@ export async function getEndpoints() {
   const response = await fetch(API_URL)
   if (!response.ok) {
     const error = await response.json() as { error: string }
-    throw new Error(error.error || '获取接口失败')
+    throw new Error(error.error || '获取推送接口失败')
   }
   return response.json()
 }   

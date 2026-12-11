@@ -49,7 +49,7 @@ export async function GET() {
   } catch (error) {
     console.error('获取接口组失败:', error)
     return NextResponse.json(
-      { error: '获取接口组失败' },
+      { error: '获取推送接口组失败' },
       { status: 500 }
     )
   }
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
 
     if (validEndpoints.length !== data.endpointIds.length) {
       return NextResponse.json(
-        { error: "部分接口不存在或无权访问" },
+        { error: "部分推送接口不存在或无权访问" },
         { status: 400 }
       )
     }
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('创建接口组失败:', error)
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : '创建接口组失败' },
+      { error: error instanceof Error ? error.message : '创建推送接口组失败' },
       { status: 500 }
     )
   }

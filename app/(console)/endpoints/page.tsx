@@ -28,7 +28,7 @@ export default async function EndpointsPage() {
 
   return (
     <div>
-      <PageHeader title="接口" />
+      <PageHeader title="推送接口" />
       <EndpointTable
         initialEndpoints={endpointList}
         channels={channelList as Channel[]}

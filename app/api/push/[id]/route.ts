@@ -19,10 +19,10 @@ export async function POST(
       return new Response(JSON.stringify({ message: "推送成功" }), { status: 200 })
     }
     if (result.status === 404) {
-      return new Response("接口不存在", { status: 404 })
+      return new Response("推送接口不存在", { status: 404 })
     }
     if (result.status === 403) {
-      return new Response("接口已禁用", { status: 403 })
+      return new Response("推送接口已禁用", { status: 403 })
     }
     return new Response(
       JSON.stringify({ message: result.message }),

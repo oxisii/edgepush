@@ -27,7 +27,7 @@ export async function POST(
 
       if (group?.status === 'inactive' || endpoint.status !== 'active') {
         return NextResponse.json(
-          { error: '接口组已禁用' },
+          { error: '推送接口组已禁用' },
           { status: 403 }
         )
       }
@@ -36,14 +36,14 @@ export async function POST(
 
       if (result.total === 0) {
         return NextResponse.json(
-          { error: '接口组不包含任何接口' },
+          { error: '推送接口组不包含任何推送接口' },
           { status: 400 }
         )
       }
 
       return NextResponse.json({
         status: 'success',
-        message: `接口组 ${endpoint.name} 处理完成`,
+        message: `推送接口组 ${endpoint.name} 处理完成`,
         total: result.total,
         successCount: result.successCount,
         failedCount: result.failedCount,
@@ -61,14 +61,14 @@ export async function POST(
 
     if (!legacyGroup) {
       return NextResponse.json(
-        { error: '接口组不存在' },
+        { error: '推送接口组不存在' },
         { status: 404 }
       )
     }
 
     if (legacyGroup.status === 'inactive') {
       return NextResponse.json(
-        { error: '接口组已禁用' },
+        { error: '推送接口组已禁用' },
         { status: 403 }
       )
     }
@@ -77,14 +77,14 @@ export async function POST(
 
     if (result.total === 0) {
       return NextResponse.json(
-        { error: '接口组不包含任何接口' },
+        { error: '推送接口组不包含任何推送接口' },
         { status: 400 }
       )
     }
 
     return NextResponse.json({
       status: 'success',
-      message: `接口组 ${legacyGroup.name} 处理完成`,
+      message: `推送接口组 ${legacyGroup.name} 处理完成`,
       total: result.total,
       successCount: result.successCount,
       failedCount: result.failedCount,
@@ -98,7 +98,7 @@ export async function POST(
   } catch (error) {
     console.error('接口组处理错误:', error)
     return NextResponse.json(
-      { error: '处理接口组请求时出错' },
+      { error: '处理推送接口组请求时出错' },
       { status: 500 }
     )
   }

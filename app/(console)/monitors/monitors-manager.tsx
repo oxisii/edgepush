@@ -228,7 +228,7 @@ export function MonitorsManager({
                       <span>{m.intervalMinutes} 分钟</span>
                       <span>{m.lastCheckAt ? formatDate(m.lastCheckAt) : "未检查"}</span>
                       <span>
-                        {m.targetType === "group" ? "组" : m.targetType === "endpoint" ? "接口" : "不推送"}
+                        {m.targetType === "group" ? "组" : m.targetType === "endpoint" ? "推送接口" : "不推送"}
                         {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
                       </span>
                     </div>
@@ -240,7 +240,7 @@ export function MonitorsManager({
                     {m.lastCheckAt ? formatDate(m.lastCheckAt) : "—"}
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">
-                    {m.targetType === "group" ? "组" : m.targetType === "endpoint" ? "接口" : "不推送"}
+                    {m.targetType === "group" ? "组" : m.targetType === "endpoint" ? "推送接口" : "不推送"}
                     {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
                   </TableCell>
                   <TableCell className="text-right">
@@ -305,8 +305,8 @@ export function MonitorsManager({
                   <SelectTrigger><SelectValue placeholder="不推送" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">不推送</SelectItem>
-                    <SelectItem value="endpoint">接口</SelectItem>
-                    <SelectItem value="group">接口组</SelectItem>
+                    <SelectItem value="endpoint">推送接口</SelectItem>
+                    <SelectItem value="group">推送接口组</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

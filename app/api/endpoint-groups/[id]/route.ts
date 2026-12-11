@@ -25,7 +25,7 @@ export async function DELETE(
 
     if (!group) {
       return NextResponse.json(
-        { error: "接口组不存在或无权访问" },
+        { error: "推送接口组不存在或无权访问" },
         { status: 404 }
       )
     }
@@ -38,7 +38,7 @@ export async function DELETE(
   } catch (error) {
     console.error('删除接口组失败:', error)
     return NextResponse.json(
-      { error: '删除接口组失败' },
+      { error: '删除推送接口组失败' },
       { status: 500 }
     )
   }

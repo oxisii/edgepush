@@ -38,6 +38,10 @@ interface QqStatus {
   hasRecipient: boolean
   recipient: { id: string; source: string; updatedAt: number | null } | null
   bot: QqBotInfo | null
+  bindingWindow: { active: boolean; until: number | null; remainingMs: number }
+  pendingSends: number
+  retainedSends: Array<{ id: string; to: string; attempts: number; lastError: string | null }>
+  lastConnectAt: number | null
   lastError: string | null
 }
 
@@ -72,6 +76,10 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         hasRecipient: Boolean(data.hasRecipient),
         recipient: data.recipient ?? null,
         bot: data.bot ?? null,
+        bindingWindow: data.bindingWindow ?? { active: false, until: null, remainingMs: 0 },
+        pendingSends: Number(data.pendingSends ?? 0),
+        retainedSends: data.retainedSends ?? [],
+        lastConnectAt: data.lastConnectAt ?? null,
         lastError: data.lastError ?? null,
       })
     } catch (error) {
@@ -105,7 +113,10 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
       if (!response.ok || !data.ok) {
         throw new Error(data.message || data.error || "连接失败")
       }
-      toast({ title: "QQ 网关已连接", description: "机器人已上线，可以接收私聊事件" })
+      toast({
+        title: "绑定窗口已打开（10 分钟）",
+        description: "窗口期内用手机 QQ 给机器人发一条消息即可完成绑定，发完即断开；到时也会自动断开",
+      })
       await refreshStatus()
     } catch (error) {
       toast({
@@ -178,17 +189,29 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
     }
   }
 
+  const formatTime = (ts: number | null) =>
+    ts ? new Date(ts).toLocaleString("zh-CN", { hour12: false }) : "无"
+
+  const formatRemaining = (ms: number) => {
+    const total = Math.max(0, Math.ceil(ms / 1000))
+    const m = Math.floor(total / 60)
+    const s = total % 60
+    return `${m} 分 ${String(s).padStart(2, "0")} 秒`
+  }
+
   const connectedText = !credentialsFilled
     ? "未填写本通道的 AppID/AppSecret"
     : !status
       ? channelId
         ? "查询中"
         : "保存渠道后可查询连接状态"
-      : status.ready
-        ? "网关已连接，机器人在线"
-        : status.connected
-          ? "已连接，等待 READY"
-          : "未连接"
+      : status.bindingWindow.active
+        ? `绑定窗口内 · 剩余 ${formatRemaining(status.bindingWindow.remainingMs)}（发一条消息即绑定并断开）`
+        : status.ready
+          ? "按需连接 · 在线"
+          : status.connected
+            ? "按需连接 · 连接中"
+            : `未连接（按需，推送走 REST API）· 上次连接 ${formatTime(status.lastConnectAt)}`
 
   return (
     <>
@@ -250,7 +273,7 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         </Button>
         <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !credentialsFilled || !channelId}>
           {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          连接
+          建立连接（绑定窗口 10 分钟）
         </Button>
         <Button type="button" variant="outline" onClick={loadBotInfo} disabled={loadingBot || !credentialsFilled || !channelId}>
           {loadingBot && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -289,12 +312,22 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
             ) : (
               <span className="ml-1 inline-flex items-center gap-1 align-middle">
                 <span className="font-medium text-foreground">尚未绑定</span>
-                <InfoHint label="绑定说明">扫码加机器人为好友，加完发任意一句话即可完成绑定</InfoHint>
+                <InfoHint label="绑定说明">
+                  扫码加机器人为好友后，点上方「建立连接」打开 10 分钟绑定窗口，窗口内给机器人发任意一句话即完成绑定
+                </InfoHint>
               </span>
             )}
           </div>
           {status.lastError && (
             <div className="break-words text-kumo-text-danger">最近错误：{status.lastError}</div>
+          )}
+          {(status.pendingSends > 0 || status.retainedSends.length > 0) && (
+            <div>
+              待发队列：
+              <span className="ml-1 font-medium text-foreground">
+                待重试 {status.pendingSends} 条{status.retainedSends.length > 0 ? `，已保留 ${status.retainedSends.length} 条（三次重试失败，不会丢弃）` : ""}
+              </span>
+            </div>
           )}
         </div>
       )}
@@ -318,7 +351,7 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
           <div className="flex items-center gap-1 text-sm text-muted-foreground">
             <span>用手机 QQ 扫码加好友</span>
             <InfoHint label="加好友说明">
-              加完发任意一句话即登记为默认接收人（约 5 分钟内生效）；也可以在手机 QQ 里搜索「{bot.name || "机器人昵称"}」添加。二维码内容只含加好友链接，不含 AppSecret
+              加完后点「建立连接」开 10 分钟绑定窗口，窗口内发任意一句话即登记为默认接收人；也可以在手机 QQ 里搜索「{bot.name || "机器人昵称"}」添加。二维码内容只含加好友链接，不含 AppSecret
             </InfoHint>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2">

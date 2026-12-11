@@ -10,9 +10,21 @@ export interface QqCredentials {
   appSecret: string
 }
 
+export interface QqPendingSend {
+  id: string
+  kind: string
+  to: string
+  attempts: number
+  status: string
+  lastError: string | null
+  createdAt: number
+  updatedAt: number
+}
+
 export interface QqGatewayStatus {
   ok: boolean
   service?: string
+  mode?: string
   configured?: boolean
   connected?: boolean
   ready?: boolean
@@ -27,6 +39,9 @@ export interface QqGatewayStatus {
     addFriendLink: string | null
     fetchedAt: number
   } | null
+  bindingWindow?: { active: boolean; until: number | null; remainingMs: number }
+  pendingSends?: number
+  retainedSends?: QqPendingSend[]
   lastConnectAt?: number | null
   lastDisconnectAt?: number | null
   lastHeartbeatAckAt?: number | null
@@ -90,13 +105,14 @@ export async function getQqGatewayStatus(channelId: string, credentials: QqCrede
   return (await response.json()) as QqGatewayStatus
 }
 
-export async function connectQqGateway(channelId: string, credentials: QqCredentials, env?: CloudflareEnv): Promise<{ ok: boolean; connected: boolean; ready: boolean; message?: string }> {
+export async function connectQqGateway(channelId: string, credentials: QqCredentials, env?: CloudflareEnv): Promise<{ ok: boolean; connected: boolean; ready: boolean; bindingWindow?: { active: boolean; until: number | null; remainingMs: number }; message?: string }> {
   const response = await fetchQqGateway(channelId, credentials, "/connect", { method: "POST" }, env)
-  const data = (await response.json()) as { ok?: boolean; connected?: boolean; ready?: boolean; message?: string }
+  const data = (await response.json()) as { ok?: boolean; connected?: boolean; ready?: boolean; bindingWindow?: { active: boolean; until: number | null; remainingMs: number }; message?: string }
   return {
     ok: Boolean(data.ok),
     connected: Boolean(data.connected),
     ready: Boolean(data.ready),
+    bindingWindow: data.bindingWindow,
     message: data.message,
   }
 }

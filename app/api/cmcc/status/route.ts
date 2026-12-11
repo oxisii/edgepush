@@ -29,11 +29,14 @@ export async function GET(request: NextRequest) {
     if (!isCmccKeyConfigured(apiKey)) {
       return NextResponse.json({
         ok: true,
+        mode: "on-demand",
         configured: false,
         connected: false,
         authenticated: false,
         hasRecipient: false,
         recipient: null,
+        pendingSends: 0,
+        retainedSends: [],
         lastError: null,
       })
     }

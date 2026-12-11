@@ -15,6 +15,8 @@ import {
   type QqRecipient,
 } from "./protocol"
 import { requireRecipient, resolveRecipient } from "./recipients"
+import { queueSnapshot, sendWithRetryQueue } from "../send-queue"
+import { randomId } from "../cmcc/message-format"
 
 export const QQ_APP_ID_HEADER = "x-qq-app-id"
 export const QQ_APP_SECRET_HEADER = "x-qq-app-secret"
@@ -34,11 +36,17 @@ export async function handleFetch(host: QqHost, request: Request): Promise<Respo
       return await healthResponse(host)
     }
     if (path === "/connect" && request.method === "POST") {
-      await host.connection.ensureConnected()
+      // 按需连接：平时不连网关，这里只为换接收人打开一个 10 分钟绑定窗口
+      const window = await host.connection.openBindingWindow()
       return host.json({
         ok: true,
         connected: host.connection.isOpen(),
         ready: host.connection.ready,
+        bindingWindow: {
+          active: true,
+          until: window.until,
+          remainingMs: window.remainingMs,
+        },
         timestamp: Date.now(),
       })
     }
@@ -71,9 +79,12 @@ export async function handleFetch(host: QqHost, request: Request): Promise<Respo
 async function healthResponse(host: QqHost): Promise<Response> {
   const recipient = await resolveRecipient(host, "")
   const botInfo = await host.storage.get<QqBotInfo>(BOT_INFO_KEY)
+  const queue = await queueSnapshot(host.storage)
+  const bindingWindow = host.connection.getBindingWindow()
   return host.json({
     ok: true,
     service: host.serviceName(),
+    mode: "on-demand",
     configured: host.connection.configured,
     connected: host.connection.isOpen(),
     ready: host.connection.ready,
@@ -82,6 +93,11 @@ async function healthResponse(host: QqHost): Promise<Response> {
       ? { id: recipient.id, source: recipient.source, updatedAt: recipient.updatedAt }
       : null,
     bot: botInfo ?? null,
+    bindingWindow: bindingWindow.active
+      ? { active: true, until: bindingWindow.until, remainingMs: bindingWindow.remainingMs }
+      : { active: false, until: null, remainingMs: 0 },
+    pendingSends: queue.pending,
+    retainedSends: queue.retained,
     lastConnectAt: host.connection.lastConnectAt || null,
     lastDisconnectAt: host.connection.lastDisconnectAt || null,
     lastHeartbeatAckAt: host.connection.lastHeartbeatAckAt || null,
@@ -144,14 +160,47 @@ async function handleTextPush(host: QqHost, values: { to?: unknown; title?: unkn
     msgSeq = await nextActiveMsgSeq(host)
   }
 
+  // QQ 推送走官方 HTTP REST，不需要连网关 WebSocket；失败当场重试一次，仍失败进持久化待发队列
+  let messageId: string | null = null
+  const sendOnce = async (): Promise<void> => {
+    try {
+      const result = await host.connection.sendC2cText(recipient.id, content, { msgId, msgSeq })
+      messageId = result.id ?? null
+    } catch (error) {
+      if (error instanceof QqApiError && error.code === 40034005 && mode === "passive") {
+        // 回复窗口已过期：去掉 msg_id 以主动消息方式再发一次，序号同样取计数器，避免被去重
+        msgId = undefined
+        msgSeq = await nextActiveMsgSeq(host)
+        mode = "active_fallback"
+        const result = await host.connection.sendC2cText(recipient.id, content, { msgSeq })
+        messageId = result.id ?? null
+        return
+      }
+      throw error
+    }
+  }
+  const isPermanent = (error: unknown) => error instanceof QqApiError && error.code === 40034105
+
   try {
-    const result = await host.connection.sendC2cText(recipient.id, content, { msgId, msgSeq })
+    const outcome = await sendWithRetryQueue(
+      host,
+      { id: randomId("pending"), kind: "text", to: recipient.id, content },
+      sendOnce,
+      isPermanent,
+    )
     return host.json({
       ok: true,
       code: 200,
-      message: "success",
+      message: outcome.queued ? "已加入待发队列，将按 30 秒/2 分钟/10 分钟重试" : "success",
       timestamp: Date.now(),
-      data: { messageId: result.id, status: "sent", mode, to: recipient.id, recipientSource: recipient.source },
+      data: {
+        messageId,
+        status: outcome.queued ? "queued" : "sent",
+        queued: outcome.queued,
+        mode,
+        to: recipient.id,
+        recipientSource: recipient.source,
+      },
     })
   } catch (error) {
     if (error instanceof QqApiError && error.code === 40034105) {
@@ -160,17 +209,6 @@ async function handleTextPush(host: QqHost, values: { to?: unknown; title?: unkn
         code: 40034105,
         message: "主动消息失败：无权限。机器人只能主动发给先跟它聊过天的人，请确认接收人已加机器人为好友并发过一条消息",
       }, 502)
-    }
-    if (error instanceof QqApiError && error.code === 40034005 && mode === "passive") {
-      // 回复窗口已过期：去掉 msg_id 以主动消息方式再发一次，序号同样取计数器，避免被去重
-      const result = await host.connection.sendC2cText(recipient.id, content, { msgSeq: await nextActiveMsgSeq(host) })
-      return host.json({
-        ok: true,
-        code: 200,
-        message: "success",
-        timestamp: Date.now(),
-        data: { messageId: result.id, status: "sent", mode: "active_fallback", to: recipient.id, recipientSource: recipient.source },
-      })
     }
     throw error
   }

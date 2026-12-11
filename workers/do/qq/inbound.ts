@@ -49,4 +49,9 @@ export async function handleDispatch(connection: QqConnection, t: string | null,
   })
   if (inbox.length > MAX_INBOX) inbox.length = MAX_INBOX
   await connection.storage().put(INBOX_KEY, inbox)
+
+  // 绑定窗口内收到的第一条入站消息：记完接收人后结束窗口并断开
+  if (connection.isBindingWindowActive()) {
+    await connection.finishBindingWindow()
+  }
 }

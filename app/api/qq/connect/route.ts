@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       )
     }
 
-    return NextResponse.json({ ok: true, connected: result.connected, ready: result.ready })
+    return NextResponse.json({ ok: true, connected: result.connected, ready: result.ready, bindingWindow: result.bindingWindow })
   } catch (error) {
     console.error("[QQ_CONNECT]", error)
     const message = error instanceof Error ? error.message : "connect_failed"

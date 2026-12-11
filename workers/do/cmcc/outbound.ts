@@ -3,10 +3,13 @@ import { randomId } from "./message-format"
 
 export async function sendText(connection: CmccConnection, to: string, content: string): Promise<string> {
   await connection.ensureConnected()
-  if (!connection.isOpen()) throw new Error("CMCC WebSocket 尚未连接")
-  const messageId = randomId("msg")
-  connection.ws.send(JSON.stringify({ type: "send", apiKey: connection.cmccApiKey, to, content, messageId }))
-  return messageId
+  return await connection.sendSerialized(async () => {
+    if (!connection.isOpen()) throw new Error("CMCC WebSocket 尚未连接")
+    const messageId = randomId("msg")
+    connection.ws.send(JSON.stringify({ type: "send", apiKey: connection.cmccApiKey, to, content, messageId }))
+    connection.touchActivity()
+    return messageId
+  })
 }
 
 export async function sendMedia(
@@ -23,23 +26,26 @@ export async function sendMedia(
   },
 ): Promise<{ messageId: string }> {
   await connection.ensureConnected()
-  if (!connection.isOpen()) throw new Error("CMCC WebSocket 尚未连接")
-  const messageId = randomId("msg")
-  const payload: Record<string, unknown> = {
-    type: "send",
-    apiKey: connection.cmccApiKey,
-    to: message.to,
-    mediaType: message.mediaType,
-    content: message.content || "",
-    mediaUrl: message.mediaUrl,
-    messageId,
-  }
-  for (const field of ["thumbnailUrl", "mediaFileName", "mediaSize", "mediaMimeType"] as const) {
-    const value = message[field]
-    if (value != null && value !== "") payload[field] = value
-  }
-  connection.ws.send(JSON.stringify(payload))
-  return { messageId }
+  return await connection.sendSerialized(async () => {
+    if (!connection.isOpen()) throw new Error("CMCC WebSocket 尚未连接")
+    const messageId = randomId("msg")
+    const payload: Record<string, unknown> = {
+      type: "send",
+      apiKey: connection.cmccApiKey,
+      to: message.to,
+      mediaType: message.mediaType,
+      content: message.content || "",
+      mediaUrl: message.mediaUrl,
+      messageId,
+    }
+    for (const field of ["thumbnailUrl", "mediaFileName", "mediaSize", "mediaMimeType"] as const) {
+      const value = message[field]
+      if (value != null && value !== "") payload[field] = value
+    }
+    connection.ws.send(JSON.stringify(payload))
+    connection.touchActivity()
+    return { messageId }
+  })
 }
 
 export async function uploadMedia(connection: CmccConnection, file: File): Promise<{ mediaUrl: unknown }> {

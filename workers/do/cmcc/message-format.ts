@@ -8,9 +8,8 @@ export const API_KEY_STORAGE_KEY = "cmccApiKey"
 export const MAX_INBOX = 100
 
 export const AUTH_TIMEOUT_MS = 10_000
-export const HEARTBEAT_INTERVAL_MS = 15_000
-export const PONG_TIMEOUT_MS = 45_000
-export const RECONNECT_DELAY_MS = 3_000
+// 按需连接：发完后空闲这么久自动断开
+export const IDLE_DISCONNECT_MS = 25_000
 
 export interface InboundMessage {
   id: unknown

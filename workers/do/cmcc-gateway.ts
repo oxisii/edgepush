@@ -1,6 +1,8 @@
 import { ServiceGatewayDO } from "./service-gateway"
 import { CmccConnection, type CmccHost, type CmccRuntime } from "./cmcc/connection"
 import { handleFetch } from "./cmcc/router"
+import { sendMedia, sendText } from "./cmcc/outbound"
+import { processDueSends, type PendingSend } from "./send-queue"
 
 export class CmccGateway extends ServiceGatewayDO {
   readonly connection: CmccConnection
@@ -35,8 +37,17 @@ export class CmccGateway extends ServiceGatewayDO {
     this.connection.lastError = this.errorMessage(error)
   }
 
-  protected async ensureAlive(): Promise<void> {
-    await this.connection.ensureConnected()
+  // alarm 自检：只处理到期的持久化待发队列，不做保活重连；出错由基类兜底不抛异常
+  protected async runSelfCheck(): Promise<void> {
+    await processDueSends(this.host, (item: PendingSend) => this.sendPending(item))
+  }
+
+  private async sendPending(item: PendingSend): Promise<void> {
+    if (item.kind === "media" && item.media) {
+      await sendMedia(this.connection, item.media as Parameters<typeof sendMedia>[1])
+      return
+    }
+    await sendText(this.connection, item.to, String(item.content ?? ""))
   }
 
   async fetch(request: Request): Promise<Response> {

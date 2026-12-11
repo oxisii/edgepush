@@ -30,12 +30,16 @@ export async function GET(request: NextRequest) {
     if (!isQqConfigured(appId, appSecret)) {
       return NextResponse.json({
         ok: true,
+        mode: "on-demand",
         configured: false,
         connected: false,
         ready: false,
         hasRecipient: false,
         recipient: null,
         bot: null,
+        bindingWindow: { active: false, until: null, remainingMs: 0 },
+        pendingSends: 0,
+        retainedSends: [],
         lastError: null,
       })
     }

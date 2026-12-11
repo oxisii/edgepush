@@ -13,21 +13,22 @@ import {
 } from "@/lib/qq/api"
 import {
   ACCESS_TOKEN_KEY,
+  BINDING_WINDOW_KEY,
+  BINDING_WINDOW_MS,
   CREDENTIALS_KEY,
   HELLO_TIMEOUT_MS,
   INTENT_GROUP_AND_C2C,
   OP_DISPATCH,
-  OP_HEARTBEAT,
   OP_HEARTBEAT_ACK,
   OP_HELLO,
   OP_IDENTIFY,
   OP_INVALID_SESSION,
   OP_RECONNECT,
   READY_TIMEOUT_MS,
-  RECONNECT_DELAY_MS,
   TOKEN_REFRESH_LEEWAY_MS,
   isRecord,
   parseGatewayFrame,
+  type QqBindingWindow,
   type QqBotInfo,
   type QqCredentials,
   type QqStoredToken,
@@ -47,8 +48,7 @@ export interface QqHost extends QqRuntime {
   errorMessage(error: unknown): string
 }
 
-const DEFAULT_HEARTBEAT_INTERVAL_MS = 41_250
-
+// 按需连接：平时完全不连网关（推送走官方 HTTP REST），只有换接收人时短暂打开绑定窗口
 export class QqConnection {
   ws: WebSocket | null = null
   ready = false
@@ -61,8 +61,6 @@ export class QqConnection {
   private credentials: QqCredentials = { appId: "", appSecret: "" }
   private accessToken: QqStoredToken | null = null
   private connectPromise: Promise<void> | null = null
-  private heartbeatTimer: ReturnType<typeof setInterval> | null = null
-  private heartbeatIntervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS
   private lastSeq: number | null = null
   private helloResolve: (() => void) | null = null
   private helloReject: ((reason?: unknown) => void) | null = null
@@ -70,6 +68,8 @@ export class QqConnection {
   private readyResolve: (() => void) | null = null
   private readyReject: ((reason?: unknown) => void) | null = null
   private readyTimeout: ReturnType<typeof setTimeout> | null = null
+  private bindingWindowTimer: ReturnType<typeof setTimeout> | null = null
+  private bindingWindowUntil = 0
 
   constructor(private readonly runtime: QqRuntime) {}
 
@@ -112,6 +112,11 @@ export class QqConnection {
     if (token && token.accessToken) {
       this.accessToken = token
     }
+    const window = await this.runtime.storage.get<QqBindingWindow>(BINDING_WINDOW_KEY)
+    if (window && window.until > Date.now()) {
+      this.bindingWindowUntil = window.until
+      this.startBindingWindowTimer(window.until)
+    }
   }
 
   async ensureAccessToken(force = false): Promise<string> {
@@ -150,6 +155,52 @@ export class QqConnection {
     } finally {
       this.connectPromise = null
     }
+  }
+
+  // 打开绑定窗口：连上网关并开始计时，窗口内收一条入站消息即记接收人并断开，到时也断开
+  async openBindingWindow(windowMs = BINDING_WINDOW_MS): Promise<{ until: number; remainingMs: number }> {
+    await this.ensureConnected()
+    const until = Date.now() + windowMs
+    this.bindingWindowUntil = until
+    await this.runtime.storage.put(BINDING_WINDOW_KEY, { until } satisfies QqBindingWindow)
+    this.startBindingWindowTimer(until)
+    return { until, remainingMs: windowMs }
+  }
+
+  getBindingWindow(now = Date.now()): { active: boolean; until: number | null; remainingMs: number } {
+    if (this.bindingWindowUntil > now) {
+      return { active: true, until: this.bindingWindowUntil, remainingMs: this.bindingWindowUntil - now }
+    }
+    return { active: false, until: this.bindingWindowUntil || null, remainingMs: 0 }
+  }
+
+  isBindingWindowActive(now = Date.now()): boolean {
+    return this.bindingWindowUntil > now
+  }
+
+  // 窗口内收到一条入站消息后调用：清除窗口并主动断开
+  async finishBindingWindow(): Promise<void> {
+    this.bindingWindowUntil = 0
+    if (this.bindingWindowTimer !== null) {
+      clearTimeout(this.bindingWindowTimer)
+      this.bindingWindowTimer = null
+    }
+    await this.runtime.storage.delete(BINDING_WINDOW_KEY)
+    if (this.isOpen()) {
+      this.close(1000, "binding window closed")
+    }
+  }
+
+  private startBindingWindowTimer(until: number): void {
+    if (this.bindingWindowTimer !== null) clearTimeout(this.bindingWindowTimer)
+    this.bindingWindowTimer = setTimeout(() => {
+      this.bindingWindowTimer = null
+      this.bindingWindowUntil = 0
+      this.runtime.waitUntil(this.runtime.storage.delete(BINDING_WINDOW_KEY))
+      if (this.isOpen()) {
+        this.close(1000, "binding window expired")
+      }
+    }, Math.max(0, until - Date.now()))
   }
 
   async fetchBotInfo(): Promise<QqBotInfo> {
@@ -252,8 +303,6 @@ export class QqConnection {
     await readyPromise
     this.ready = true
     this.lastError = null
-    this.startHeartbeat()
-    await this.runtime.storage.setAlarm(Date.now() + 5 * 60_000)
   }
 
   private async handleMessage(data: unknown): Promise<void> {
@@ -263,9 +312,6 @@ export class QqConnection {
 
     switch (frame.op) {
       case OP_HELLO: {
-        if (isRecord(frame.d) && typeof frame.d.heartbeat_interval === "number" && frame.d.heartbeat_interval > 0) {
-          this.heartbeatIntervalMs = frame.d.heartbeat_interval
-        }
         if (this.helloTimeout !== null) {
           clearTimeout(this.helloTimeout)
           this.helloTimeout = null
@@ -325,35 +371,7 @@ export class QqConnection {
     }))
   }
 
-  private startHeartbeat(): void {
-    this.stopHeartbeat()
-    this.heartbeatTimer = setInterval(() => {
-      try {
-        if (!this.isOpen()) {
-          this.stopHeartbeat()
-          return
-        }
-        if (Date.now() - this.lastHeartbeatAckAt > 2 * this.heartbeatIntervalMs) {
-          this.lastError = "QQ 网关心跳 ACK 超时"
-          this.ws.close(4002, "heartbeat ack timeout")
-          return
-        }
-        this.ws.send(JSON.stringify({ op: OP_HEARTBEAT, d: this.lastSeq }))
-      } catch (error) {
-        this.lastError = error instanceof Error ? error.message : String(error)
-      }
-    }, this.heartbeatIntervalMs)
-  }
-
-  private stopHeartbeat(): void {
-    if (this.heartbeatTimer !== null) {
-      clearInterval(this.heartbeatTimer)
-      this.heartbeatTimer = null
-    }
-  }
-
   private cleanupSocket(close: boolean): void {
-    this.stopHeartbeat()
     for (const timeout of [this.helloTimeout, this.readyTimeout]) {
       if (timeout !== null) clearTimeout(timeout)
     }
@@ -379,14 +397,20 @@ export class QqConnection {
   }
 
   private handleSocketClose(event: CloseEvent): void {
-    this.stopHeartbeat()
     this.ws = null
     this.ready = false
     this.lastDisconnectAt = Date.now()
+    if (this.bindingWindowTimer !== null) {
+      clearTimeout(this.bindingWindowTimer)
+      this.bindingWindowTimer = null
+    }
+    if (this.bindingWindowUntil > 0) {
+      this.bindingWindowUntil = 0
+      this.runtime.waitUntil(this.runtime.storage.delete(BINDING_WINDOW_KEY))
+    }
     if (event.code && event.code !== 1000) {
       this.lastError = `QQ 网关连接关闭: ${event.code} ${event.reason || ""}`.trim()
     }
-    // 预期内长连接维护：断线后由 alarm 触发一次重连（固定延迟，不做无退避循环重试）
-    this.runtime.waitUntil(this.runtime.storage.setAlarm(Date.now() + RECONNECT_DELAY_MS))
+    // 按需连接：断开后不重连，下次需要时（绑定窗口）再连
   }
 }

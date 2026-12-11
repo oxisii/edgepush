@@ -1,7 +1,6 @@
 export * from "./auth"
 export * from "./channels"
 export * from "./endpoints"
-export * from "./endpoint-groups"
 export * from "./monitors"
 export * from "./integrations"
 export * from "./mcp-keys"

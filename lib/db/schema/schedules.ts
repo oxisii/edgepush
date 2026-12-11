@@ -7,7 +7,7 @@ export const SCHEDULE_STATUSES = ["pending", "sent", "cancelled"] as const
 export const scheduledPushes = sqliteTable("scheduled_pushes", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull(),
-  targetType: text("target_type", { enum: ["endpoint", "group"] }).notNull(),
+  targetType: text("target_type", { enum: ["endpoint"] }).notNull(),
   targetId: text("target_id").notNull(),
   title: text("title").notNull().default(""),
   content: text("content").notNull().default(""),

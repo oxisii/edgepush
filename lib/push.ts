@@ -1,9 +1,8 @@
-import { eq, inArray } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type * as schema from "@/lib/db/schema"
 import { endpoints, endpointChannels, Endpoint } from "@/lib/db/schema/endpoints"
 import { channels } from "@/lib/db/schema/channels"
-import { endpointGroups, endpointToGroup } from "@/lib/db/schema/endpoint-groups"
 import { safeInterpolate } from "@/lib/template"
 import { CHANNEL_TYPES, getChannel, sendChannelMessage } from "@/lib/channels"
 import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin/poll"
@@ -187,89 +186,13 @@ export async function pushToEndpointId(
   }
 }
 
-export interface GroupPushResult {
-  ok: boolean
-  total: number
-  successCount: number
-  failedCount: number
-  details: Array<{ endpoint: string; ok: boolean; message: string }>
-}
-
-export async function pushToGroupId(
-  db: PushDb,
-  groupId: string,
-  payload: Record<string, any>,
-  ruleOverride?: string | null,
-): Promise<GroupPushResult> {
-  const merged = await db.query.endpoints.findFirst({
-    where: eq(endpoints.id, groupId),
-  })
-
-  if (merged) {
-    try {
-      const result = await sendToEndpoint(db, merged, payload, ruleOverride)
-      return {
-        ok: result.ok,
-        total: result.total,
-        successCount: result.successCount,
-        failedCount: result.failedCount,
-        details: result.details.map((d) => ({
-          endpoint: d.channelName,
-          ok: d.ok,
-          message: d.message,
-        })),
-      }
-    } catch (error) {
-      return { ok: false, total: 0, successCount: 0, failedCount: 0, details: [] }
-    }
-  }
-
-  const group = await db.query.endpointGroups.findFirst({
-    where: eq(endpointGroups.id, groupId),
-  })
-  if (!group) {
-    return { ok: false, total: 0, successCount: 0, failedCount: 0, details: [] }
-  }
-  const relations = await db.query.endpointToGroup.findMany({
-    where: eq(endpointToGroup.groupId, groupId),
-  })
-  const targets = relations
-    .map((r) => r.endpointId)
-    .filter(Boolean)
-  if (targets.length === 0) {
-    return { ok: false, total: 0, successCount: 0, failedCount: 0, details: [] }
-  }
-  const memberEndpoints = await db.query.endpoints.findMany({
-    where: inArray(endpoints.id, targets),
-  })
-  const results = await Promise.allSettled(
-    memberEndpoints.map((endpoint) => sendToEndpoint(db, endpoint, payload, ruleOverride)),
-  )
-  const details = results.flatMap((r, i) =>
-    r.status === "fulfilled"
-      ? r.value.details.map((d) => ({ endpoint: d.channelName, ok: d.ok, message: d.message }))
-      : [{ endpoint: memberEndpoints[i].name, ok: false, message: r.reason instanceof Error ? r.reason.message : "推送失败" }],
-  )
-  const successCount = details.filter((d) => d.ok).length
-  return {
-    ok: successCount === details.length && details.length > 0,
-    total: details.length,
-    successCount,
-    failedCount: details.length - successCount,
-    details,
-  }
-}
-
 export async function pushToTarget(
   db: PushDb,
-  targetType: "endpoint" | "group" | null | undefined,
+  targetType: "endpoint" | null | undefined,
   targetId: string | null | undefined,
   payload: Record<string, any>,
   ruleOverride?: string | null,
-): Promise<PushResult | GroupPushResult> {
-  if (targetType === "group" && targetId) {
-    return pushToGroupId(db, targetId, payload, ruleOverride)
-  }
+): Promise<PushResult> {
   if (targetId) {
     return pushToEndpointId(db, targetId, payload, ruleOverride)
   }

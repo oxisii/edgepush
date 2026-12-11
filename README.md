@@ -8,7 +8,6 @@ OnPush 是自托管的多渠道推送服务，跑在你自己的 Cloudflare 账�
 
 - 多种推送渠道与可配置消息模板（占位符 `${body.xxx}`、内置函数如 `${truncate(...)}`）
 - 推送接口：`POST /api/push/:endpointId`
-- 推送接口组：`POST /api/push-group/:groupId`
 - Opush 兼容地址：`POST /api/opush/:key`、`GET /:key/:title/:body`。Opush 兼容地址是指兼容 opu.sh 的推送 URL 格式，本项目与 All Right LLC 的 Opush 无关。
 - 渠道列表支持 **测试推送**，校验配置是否可用
 - GitHub OAuth 登录；数据存储在 Cloudflare D1

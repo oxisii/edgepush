@@ -10,7 +10,7 @@ const createSchema = z.object({
   name: z.string().min(1, "名称不能为空").max(100),
   provider: z.enum(INTEGRATION_PROVIDERS),
   secret: z.string().min(8).optional(),
-  targetType: z.enum(["endpoint", "group"]),
+  targetType: z.enum(["endpoint"]),
   targetId: z.string().min(1, "请选择推送目标"),
   rule: z.string().optional().nullable(),
   isActive: z.boolean().optional(),

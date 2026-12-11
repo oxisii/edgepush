@@ -13,7 +13,7 @@ const createSchema = z.object({
   type: z.enum(MONITOR_TYPES),
   config: z.record(z.any()).default({}),
   intervalMinutes: z.number().int().refine((n) => (INTERVALS as readonly number[]).includes(n), "间隔仅支持 1/5/15/30/60 分钟").default(5),
-  targetType: z.enum(["endpoint", "group"]).optional().nullable(),
+  targetType: z.enum(["endpoint"]).optional().nullable(),
   targetId: z.string().optional().nullable(),
   isActive: z.boolean().optional(),
 })

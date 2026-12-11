@@ -7,7 +7,6 @@ import { pushToTarget, sendToEndpoint } from "@/lib/push"
 import type { McpKeyTier } from "@/lib/db/schema/mcp-keys"
 import { endpoints, insertEndpointSchema } from "@/lib/db/schema/endpoints"
 import { channels, insertChannelSchema, type Channel } from "@/lib/db/schema/channels"
-import { endpointGroups, endpointToGroup } from "@/lib/db/schema/endpoint-groups"
 import {
   followings,
   followingChannels,
@@ -205,7 +204,7 @@ const monitorCreateSchema = z.object({
     .int()
     .refine((n) => [1, 5, 15, 30, 60].includes(n), "间隔仅支持 1/5/15/30/60 分钟")
     .default(5),
-  targetType: z.enum(["endpoint", "group"]).optional().nullable(),
+  targetType: z.enum(["endpoint"]).optional().nullable(),
   targetId: z.string().optional().nullable(),
   isActive: z.boolean().optional(),
 })
@@ -214,7 +213,7 @@ const monitorPatchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   config: z.record(z.any()).optional(),
   intervalMinutes: z.union([z.literal(1), z.literal(5), z.literal(15), z.literal(30), z.literal(60)]).optional(),
-  targetType: z.enum(["endpoint", "group"]).nullable().optional(),
+  targetType: z.enum(["endpoint"]).nullable().optional(),
   targetId: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
 })
@@ -222,13 +221,13 @@ const monitorPatchSchema = z.object({
 const heartbeatCreateSchema = z.object({
   name: z.string().min(1, "名称不能为空").max(100),
   cron: z.string().min(1, "cron 表达式不能为空"),
-  targetType: z.enum(["endpoint", "group"]).optional().nullable(),
+  targetType: z.enum(["endpoint"]).optional().nullable(),
   targetId: z.string().optional().nullable(),
   isActive: z.boolean().optional(),
 })
 
 const scheduleCreateSchema = z.object({
-  targetType: z.enum(["endpoint", "group"]),
+  targetType: z.enum(["endpoint"]),
   targetId: z.string().min(1, "请选择推送目标"),
   title: z.string().max(200).default(""),
   content: z.string().default(""),
@@ -240,7 +239,7 @@ const integrationCreateSchema = z.object({
   name: z.string().min(1, "名称不能为空").max(100),
   provider: z.enum(INTEGRATION_PROVIDERS),
   secret: z.string().min(8).optional(),
-  targetType: z.enum(["endpoint", "group"]),
+  targetType: z.enum(["endpoint"]),
   targetId: z.string().min(1, "请选择推送目标"),
   rule: z.string().optional().nullable(),
   isActive: z.boolean().optional(),
@@ -250,7 +249,7 @@ const integrationPatchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   secret: z.string().min(8).optional(),
   rotateSecret: z.boolean().optional(),
-  targetType: z.enum(["endpoint", "group"]).optional(),
+  targetType: z.enum(["endpoint"]).optional(),
   targetId: z.string().min(1).optional(),
   rule: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
@@ -259,7 +258,7 @@ const integrationPatchSchema = z.object({
 const heartbeatPatchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   cron: z.string().min(1).optional(),
-  targetType: z.enum(["endpoint", "group"]).nullable().optional(),
+  targetType: z.enum(["endpoint"]).nullable().optional(),
   targetId: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
 })
@@ -506,132 +505,6 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   )
 
   server.registerTool(
-    "list_endpoint_groups",
-    {
-      description: "列出推送接口分组及组内推送接口",
-      inputSchema: {},
-    },
-    async () => {
-      const groups = await db.query.endpointGroups.findMany({
-        where: eq(endpointGroups.userId, ownerId),
-        orderBy: [desc(endpointGroups.createdAt)],
-      })
-      const result = []
-      for (const g of groups) {
-        const rels = await db.query.endpointToGroup.findMany({
-          where: eq(endpointToGroup.groupId, g.id),
-          with: { endpoint: true },
-        })
-        result.push({
-          id: g.id,
-          name: g.name,
-          status: g.status,
-          createdAt: g.createdAt,
-          endpointIds: rels.map((r) => r.endpointId),
-          endpoints: rels.map((r) => r.endpoint).filter(Boolean).map((e) => ({ id: e!.id, name: e!.name })),
-        })
-      }
-      return ok(result)
-    },
-  )
-
-  server.registerTool(
-    "create_endpoint_group",
-    {
-      description: "创建推送接口分组",
-      inputSchema: {
-        name: z.string().min(1, "名称不能为空"),
-        endpointIds: z.array(z.string()).min(1, "至少选择一个推送接口"),
-      },
-    },
-    async ({ name, endpointIds }) => {
-      const valid = await db.query.endpoints.findMany({
-        where: and(eq(endpoints.userId, ownerId), inArray(endpoints.id, endpointIds)),
-      })
-      if (valid.length !== endpointIds.length) return fail("部分推送接口不存在或无权访问")
-      const groupId = generateId()
-      const now = new Date()
-      await db.insert(endpointGroups).values({
-        id: groupId,
-        name,
-        userId: ownerId,
-        status: "active",
-        createdAt: now,
-        updatedAt: now,
-      })
-      await db.insert(endpointToGroup).values(endpointIds.map((endpointId: string) => ({ endpointId, groupId })))
-      return ok({ id: groupId, name, status: "active", endpointIds })
-    },
-  )
-
-  server.registerTool(
-    "update_endpoint_group",
-    {
-      description: "更新推送接口分组（name 和/或 endpointIds，endpointIds 会整体替换组内推送接口）",
-      inputSchema: {
-        id: z.string().describe("分组 id"),
-        name: z.string().min(1).optional(),
-        endpointIds: z.array(z.string()).min(1).optional(),
-      },
-    },
-    async ({ id, name, endpointIds }) => {
-      const group = await db.query.endpointGroups.findFirst({
-        where: and(eq(endpointGroups.id, id), eq(endpointGroups.userId, ownerId)),
-      })
-      if (!group) return fail("推送接口组不存在或无权访问")
-      if (name !== undefined) {
-        await db.update(endpointGroups).set({ name, updatedAt: new Date() }).where(eq(endpointGroups.id, id))
-      }
-      if (endpointIds !== undefined) {
-        const valid = await db.query.endpoints.findMany({
-          where: and(eq(endpoints.userId, ownerId), inArray(endpoints.id, endpointIds)),
-        })
-        if (valid.length !== endpointIds.length) return fail("部分推送接口不存在或无权访问")
-        await db.delete(endpointToGroup).where(eq(endpointToGroup.groupId, id))
-        await db.insert(endpointToGroup).values(endpointIds.map((endpointId: string) => ({ endpointId, groupId: id })))
-      }
-      return ok({ ok: true })
-    },
-  )
-
-  server.registerTool(
-    "delete_endpoint_group",
-    {
-      description: "删除推送接口分组",
-      inputSchema: { id: z.string().describe("分组 id") },
-    },
-    async ({ id }) => {
-      const group = await db.query.endpointGroups.findFirst({
-        where: and(eq(endpointGroups.id, id), eq(endpointGroups.userId, ownerId)),
-      })
-      if (!group) return fail("推送接口组不存在或无权访问")
-      await db.delete(endpointToGroup).where(eq(endpointToGroup.groupId, id))
-      await db.delete(endpointGroups).where(eq(endpointGroups.id, id))
-      return ok({ ok: true })
-    },
-  )
-
-  server.registerTool(
-    "toggle_endpoint_group",
-    {
-      description: "启用/停用推送接口分组",
-      inputSchema: { id: z.string().describe("分组 id") },
-    },
-    async ({ id }) => {
-      const group = await db.query.endpointGroups.findFirst({
-        where: and(eq(endpointGroups.id, id), eq(endpointGroups.userId, ownerId)),
-      })
-      if (!group) return fail("推送接口组不存在或无权访问")
-      const [row] = await db
-        .update(endpointGroups)
-        .set({ status: group.status === "active" ? "inactive" : "active", updatedAt: new Date() })
-        .where(eq(endpointGroups.id, id))
-        .returning()
-      return ok(row)
-    },
-  )
-
-  server.registerTool(
     "list_channels",
     {
       description: "列出通知渠道（不返回任何 secret/token/凭据，webhook 只保留 origin）",
@@ -767,7 +640,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         type: z.enum(MONITOR_TYPES),
         config: z.record(z.any()).default({}),
         intervalMinutes: z.union([z.literal(1), z.literal(5), z.literal(15), z.literal(30), z.literal(60)]).default(5),
-        targetType: z.enum(["endpoint", "group"]).optional().nullable(),
+        targetType: z.enum(["endpoint"]).optional().nullable(),
         targetId: z.string().optional().nullable(),
         isActive: z.boolean().optional(),
       },
@@ -807,7 +680,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         name: z.string().min(1).max(100).optional(),
         config: z.record(z.any()).optional(),
         intervalMinutes: z.union([z.literal(1), z.literal(5), z.literal(15), z.literal(30), z.literal(60)]).optional(),
-        targetType: z.enum(["endpoint", "group"]).nullable().optional(),
+        targetType: z.enum(["endpoint"]).nullable().optional(),
         targetId: z.string().nullable().optional(),
         isActive: z.boolean().optional(),
       },
@@ -889,7 +762,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       inputSchema: {
         name: z.string().min(1).max(100),
         cron: z.string().min(1).describe("5 段 cron 表达式：分 时 日 月 周"),
-        targetType: z.enum(["endpoint", "group"]).optional().nullable(),
+        targetType: z.enum(["endpoint"]).optional().nullable(),
         targetId: z.string().optional().nullable(),
         isActive: z.boolean().optional(),
       },
@@ -945,7 +818,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         id: z.string().describe("心跳 id"),
         name: z.string().min(1).max(100).optional(),
         cron: z.string().min(1).describe("5 段 cron 表达式：分 时 日 月 周").optional(),
-        targetType: z.enum(["endpoint", "group"]).nullable().optional(),
+        targetType: z.enum(["endpoint"]).nullable().optional(),
         targetId: z.string().nullable().optional(),
         isActive: z.boolean().optional(),
       },
@@ -1013,7 +886,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     {
       description: "创建定时推送",
       inputSchema: {
-        targetType: z.enum(["endpoint", "group"]),
+        targetType: z.enum(["endpoint"]),
         targetId: z.string().min(1, "请选择推送目标"),
         title: z.string().max(200).default(""),
         content: z.string().default(""),
@@ -1126,7 +999,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         name: z.string().min(1).max(100),
         provider: z.enum(INTEGRATION_PROVIDERS),
         secret: z.string().min(8).optional(),
-        targetType: z.enum(["endpoint", "group"]),
+        targetType: z.enum(["endpoint"]),
         targetId: z.string().min(1, "请选择推送目标"),
         rule: z.string().optional().nullable(),
         isActive: z.boolean().optional(),
@@ -1167,7 +1040,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         name: z.string().min(1).max(100).optional(),
         secret: z.string().min(8).optional(),
         rotateSecret: z.boolean().optional(),
-        targetType: z.enum(["endpoint", "group"]).optional(),
+        targetType: z.enum(["endpoint"]).optional(),
         targetId: z.string().min(1).optional(),
         rule: z.string().nullable().optional(),
         isActive: z.boolean().optional(),

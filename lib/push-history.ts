@@ -38,7 +38,6 @@ export function extractPushContent(messageObj: Record<string, any>): {
   return { title: rawTitle || null, summary }
 }
 
-/** best-effort：记录失败只打日志，不影响推送返回 */
 export async function recordPushHistory(
   db: PushDb,
   params: {
@@ -101,7 +100,6 @@ export function retentionCutoff(now: Date, days: number): string {
   return new Date(now.getTime() - days * 86_400_000).toISOString()
 }
 
-/** 只删过期历史，不动其他数据 */
 export async function cleanupExpiredPushHistory(
   db: PushDb,
   now = new Date(),

@@ -10,20 +10,17 @@ export function isValidCronIntervalMinutes(value: number): boolean {
   return Number.isInteger(value) && value >= 1 && value <= 60 && 60 % value === 0
 }
 
-/** 构建期与运行期共用：非法或未设置一律回落 5 分钟 */
 export function resolveCronIntervalMinutes(raw?: string | null): number {
   if (raw === undefined || raw === null || raw.trim() === "") return DEFAULT_CRON_INTERVAL_MINUTES
   const parsed = Number(raw.trim())
   return isValidCronIntervalMinutes(parsed) ? parsed : DEFAULT_CRON_INTERVAL_MINUTES
 }
 
-/** 60 分钟用每小时整点形式 */
 export function cronExpressionFor(minutes: number): string {
   if (minutes === 60) return "0 * * * *"
   return `*/${minutes} * * * *`
 }
 
-/** 运行时读取实际 tick 间隔（Worker 传 env，Next 侧读 process.env） */
 export function getTickIntervalMinutes(env?: { CRON_INTERVAL_MINUTES?: string }): number {
   const raw = env?.CRON_INTERVAL_MINUTES ?? process.env[CRON_INTERVAL_MINUTES_ENV]
   return resolveCronIntervalMinutes(raw)
@@ -44,7 +41,6 @@ export const SCHEDULED_TASK_KEYS = SCHEDULED_TASKS.map((t) => t.key) as Schedule
 export const DEFAULT_TASK_INTERVAL_MINUTES = 5
 export const MAX_TASK_INTERVAL_MINUTES = 43200
 
-/** 个人微信轮询不在设置面开放，固定 5 分钟 cadence */
 export const WEIXIN_POLL_INTERVAL_MINUTES = 5
 export const WEIXIN_POLL_TASK_KEY = "weixin_poll"
 
@@ -118,7 +114,6 @@ export async function markTaskRan(db: PushDb, task: string, now: Date): Promise<
     .onConflictDoUpdate({ target: appSettings.key, set: { value: iso, updatedAt: iso } })
 }
 
-/** 设置界面档位：下限（实际 tick）及以上 */
 export function taskIntervalOptions(tickMinutes: number): number[] {
   const ladder = [5, 10, 15, 30, 60, 120, 240, 360, 720, 1440]
   const options = new Set<number>([tickMinutes, ...ladder.filter((m) => m > tickMinutes)])

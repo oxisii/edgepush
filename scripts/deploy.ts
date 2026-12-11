@@ -114,7 +114,6 @@ export const writeEnvFile = () => {
   if (process.env.RSSHUB_ACCESS_KEY) {
     envVariables.push(`RSSHUB_ACCESS_KEY=${process.env.RSSHUB_ACCESS_KEY}`);
   }
-  // 实际 cron tick 间隔随部署注入，Worker 运行时与设置界面据此计算任务间隔下限
   envVariables.push(`CRON_INTERVAL_MINUTES=${resolvedCronIntervalMinutes}`);
   fs.writeFileSync(envFilePath, envVariables.join('\n') + '\n');
 };

@@ -29,6 +29,8 @@ jobs:
       # RSSHub 实例配置（可选）：设为 Worker secret；未配置时 RSSHub 目标保持禁用
       RSSHUB_BASE_URL: ${{ secrets.RSSHUB_BASE_URL }}
       RSSHUB_ACCESS_KEY: ${{ secrets.RSSHUB_ACCESS_KEY }}
+      # cron 触发频率（可选）：合法值为整除 60 的分钟数（1/2/3/4/5/6/10/12/15/20/30/60），未设置或非法回落 5 分钟；修改后需重新部署生效
+      CRON_INTERVAL_MINUTES: ${{ secrets.CRON_INTERVAL_MINUTES }}
 
     steps:
       - name: Checkout

@@ -32,6 +32,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { TablePanel } from "@/components/shell/table-panel"
 import { formatDate } from "@/lib/utils"
 import { CHANNEL_LABELS } from "@/lib/channels"
+import { stripPlatformSuffix } from "@/lib/following/name"
 import type { FollowingWithChannels, FollowingChannelSummary } from "@/lib/db/schema/followings"
 
 interface ChannelOption {
@@ -147,6 +148,8 @@ export function FollowingManager({
     notify: true,
     includePrerelease: false,
   })
+  /** 面板打开时显示的名字（已去平台后缀）：名字没被改过就不提交 name，绝不顺手改写库里的存值 */
+  const [nameSeed, setNameSeed] = useState("")
   const [rsshub, setRsshub] = useState<RsshubStatus>(initialRsshub)
   const [rsshubBusy, setRsshubBusy] = useState(false)
   const [rsshubMsg, setRsshubMsg] = useState("")
@@ -160,6 +163,7 @@ export function FollowingManager({
 
   function openCreate() {
     setEditing(null)
+    setNameSeed("")
     setForm({ name: "", type: "github", source: "", channelIds: [], notify: true, includePrerelease: false })
     setError("")
     setOpen(true)
@@ -168,8 +172,10 @@ export function FollowingManager({
   /** 每行「设置」入口：打开该条目的设置面板（编辑模式，复用新建表单） */
   function openSettings(f: FollowingWithChannels) {
     setEditing(f)
+    const displayName = stripPlatformSuffix(f.name)
+    setNameSeed(displayName)
     setForm({
-      name: f.name,
+      name: displayName,
       type: f.type === "rsshub" ? (f.rsshubTarget ?? "telegram") : f.type,
       source: f.sourceLabel,
       channelIds: (f.channels ?? []).map((c) => c.id),
@@ -221,7 +227,13 @@ export function FollowingManager({
         const res = await fetch(`/api/followings/${editing.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: form.name.trim() || editing.name, ...requestBody() }),
+          body: JSON.stringify({
+            // 名字没改过就不提交：展示层与库里的原始存值各归各的
+            ...(form.name.trim() && form.name.trim() !== nameSeed
+              ? { name: form.name.trim() }
+              : {}),
+            ...requestBody(),
+          }),
         })
         if (!res.ok) {
           const data = (await res.json().catch(() => ({}))) as any
@@ -248,7 +260,7 @@ export function FollowingManager({
   }
 
   async function remove(f: FollowingWithChannels) {
-    if (!window.confirm(`确认删除追踪「${f.name}」？`)) return
+    if (!window.confirm(`确认删除追踪「${stripPlatformSuffix(f.name)}」？`)) return
     await fetch(`/api/followings/${f.id}`, { method: "DELETE" })
     router.refresh()
     setList((prev) => prev.filter((x) => x.id !== f.id))
@@ -330,7 +342,7 @@ export function FollowingManager({
                 <TableRow key={f.id}>
                   <TableCell className="font-medium text-foreground">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate">{f.name}</span>
+                      <span className="truncate">{stripPlatformSuffix(f.name)}</span>
                       <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">

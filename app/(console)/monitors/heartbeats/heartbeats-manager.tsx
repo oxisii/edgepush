@@ -29,6 +29,8 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowActions } from "@/components/shell/row-actions"
+import { RowMeta } from "@/components/shell/row-meta"
 import { formatDate } from "@/lib/utils"
 import type { Heartbeat } from "@/lib/db/schema/monitors"
 
@@ -127,15 +129,15 @@ export function HeartbeatsManager({
           还没有心跳监控
         </div>
       ) : (
-        <TablePanel minWidthClass="lg:min-w-[820px]">
+        <TablePanel minWidthClass="lg:min-w-[840px]" tableClassName="table-fixed">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
-              <TableHead className="hidden sm:table-cell">cron</TableHead>
-              <TableHead className="hidden sm:table-cell">下次到期</TableHead>
-              <TableHead className="hidden sm:table-cell">上次打卡</TableHead>
-              <TableHead className="hidden sm:table-cell">打卡地址</TableHead>
-              <TableHead className="text-right">操作</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[104px]">cron</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[128px]">下次到期</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[128px]">上次打卡</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[128px]">打卡地址</TableHead>
+              <TableHead className="w-[56px] text-right lg:w-[128px]">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -145,24 +147,26 @@ export function HeartbeatsManager({
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate">{h.name}</span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                  <RowMeta>
                     <span className="font-mono">{h.cron}</span>
                     <span>{formatDate(h.nextDueAt)}</span>
                     <span>{h.lastPingAt ? formatDate(h.lastPingAt) : "从未打卡"}</span>
-                    <span className="truncate font-mono">/hb/{h.id}</span>
-                  </div>
+                    <span className="min-w-0 truncate font-mono">/hb/{h.id}</span>
+                  </RowMeta>
                 </TableCell>
-                <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">{h.cron}</TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">{formatDate(h.nextDueAt)}</TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">
+                <TableCell className="hidden whitespace-nowrap font-mono text-xs text-muted-foreground lg:table-cell">{h.cron}</TableCell>
+                <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{formatDate(h.nextDueAt)}</TableCell>
+                <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
                   {h.lastPingAt ? formatDate(h.lastPingAt) : "从未打卡"}
                 </TableCell>
-                <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">/hb/{h.id}</TableCell>
+                <TableCell className="hidden whitespace-nowrap font-mono text-xs text-muted-foreground lg:table-cell">/hb/{h.id}</TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-1 sm:gap-2">
-                    <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => openEdit(h)}>编辑</Button>
-                    <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(h)}>删除</Button>
-                  </div>
+                  <RowActions
+                    actions={[
+                      { label: "编辑", onSelect: () => openEdit(h) },
+                      { label: "删除", onSelect: () => remove(h), danger: true },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}

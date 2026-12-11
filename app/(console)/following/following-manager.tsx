@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/table"
 import { Checkbox } from "@/components/ui/checkbox"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowActions } from "@/components/shell/row-actions"
+import { RowMeta } from "@/components/shell/row-meta"
 import {
   PageToolbar,
   ToolbarButton,
@@ -381,16 +383,16 @@ export function FollowingManager({
           还没有追踪，点击右上角新建一个
         </div>
       ) : (
-        <TablePanel minWidthClass="lg:min-w-[720px]">
+        <TablePanel minWidthClass="lg:min-w-[880px]" tableClassName="table-fixed">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
-              <TableHead className="hidden sm:table-cell">类型</TableHead>
-              <TableHead className="hidden sm:table-cell">通道</TableHead>
-              <TableHead className="hidden sm:table-cell">上次检查</TableHead>
-              <TableHead className="hidden sm:table-cell">状态</TableHead>
-              <TableHead className="hidden sm:table-cell">推送</TableHead>
-              <TableHead className="text-right">操作</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[88px]">类型</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[200px]">通道</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[128px]">上次检查</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[88px]">状态</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[64px]">推送</TableHead>
+              <TableHead className="w-[56px] text-right lg:w-[232px]">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -408,28 +410,28 @@ export function FollowingManager({
                   <TableCell className="font-medium text-foreground">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate">{stripPlatformSuffix(f.name)}</span>
-                      <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
+                      <span className={`${meta.cls} lg:hidden`}>{meta.label}</span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                    <RowMeta>
                       <span>{followingTypeLabel(f)}</span>
-                      <span>
+                      <span>{f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "未检查"}</span>
+                      <span className="min-w-0 truncate">
                         {channelNamesPreview((f.channels ?? []).map((c) => c.name)) || "未挂通道"}
                       </span>
-                      <span>{f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "未检查"}</span>
-                    </div>
+                    </RowMeta>
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">{followingTypeLabel(f)}</TableCell>
-                  <TableCell className="hidden sm:table-cell">
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">{followingTypeLabel(f)}</TableCell>
+                  <TableCell className="hidden lg:table-cell">
                     <ChannelBadges
                       channels={f.channels ?? []}
                       titleFor={(c) => channelTypeLabel(c.type)}
                       emptyLabel="未挂通道"
                     />
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">
+                  <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
                     {f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "—"}
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">
+                  <TableCell className="hidden lg:table-cell">
                     <span className={meta.cls}>{meta.label}</span>
                     {f.lastError ? (
                       <div className="mt-1 max-w-[180px] truncate text-xs text-muted-foreground" title={f.lastError}>
@@ -437,18 +439,20 @@ export function FollowingManager({
                       </div>
                     ) : null}
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">
+                  <TableCell className="hidden lg:table-cell">
                     <Switch checked={f.notify} onCheckedChange={() => toggleNotify(f)} />
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="flex justify-end gap-1 sm:gap-2">
-                      {f.status !== "active" ? (
-                        <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => resume(f)}>恢复</Button>
-                      ) : null}
-                      <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => runNow(f)}>检查</Button>
-                      <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => openSettings(f)}>设置</Button>
-                      <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(f)}>删除</Button>
-                    </div>
+                    <RowActions
+                      actions={[
+                        ...(f.status !== "active"
+                          ? [{ label: "恢复", onSelect: () => resume(f) }]
+                          : []),
+                        { label: "检查", onSelect: () => runNow(f) },
+                        { label: "设置", onSelect: () => openSettings(f) },
+                        { label: "删除", onSelect: () => remove(f), danger: true },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               )

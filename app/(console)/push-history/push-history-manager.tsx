@@ -34,6 +34,7 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowMeta } from "@/components/shell/row-meta"
 import { PageHeader } from "@/components/shell/page-header"
 import { EmptyScreen } from "@/components/shell/empty-screen"
 import { formatDate } from "@/lib/utils"
@@ -175,14 +176,14 @@ export function PushHistoryManager({
         </Select>
       </div>
 
-      <TablePanel minWidthClass="min-w-[720px]">
+      <TablePanel minWidthClass="lg:min-w-[720px]" tableClassName="table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[150px]">时间</TableHead>
-            <TableHead className="w-[170px]">来源</TableHead>
+            <TableHead className="hidden lg:table-cell lg:w-[150px]">时间</TableHead>
+            <TableHead className="hidden lg:table-cell lg:w-[170px]">来源</TableHead>
             <TableHead>标题 / 摘要</TableHead>
-            <TableHead className="w-[180px]">目标通道</TableHead>
-            <TableHead className="w-[80px]">结果</TableHead>
+            <TableHead className="hidden lg:table-cell lg:w-[180px]">目标通道</TableHead>
+            <TableHead className="hidden lg:table-cell lg:w-[80px]">结果</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -192,33 +193,47 @@ export function PushHistoryManager({
               className="cursor-pointer"
               onClick={() => setSelected(row)}
             >
-              <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+              <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground lg:table-cell">
                 {formatDate(row.createdAt)}
               </TableCell>
-              <TableCell>
+              <TableCell className="hidden lg:table-cell">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="kumo-badge kumo-badge-neutral shrink-0 whitespace-nowrap">
+                  <span className="kumo-badge kumo-badge-neutral">
                     {SOURCE_LABELS[row.sourceType] ?? row.sourceType}
                   </span>
                   <span className="truncate text-sm">{row.sourceLabel}</span>
                 </div>
               </TableCell>
               <TableCell>
-                <span className="block truncate text-sm">
-                  {row.title || row.summary || "（无内容）"}
-                </span>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-sm">
+                    {row.title || row.summary || "（无内容）"}
+                  </span>
+                  <span
+                    className={`kumo-badge lg:hidden ${
+                      row.ok ? "kumo-badge-success" : "kumo-badge-neutral"
+                    }`}
+                  >
+                    {row.ok ? "成功" : "失败"}
+                  </span>
+                </div>
+                <RowMeta>
+                  <span>{formatDate(row.createdAt)}</span>
+                  <span className="kumo-badge kumo-badge-neutral">
+                    {SOURCE_LABELS[row.sourceType] ?? row.sourceType}
+                  </span>
+                  <span className="min-w-0 basis-full truncate">
+                    {row.sourceLabel} · {row.channels.map((c) => c.channelName).join("、") || "—"}
+                  </span>
+                </RowMeta>
               </TableCell>
-              <TableCell>
+              <TableCell className="hidden lg:table-cell">
                 <span className="block truncate text-xs text-muted-foreground">
                   {row.channels.map((c) => c.channelName).join("、") || "—"}
                 </span>
               </TableCell>
-              <TableCell>
-                <span
-                  className={`kumo-badge whitespace-nowrap ${
-                    row.ok ? "kumo-badge-success" : "kumo-badge-neutral"
-                  }`}
-                >
+              <TableCell className="hidden lg:table-cell">
+                <span className={`kumo-badge ${row.ok ? "kumo-badge-success" : "kumo-badge-neutral"}`}>
                   {row.ok ? "成功" : "失败"}
                 </span>
               </TableCell>

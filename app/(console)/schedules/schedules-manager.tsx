@@ -30,6 +30,8 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowActions } from "@/components/shell/row-actions"
+import { RowMeta } from "@/components/shell/row-meta"
 import { formatDate } from "@/lib/utils"
 import type { ScheduledPush } from "@/lib/db/schema/schedules"
 
@@ -146,15 +148,15 @@ export function SchedulesManager({
           还没有定时推送
         </div>
       ) : (
-        <TablePanel minWidthClass="lg:min-w-[760px]">
+        <TablePanel minWidthClass="lg:min-w-[800px]" tableClassName="table-fixed">
           <TableHeader>
             <TableRow>
               <TableHead>标题</TableHead>
-              <TableHead className="hidden sm:table-cell">内容</TableHead>
-              <TableHead className="hidden sm:table-cell">触发时间</TableHead>
-              <TableHead className="hidden sm:table-cell">重复</TableHead>
-              <TableHead className="hidden sm:table-cell">状态</TableHead>
-              <TableHead className="text-right">操作</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[240px]">内容</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[128px]">触发时间</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[64px]">重复</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[88px]">状态</TableHead>
+              <TableHead className="w-[56px] text-right lg:w-[128px]">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -165,25 +167,27 @@ export function SchedulesManager({
                   <TableCell className="font-medium text-foreground">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate">{s.title || "（无标题）"}</span>
-                      <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
+                      <span className={`${meta.cls} lg:hidden`}>{meta.label}</span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                    <RowMeta>
                       <span>{formatDate(s.fireAt)}</span>
                       <span>{s.repeat === "daily" ? "每天" : "一次"}</span>
-                      <span className="truncate">{s.content}</span>
-                    </div>
+                      <span className="min-w-0 truncate">{s.content}</span>
+                    </RowMeta>
                   </TableCell>
-                  <TableCell className="hidden max-w-[280px] truncate text-muted-foreground sm:table-cell">{s.content}</TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">{formatDate(s.fireAt)}</TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">{s.repeat === "daily" ? "每天" : "一次"}</TableCell>
-                  <TableCell className="hidden sm:table-cell"><span className={meta.cls}>{meta.label}</span></TableCell>
+                  <TableCell className="hidden max-w-[280px] truncate text-muted-foreground lg:table-cell">{s.content}</TableCell>
+                  <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{formatDate(s.fireAt)}</TableCell>
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">{s.repeat === "daily" ? "每天" : "一次"}</TableCell>
+                  <TableCell className="hidden lg:table-cell"><span className={meta.cls}>{meta.label}</span></TableCell>
                   <TableCell className="text-right">
-                    <div className="flex justify-end gap-1 sm:gap-2">
-                      {s.status === "pending" ? (
-                        <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => cancel(s)}>取消</Button>
-                      ) : null}
-                      <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(s)}>删除</Button>
-                    </div>
+                    <RowActions
+                      actions={[
+                        ...(s.status === "pending"
+                          ? [{ label: "取消", onSelect: () => cancel(s) }]
+                          : []),
+                        { label: "删除", onSelect: () => remove(s), danger: true },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               )

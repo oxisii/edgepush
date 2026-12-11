@@ -35,6 +35,8 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowActions } from "@/components/shell/row-actions"
+import { RowMeta } from "@/components/shell/row-meta"
 import { formatDate } from "@/lib/utils"
 import type { Monitor } from "@/lib/db/schema/monitors"
 
@@ -206,16 +208,16 @@ export function MonitorsManager({
           还没有监控，点击右上角新建一个
         </div>
       ) : (
-        <TablePanel minWidthClass="lg:min-w-[820px]">
+        <TablePanel minWidthClass="lg:min-w-[920px]" tableClassName="table-fixed">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
-              <TableHead className="hidden sm:table-cell">类型</TableHead>
-              <TableHead className="hidden sm:table-cell">间隔</TableHead>
-              <TableHead className="hidden sm:table-cell">状态</TableHead>
-              <TableHead className="hidden sm:table-cell">上次检查</TableHead>
-              <TableHead className="hidden sm:table-cell">推送目标</TableHead>
-              <TableHead className="text-right">操作</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[88px]">类型</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[80px]">间隔</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[88px]">状态</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[128px]">上次检查</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[152px]">推送目标</TableHead>
+              <TableHead className="w-[56px] text-right lg:w-[176px]">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -226,34 +228,36 @@ export function MonitorsManager({
                   <TableCell className="font-medium text-foreground">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate">{m.name}</span>
-                      <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
+                      <span className={`${meta.cls} lg:hidden`}>{meta.label}</span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                    <RowMeta>
                       <span>{TYPE_LABELS[m.type] ?? m.type}</span>
                       <span>{m.intervalMinutes} 分钟</span>
                       <span>{m.lastCheckAt ? formatDate(m.lastCheckAt) : "未检查"}</span>
-                      <span>
+                      <span className="min-w-0 truncate">
                         {m.targetType ? "推送接口" : "不推送"}
                         {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
                       </span>
-                    </div>
+                    </RowMeta>
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">{TYPE_LABELS[m.type] ?? m.type}</TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">{m.intervalMinutes} 分钟</TableCell>
-                  <TableCell className="hidden sm:table-cell"><span className={meta.cls}>{meta.label}</span></TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">{TYPE_LABELS[m.type] ?? m.type}</TableCell>
+                  <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{m.intervalMinutes} 分钟</TableCell>
+                  <TableCell className="hidden lg:table-cell"><span className={meta.cls}>{meta.label}</span></TableCell>
+                  <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
                     {m.lastCheckAt ? formatDate(m.lastCheckAt) : "—"}
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">
                     {m.targetType ? "推送接口" : "不推送"}
                     {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="flex justify-end gap-1 sm:gap-2">
-                      <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => runNow(m)}>检查</Button>
-                      <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => openEdit(m)}>编辑</Button>
-                      <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(m)}>删除</Button>
-                    </div>
+                    <RowActions
+                      actions={[
+                        { label: "检查", onSelect: () => runNow(m) },
+                        { label: "编辑", onSelect: () => openEdit(m) },
+                        { label: "删除", onSelect: () => remove(m), danger: true },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               )

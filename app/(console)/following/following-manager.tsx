@@ -348,32 +348,40 @@ export function FollowingManager({
     ? activeSourceDef.fields.every((f, i) => !f.required || (fieldValues[i] ?? "").trim() !== "")
     : !!form.source
   const canSubmit = !busy && form.channelIds.length > 0 && sourceFilled
+  const rsshubHint = rsshub.configured
+    ? "实例由部署注入（仓库机密 RSSHUB_BASE_URL / RSSHUB_ACCESS_KEY）"
+    : "未配置实例：在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署后，可追踪 Telegram / YouTube 与 RSSHub 来源（应用更新、天气预警、新闻）"
 
   return (
     <div>
-      <div className="kumo-panel mb-3 flex flex-wrap items-center gap-3 px-3 py-2.5">
-        <span className="text-sm font-medium">RSSHub</span>
-        <span className={rsshub.configured ? "kumo-badge kumo-badge-success" : "kumo-badge"}>
-          {rsshub.configured ? "已配置" : "未配置"}
-        </span>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={testRsshub}
-          disabled={rsshubBusy || !rsshub.configured}
-        >
-          测试连接
-        </Button>
-        <span className="text-xs text-muted-foreground">
-          {rsshubMsg ||
-            (rsshub.configured
-              ? "实例由部署注入（仓库机密 RSSHUB_BASE_URL / RSSHUB_ACCESS_KEY）"
-              : "未配置实例：在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署后，可追踪 Telegram / YouTube 与 RSSHub 来源（应用更新、天气预警、新闻）")}
-        </span>
-      </div>
-
-      <div className="mb-3 flex justify-end">
-        <Button size="sm" onClick={openCreate}>新建追踪</Button>
+      <div className="kumo-panel mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:w-auto sm:flex-1">
+          <span className="shrink-0 text-sm font-medium">RSSHub</span>
+          <span className={rsshub.configured ? "shrink-0 kumo-badge kumo-badge-success" : "shrink-0 kumo-badge"}>
+            {rsshub.configured ? "已配置" : "未配置"}
+          </span>
+          <span
+            className={
+              rsshub.configured
+                ? "min-w-0 flex-1 truncate text-xs text-muted-foreground"
+                : "w-full min-w-0 text-xs text-muted-foreground sm:w-auto sm:flex-1"
+            }
+            title={rsshubHint}
+          >
+            {rsshubMsg || rsshubHint}
+          </span>
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={testRsshub}
+            disabled={rsshubBusy || !rsshub.configured}
+          >
+            测试连接
+          </Button>
+          <Button size="sm" onClick={openCreate}>新建追踪</Button>
+        </div>
       </div>
 
       {list.length === 0 ? (

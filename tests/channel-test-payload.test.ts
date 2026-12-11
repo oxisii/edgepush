@@ -112,7 +112,7 @@ describe("buildChannelTestMessage", () => {
     const message = buildChannelTestMessage(CHANNEL_TYPES.WEBHOOK, CHANNEL_NAME) as any
     expect(message.method).toBe("POST")
     const body = JSON.parse(message.body)
-    expect(body).toMatchObject({ source: "edgepush", event: "channel_test" })
+    expect(body).toMatchObject({ source: "onpush", event: "channel_test" })
     expect(body.text).toContain(CHANNEL_NAME)
   })
 

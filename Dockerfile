@@ -65,7 +65,7 @@ if [ ! -z "$DISABLE_REGISTER" ]; then\n\
 fi\n\
 \n\
 # 初始化或者更新数据库\n\
-pnpm wrangler d1 migrations apply edgepush --local\n\
+pnpm wrangler d1 migrations apply onpush --local\n\
 # 确保目录权限正确\n\
 chmod -R 777 .wrangler\n\
 # 启动应用\n\

@@ -4,9 +4,9 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { cronExpressionFor, resolveCronTrigger } from './cron-trigger';
 
-// Product name is OnPush; production uses Worker/D1 name `edgepush`.
-const dbName = process.env.D1_DATABASE_NAME || 'edgepush';
-const projectName = process.env.PROJECT_NAME || 'edgepush';
+// Product name is OnPush; production uses Worker/D1 name `onpush`.
+const dbName = process.env.D1_DATABASE_NAME || 'onpush';
+const projectName = process.env.PROJECT_NAME || 'onpush';
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || '0a3ca4bc9d23a793826b69bcce206ad8';
 const wranglerConfigPath = path.resolve('wrangler.jsonc');
 
@@ -113,6 +113,9 @@ export const writeEnvFile = () => {
   }
   if (process.env.RSSHUB_ACCESS_KEY) {
     envVariables.push(`RSSHUB_ACCESS_KEY=${process.env.RSSHUB_ACCESS_KEY}`);
+  }
+  if (process.env.AUTH_URL) {
+    envVariables.push(`AUTH_URL=${process.env.AUTH_URL}`);
   }
   envVariables.push(`CRON_INTERVAL_MINUTES=${resolvedCronIntervalMinutes}`);
   fs.writeFileSync(envFilePath, envVariables.join('\n') + '\n');

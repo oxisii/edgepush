@@ -47,7 +47,7 @@ pnpm run preview
 
 ### 1. 准备 Cloudflare 资源
 
-1. 在 Cloudflare 创建 D1 数据库（名称与 `wrangler.jsonc` 中一致，默认可参考 `wrangler.example.jsonc` 里的 `edgepush`）。
+1. 在 Cloudflare 创建 D1 数据库（名称与 `wrangler.jsonc` 中一致，默认可参考 `wrangler.example.jsonc` 里的 `onpush`）。
 2. 复制 `wrangler.example.jsonc` 为 `wrangler.jsonc`，填写 `account_id`、`d1_databases[].database_id` 等。
 3. 创建 [GitHub OAuth App](https://github.com/settings/developers)，回调地址填 `https://<你的域名>/api/auth/callback/github`（本地开发为 `http://localhost:3000/api/auth/callback/github`）。
 
@@ -104,8 +104,8 @@ pnpm dlx tsx scripts/deploy.ts
 | `CLOUDFLARE_ACCOUNT_ID` | 是 | Cloudflare 账号 ID |
 | `AUTH_SECRET` | 是 | Session 密钥 |
 | `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET` | 是 | GitHub OAuth |
-| `D1_DATABASE_NAME` | 否 | 未设置时默认 `edgepush` |
-| `PROJECT_NAME` | 否 | 未设置时默认 `edgepush`（Worker 服务名） |
+| `D1_DATABASE_NAME` | 否 | 未设置时默认 `onpush` |
+| `PROJECT_NAME` | 否 | 未设置时默认 `onpush`（Worker 服务名） |
 | `DISABLE_REGISTER` | 否 | 设为 `true` 关闭注册 |
 | `CRON_INTERVAL_MINUTES` | 否 | cron 触发频率（分钟），合法值同上表，未设置或非法回落 5；改完需重新部署生效 |
 

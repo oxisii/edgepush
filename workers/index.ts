@@ -6,6 +6,7 @@ import { pollWeixinChannels } from "../lib/weixin/poll"
 import { runMonitorSweep, runMinuteSweep } from "../lib/monitors/run"
 import { runFollowingSweep } from "../lib/following/run"
 import { readRsshubConfig } from "../lib/following/rsshub-config"
+import { cleanupExpiredPushHistory } from "../lib/push-history"
 
 export { CmccGateway } from "./do/cmcc-gateway"
 export { QqGateway } from "./do/qq-gateway"
@@ -48,6 +49,12 @@ export default {
     ctx.waitUntil(
       runFollowingSweep(db, new Date(), readRsshubConfig(env)).catch((error) => {
         console.warn("following sweep failed", error)
+      }),
+    )
+    // 推送历史过期清理：只删过期记录
+    ctx.waitUntil(
+      cleanupExpiredPushHistory(db).catch((error) => {
+        console.warn("push history cleanup failed", error)
       }),
     )
   },

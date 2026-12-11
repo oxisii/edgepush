@@ -10,6 +10,7 @@ import { buildChannelTestMessage } from "@/lib/channels/test-payload"
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin/poll"
+import { recordPushHistory } from "@/lib/push-history"
 
 export async function POST(
   _request: Request,
@@ -51,6 +52,7 @@ export async function POST(
       }
     }
 
+    let sendError: Error | null = null
     try {
       await sendChannelMessage(type, message, {
         channelId: channel.id,
@@ -63,6 +65,27 @@ export async function POST(
         config: channelConfig,
       })
     } catch (error) {
+      sendError = error instanceof Error ? error : new Error("send_failed")
+    }
+    await recordPushHistory(db, {
+      source: {
+        type: "channel_test",
+        label: channel.name,
+        userId: session.user.id,
+        ip: _request.headers.get("cf-connecting-ip"),
+        userAgent: _request.headers.get("user-agent"),
+      },
+      messageObj: message as Record<string, any>,
+      details: [{
+        channelId: channel.id,
+        channelName: channel.name,
+        ok: !sendError,
+        message: sendError ? sendError.message : "推送成功",
+      }],
+      ok: !sendError,
+    })
+    if (sendError) {
+      const error: Error = sendError
       if (
         type === CHANNEL_TYPES.WEIXIN &&
         error instanceof Error &&

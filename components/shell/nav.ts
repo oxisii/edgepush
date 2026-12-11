@@ -4,6 +4,7 @@ import {
   Braces,
   CalendarClock,
   HeartPulse,
+  History,
   KeyRound,
   MonitorCheck,
   Rss,
@@ -31,7 +32,7 @@ export type AdminNavGroup = {
 }
 
 /**
- * Admin navigation. Three groups, eight entries: 监控 (health checks, heartbeats,
+ * Admin navigation. Three groups: 监控 (health checks, heartbeats,
  * following), 推送 (endpoints, channels, schedules) and 集成
  * (webhook integrations, MCP keys). Grouping and entry placement only — every
  * page keeps its own route and behavior.
@@ -53,6 +54,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { key: "endpoints", label: "推送接口", href: "/endpoints", icon: Braces },
       { key: "channels", label: "通知渠道", href: "/channels", icon: BellRing },
       { key: "schedules", label: "定时推送", href: "/schedules", icon: CalendarClock },
+      { key: "push-history", label: "推送历史", href: "/push-history", icon: History },
     ],
   },
   {

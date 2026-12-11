@@ -6,8 +6,12 @@ import type { McpKeyTier } from "@/lib/db/schema/mcp-keys"
 export const MCP_SERVER_NAME = "onpush"
 export const MCP_SERVER_VERSION = "0.3.0"
 
-export async function createMcpServer(db: PushDb, tier: McpKeyTier): Promise<McpServer | null> {
-  const ctx: McpContext | null = await buildMcpContext(db, tier)
+export async function createMcpServer(
+  db: PushDb,
+  tier: McpKeyTier,
+  meta?: { keyName?: string; ip?: string | null; userAgent?: string | null },
+): Promise<McpServer | null> {
+  const ctx: McpContext | null = await buildMcpContext(db, tier, meta)
   if (!ctx) return null
   const server = new McpServer(
     { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },

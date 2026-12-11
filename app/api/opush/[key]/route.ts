@@ -12,7 +12,11 @@ async function handle(request: NextRequest, key: string) {
       extra = await readPostPayload(request)
     }
     const payload = buildOpushPayload(params, extra)
-    const result = await pushToEndpointId(db, key, payload)
+    const result = await pushToEndpointId(db, key, payload, null, {
+      type: "endpoint",
+      ip: request.headers.get("cf-connecting-ip"),
+      userAgent: request.headers.get("user-agent"),
+    })
     return NextResponse.json(
       { code: result.ok ? 0 : result.status, message: result.message },
       { status: result.ok ? 200 : result.status },

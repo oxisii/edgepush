@@ -208,6 +208,7 @@ export async function checkFollowing(
           db,
           channelRows,
           buildPushPayload(following, item, now, displayUrl),
+          { type: "following", label: following.name, userId: following.userId },
         )
         // 多通道逐个 allSettled：只要有一个通道成功就视为已推送，单个失败不影响其他通道
         const anyOk = pushResult.successCount > 0

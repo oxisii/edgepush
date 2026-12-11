@@ -10,6 +10,8 @@ const CONSOLE_PREFIXES = [
   "/schedules",
   "/integrations",
   "/mcp-keys",
+  "/push-history",
+  "/settings",
 ]
 
 export async function middleware(request: NextRequest) {
@@ -79,6 +81,8 @@ export const config = {
     "/schedules/:path*",
     "/integrations/:path*",
     "/mcp-keys/:path*",
+    "/push-history/:path*",
+    "/settings/:path*",
     "/login",
     "/register",
   ],

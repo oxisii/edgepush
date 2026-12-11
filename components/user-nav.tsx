@@ -1,6 +1,6 @@
 "use client"
 
-import { LogOut } from "lucide-react"
+import { LogOut, Settings } from "lucide-react"
 import { signOut } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import {
@@ -50,6 +50,10 @@ export function UserNav({ user, variant = "header" }: UserNavProps) {
           )}
         </div>
       </DropdownMenuLabel>
+      <DropdownMenuItem onClick={() => router.push("/settings")}>
+        <Settings className="mr-2 h-4 w-4" />
+        <span>系统设置</span>
+      </DropdownMenuItem>
       <AppearanceMenu />
     </>
   )

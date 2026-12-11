@@ -55,18 +55,20 @@ export async function POST(request: NextRequest) {
     if (!hasRetention && taskEntries.length === 0) {
       return NextResponse.json({ error: "没有可保存的设置" }, { status: 400 })
     }
-    const db = getDb()
     const tickIntervalMinutes = getTickIntervalMinutes()
-    if (hasRetention) {
-      await setRetentionDays(db, parsed.pushHistoryRetentionDays!)
-    }
-    for (const [task, minutes] of taskEntries) {
+    for (const [, minutes] of taskEntries) {
       if (minutes < tickIntervalMinutes) {
         return NextResponse.json(
           { error: `任务间隔不能小于系统触发间隔 ${tickIntervalMinutes} 分钟` },
           { status: 400 },
         )
       }
+    }
+    const db = getDb()
+    if (hasRetention) {
+      await setRetentionDays(db, parsed.pushHistoryRetentionDays!)
+    }
+    for (const [task, minutes] of taskEntries) {
       await setTaskInterval(db, task, minutes)
     }
     return NextResponse.json({

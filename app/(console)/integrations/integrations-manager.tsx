@@ -30,6 +30,8 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowActions } from "@/components/shell/row-actions"
+import { RowMeta } from "@/components/shell/row-meta"
 import type { Integration } from "@/lib/db/schema/integrations"
 
 interface Target {
@@ -164,15 +166,15 @@ export function IntegrationsManager({
           还没有 Webhook 集成
         </div>
       ) : (
-        <TablePanel minWidthClass="lg:min-w-[860px]">
+        <TablePanel minWidthClass="lg:min-w-[900px]" tableClassName="table-fixed">
           <TableHeader>
             <TableRow>
               <TableHead>名称</TableHead>
-              <TableHead className="hidden sm:table-cell">平台</TableHead>
-              <TableHead className="hidden sm:table-cell">Webhook 地址</TableHead>
-              <TableHead className="hidden sm:table-cell">密钥</TableHead>
-              <TableHead className="hidden sm:table-cell">状态</TableHead>
-              <TableHead className="text-right">操作</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[88px]">平台</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[200px]">Webhook 地址</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[88px]">密钥</TableHead>
+              <TableHead className="hidden lg:table-cell lg:w-[72px]">状态</TableHead>
+              <TableHead className="w-[56px] text-right lg:w-[232px]">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -182,24 +184,24 @@ export function IntegrationsManager({
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate">{i.name}</span>
                     {i.isActive ? (
-                      <span className="kumo-badge kumo-badge-success sm:hidden">启用</span>
+                      <span className="kumo-badge kumo-badge-success lg:hidden">启用</span>
                     ) : (
-                      <span className="kumo-badge kumo-badge-neutral sm:hidden">停用</span>
+                      <span className="kumo-badge kumo-badge-neutral lg:hidden">停用</span>
                     )}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                  <RowMeta>
                     <span>{PROVIDER_LABELS[i.provider] ?? i.provider}</span>
-                    <span className="font-mono">{i.secret.slice(0, 6)}…</span>
-                  </div>
+                    <span className="min-w-0 truncate font-mono">{i.secret.slice(0, 6)}…</span>
+                  </RowMeta>
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">{PROVIDER_LABELS[i.provider] ?? i.provider}</TableCell>
-                <TableCell className="hidden break-all font-mono text-xs text-muted-foreground sm:table-cell" title={webhookUrl(i)}>
+                <TableCell className="hidden truncate text-muted-foreground lg:table-cell">{PROVIDER_LABELS[i.provider] ?? i.provider}</TableCell>
+                <TableCell className="hidden truncate font-mono text-xs text-muted-foreground lg:table-cell" title={webhookUrl(i)}>
                   {webhookUrl(i)}
                 </TableCell>
-                <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">
+                <TableCell className="hidden font-mono text-xs text-muted-foreground lg:table-cell">
                   {i.secret.slice(0, 6)}…
                 </TableCell>
-                <TableCell className="hidden whitespace-nowrap sm:table-cell">
+                <TableCell className="hidden whitespace-nowrap lg:table-cell">
                   {i.isActive ? (
                     <span className="kumo-badge kumo-badge-success">启用</span>
                   ) : (
@@ -207,12 +209,14 @@ export function IntegrationsManager({
                   )}
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex flex-wrap justify-end gap-1.5 sm:gap-2 lg:flex-nowrap">
-                    <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => navigator.clipboard.writeText(webhookUrl(i))}><span>复制<span className="hidden sm:inline">地址</span></span></Button>
-                    <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => rotate(i)}><span>轮换<span className="hidden sm:inline">密钥</span></span></Button>
-                    <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => openEdit(i)}>编辑</Button>
-                    <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(i)}>删除</Button>
-                  </div>
+                  <RowActions
+                    actions={[
+                      { label: "复制地址", onSelect: () => navigator.clipboard.writeText(webhookUrl(i)) },
+                      { label: "轮换密钥", onSelect: () => rotate(i) },
+                      { label: "编辑", onSelect: () => openEdit(i) },
+                      { label: "删除", onSelect: () => remove(i), danger: true },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}

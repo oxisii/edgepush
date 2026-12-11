@@ -187,7 +187,7 @@
     @apply data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95;
     @apply data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%];
     @apply data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%];
-    @apply sm:rounded-lg;
+    @apply rounded-lg;
   }
 
   .kumo-badge {

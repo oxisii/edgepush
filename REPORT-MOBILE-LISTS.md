@@ -1,44 +1,64 @@
-# 控制台列表移动端收敛 + 接口菜单复制链接
+# 移动端列表显示优化
 
-分支 `fix/mobile-lists-copy-link`，工作树 `/data/workspace/onpush-mobile-lists`。基底 `origin/main` `f0fba5d`，开工时已是最新，未 rebase。
+分支 `fix/mobile-list-display`，工作树 `/data/workspace/onpush-mobile-lists`。开工时基底是 `origin/main` `03b4149`，期间远端前进了 `5e46f83`（Bark 协议兼容），已 rebase 到 `5e46f83`，本分支从最新 `origin/main` 拉出，未合 main、未部署。上一轮的报告已改名保留为 `REPORT-MOBILE-LISTS-ROUND1.md`，本文件是本轮（移动端列表显示）的报告。
 
 ## 改动
 
-统一断点：次要列 `<sm` 收起、ID `<md`、创建时间 `<lg`；被收起的次要信息进名称单元格的次要行（名称下方），状态徽章跟名称同一行。表格最小宽度改为 `lg:min-w-[…]`，所以 640–1023 段也不再出现面板内横向滚动。
+共用层先改，再逐页对齐：
 
 | 文件 | 变更 |
 | --- | --- |
-| `components/endpoint-table.tsx` | 通知渠道、状态两列 `<sm` 收起；名称行跟状态徽章，次要行显示渠道数；行菜单首项新增「复制接口链接」（`Link2` 图标），复制 `${origin}/api/push/${id}`，成功 toast「接口链接已复制」，失败「复制失败，请手动复制」；行菜单触发器移动端 36px |
-| `components/channel-table.tsx` | 类型、状态 `<sm` 收起，创建时间保持 `<lg`；名称行跟状态徽章，次要行显示类型 + 创建时间 |
-| `app/(console)/monitors/monitors-manager.tsx` | 类型、间隔、状态、上次检查、推送目标 `<sm` 收起；名称行跟状态徽章，次要行收这五项；操作按钮移动端收窄内边距，一行三个 |
-| `app/(console)/monitors/heartbeats/heartbeats-manager.tsx` | cron、下次到期、上次打卡、打卡地址 `<sm` 收起；次要行收这四项；操作一行两个 |
-| `app/(console)/schedules/schedules-manager.tsx` | 内容、触发时间、重复、状态 `<sm` 收起；名称行跟状态徽章，次要行收触发时间、重复、内容 |
-| `app/(console)/integrations/integrations-manager.tsx` | 平台、Webhook 地址、密钥、状态 `<sm` 收起；名称行跟启停徽章，次要行显示平台 + 密钥前缀；Webhook 地址列改 `break-all`（长 URL 原本撑破 768px 布局）；移动端按钮文案压成「复制」「轮换」 |
-| `app/(console)/mcp-keys/mcp-keys-manager.tsx` | 密钥、权限、状态 `<sm` 收起，创建时间 `<lg`；名称行右侧跟启停开关（移动端可直接切换），次要行显示密钥掩码、权限、创建时间；`TablePanel` 原来用默认 `min-w-[640px]`，改为 `lg:min-w-[640px]` |
-| `app/status/page.tsx` | 公开状态页两张表同样处理：监控表与故障记录表的次要点 `<sm` 收起，状态徽章并入名称，故障「进行中/已恢复」在移动端也进名称行 |
+| `app/globals.css` | `.kumo-badge` 加 `shrink-0` + `whitespace-nowrap`：徽章在挤压时不再折行、不再被名字挤成两条，全站列表一次生效 |
+| `components/shell/row-actions.tsx` | 新增行操作组件：`lg` 起一行内联按钮（`size="sm"`，28px 高），`lg` 以下单个 ⋯ 菜单，菜单项与内联按钮一一对应，删除类用警示色 |
+| `components/shell/row-meta.tsx` | 新增移动端次要信息行：`lg:hidden`，`min-h-[2.125rem]` 预留下两行位置，各行行高因此一致，不再随条目长短跳动 |
 
-只改呈现：数据、排序、筛选、请求、API、D1 未动；未改查看示例对话框，未改推送地址。
+逐页（次要列与内联按钮统一收到 `lg` 断点，表格 `table-fixed` 并给各列固定宽度，名称列截断让位）：
+
+| 页面 | 变更 |
+| --- | --- |
+| 追踪（`app/(console)/following/following-manager.tsx`） | 名称行跟状态徽章；次要行收「类型 / 上次检查 / 通道」，通道长期末截断；操作列移动端 56px 只放 ⋯（恢复、检查、设置、删除），桌面 232px 内联四个 28px 按钮；`lg:min-w-[880px]` |
+| 健康检查（`app/(console)/monitors/monitors-manager.tsx`） | 同上结构，次要行收「类型 / 间隔 / 上次检查 / 推送目标」；⋯ 菜单三项；`lg:min-w-[920px]` |
+| 心跳监控（`app/(console)/monitors/heartbeats/heartbeats-manager.tsx`） | 次要行收「cron / 下次到期 / 上次打卡 / 打卡地址」；⋯ 菜单两项；`lg:min-w-[840px]` |
+| 定时推送（`app/(console)/schedules/schedules-manager.tsx`） | 次要行收「触发时间 / 重复 / 内容」；⋯ 菜单「取消（仅待发送）、删除」；`lg:min-w-[800px]` |
+| Webhook 集成（`app/(console)/integrations/integrations-manager.tsx`） | 次要行收「平台 / 密钥前缀」；⋯ 菜单「复制地址、轮换密钥、编辑、删除」；Webhook 地址与平台列改单行截断（原来地址换行把行高撑到 3 行）；`lg:min-w-[900px]` |
+| 推送历史（`app/(console)/push-history/push-history-manager.tsx`） | 表格最小宽度从常开 `min-w-[720px]` 改成 `lg:min-w-[720px]`，移动端不再横向滚动；名称格收「标题/摘要 + 结果徽章」，次要行两行：时间 + 来源徽章，来源与目标通道合一行截断；桌面 5 列不变 |
+| 推送接口、通知渠道、MCP 密钥 | 本已可用（⋯ 菜单 + 名称行内联徽章），未改结构，只吃到共用层徽章修复 |
+
+只动展示与布局：数据、排序、筛选、请求、接口、D1 一律未动；按钮尺寸仍是全站 `size="sm"` 28px 高口径，⋯ 触发器沿用 36px 触控区。
+
+## 逐页盘查结果
+
+真浏览器（Playwright + Chromium，本地 dev `:3102`，本地 D1，演示数据 4 通道 / 3 接口 / 4 追踪 / 3 监控 / 2 心跳 / 2 定时 / 2 集成 / 2 密钥 / 3 条推送历史），390px 与 360px 各走浅色 + 深色，逐页记录 `document.scrollWidth`、所有 `overflow-x` 容器的 `scrollWidth/clientWidth`、控件越界、逐行行高、徽章行数：
+
+| 页面 | 改前（390 / 360） | 改后（390 / 360，浅+深一致） |
+| --- | --- | --- |
+| 追踪 | 面板内横向滚动 445/356，360 下「检查」「设置」「删除」全被裁在屏幕外；「追踪中」折成两行；行高 81/61/117/81 | `doc = win`，无任何横向滚动容器，无越界控件；徽章全部单行；行高 79/79/79/79；⋯ 菜单四项完全在屏内 |
+| 健康检查 | 横向滚动 472/356，「检查 / 编辑 / 删除」被裁；状态徽章两行；行高 61/97/61 | 无溢出；行高 79/79/79；⋯ 菜单三项在屏内 |
+| 心跳监控 | 横向滚动 386/356，「删除」被裁 | 无溢出；行高 79/79；⋯ 菜单两项在屏内 |
+| 定时推送 | 横向滚动 429/356，「取消 / 删除」被裁；状态徽章两行；行高 97/81 | 无溢出；行高 79/79；⋯ 菜单两项在屏内 |
+| Webhook 集成 | 文档不溢出，但操作列换行成 3 行，行高 83/117 | 无溢出；行高 79/79；⋯ 菜单四项在屏内 |
+| 推送历史 | 常开 `min-w-[720px]`，面板滚动 887/356，「成功 / 失败」被裁在屏外 | 无溢出；标题行右侧结果徽章单行，次要行两行整齐；行高 83/83/83 |
+| 推送接口 | 已无溢出，行高 65/65/65 | 无溢出，行高 65/65/65，徽章单行 |
+| 通知渠道 | 已无溢出，行高 61 | 无溢出，行高 61，徽章单行 |
+| MCP 密钥 | 已无溢出，行高 61 | 无溢出，行高 61 |
+
+可点性实测（360px）：八页首行 ⋯ 菜单逐个点开，菜单整体在视口内、每个菜单项都在菜单框内且可见 —— 追踪「恢复 / 检查 / 设置 / 删除」、推送接口「复制链接 / 测试推送 / 设置 / 删除」、通知渠道「测试 / 编辑 / 删除」、健康检查「检查 / 编辑 / 删除」、心跳监控「编辑 / 删除」、定时推送「取消 / 删除」、集成「复制地址 / 轮换密钥 / 编辑 / 删除」、MCP 密钥「复制密钥 / 更改备注 / 修改权限 / 重置密钥 / 删除」；追踪行菜单点「设置」弹出「追踪设置」对话框，336×775 完整落在 360 视口内。
+
+桌面无回归：1280px 九页列数与改前完全一致（追踪 7 列、健康检查 7、心跳 6、定时 5、集成 6、推送接口 4、通知渠道 6、MCP 密钥 5、推送历史 5），无横向滚动、无越界控件，行内按钮高 28px 且全在屏内；追踪页首个「设置」点了能开「追踪设置」。顺带修掉追踪页在 1280 下「设置 / 删除」被裁（原 4 个按钮 + 长名字把面板撑出滚动）的老问题。768px（640–1023 段）九页均无横向溢出。中间宽度 768 与 1024 起的分界：本次改动的五页次要列与内联按钮统一放在 `lg`（1024）起，`lg` 以下保持紧凑两行 + ⋯ 菜单，避免 768 段列被压到不可读。
 
 ## 验收
 
-- `tsc --noEmit`：0 错误。
-- `pnpm build`：Next 15.5.27 生产构建通过（`EXIT:0`）。
-- 本地 dev（`next dev --turbopack` :3102 + 本地 D1，8 条演示数据）+ Playwright/Chromium，脚本 `/data/workspace/subpanel-notification-matrix-fix/verify-mobile.mjs`、`mid.mjs`，日志 `shots/verify.log`，截图 `shots/`：
-  - 390px 浅色与深色逐页（接口、通知渠道、监控、心跳、定时推送、集成、MCP 密钥、状态页）：`document.scrollWidth = 390`，无任何 `overflow-x` 容器的 `scrollWidth > clientWidth`，即无横向溢出、无横向滚动。
-  - 640–1023 段 768px 复测同一组页面：全部无横向溢出；被收起的列与桌面可见列符合预期。
-  - 1280px 浅色对照：接口 名称/通知渠道/状态/操作，通知渠道 名称/类型/状态/操作（ID 与创建时间回到桌面列），监控 6 列、心跳 5 列、定时推送 5 列、集成 5 列、MCP 密钥 5 列、状态页 7 列 —— 桌面列未丢。
-  - 复制链接：移动端首行「线上部署通知」点菜单「复制接口链接」后，`navigator.clipboard.readText()` = `http://127.0.0.1:3102/api/push/zyG0UdtHFlc4L4tv`，与 `/api/endpoints` 里该接口 id 一致；toast 文案「接口链接已复制」。菜单项顺序：复制接口链接 / 测试推送 / 设置 / 删除。
-- 线上 `push.outtw.com`：PR #25 合 main（merge `1f906f1`），Deploy run `48583789766` success。
-  - `/` 302 → `/login` 200、`/status` 200、`/endpoints` 307 → `/login?callbackUrl=%2Fendpoints`（鉴权行为未变）。
-  - 部署 CSS `/_next/static/css/8ba3541a113073fc.css` 里 `lg\:min-w-[640/680/760/820/860/32rem/36rem]` 全部落在 `@media (min-width:1024px)`，`sm\:table-cell` 在 640px、`lg\:table-cell` 在 1024px —— 新断点已上线。
-  - 线上 `/status` 当前无启用监控（两处空态），表格未渲染，像素对照仍以本地 dev 为准。
+- `pnpm exec tsc --noEmit`：0 错误（rebase 前后各跑一次）。
+- `pnpm build`：Next 15.5.27 生产构建 `✓ Compiled successfully`、`Generated static pages (31/31)`，退出码 0。
+- `pnpm test`（vitest 全量）：16 个测试文件、217 个用例全通过（rebase 后含新 Bark 用例）。
+- 浏览器实测脚本 `shots/verify-lists.mjs`（运行副本 `/data/workspace/subpanel-notification-matrix-fix/verify-lists.mjs`，该树有 playwright 依赖），日志 `shots/verify-final.log`，交互脚本 `final-interact.mjs`；截图 `shots/before-*.png`（改前）与 `shots/final-*.png`（改后）共 117 张，覆盖九页 × 390/360 × 浅/深 + 768 + 1280 + 菜单/对话框。
 
 ## 说明
 
-- 截图与验收脚本未入库（`shots/` 未跟踪），仅作证据留在工作树。
-- 移动端集成表不再显示完整 Webhook 地址，改用行内「复制」按钮取地址；地址列在 ≥sm 仍在。
-- MCP 密钥的启停开关在移动端渲染在名称行（桌面仍在状态列），同一行只显示一个实例。
-- 本地运行用的 `.dev.vars`、`wrangler.jsonc`、`.wrangler/`、`.env.local`、`.next/` 都在 `.gitignore` 内，未入库；生产数据未触碰。
-- 「推一次 CMCC」未做：本机没有 Roye 的生产推送地址与 `CMCC_API_KEY`（`env` 无相关变量，仓库与工作树也没有存过），发出去会到真机，属红线，未编造凭据试发。
+- 截图与脚本未入库（`shots/` 未跟踪）；`.env`、`wrangler.jsonc`、`.wrangler/`、`.next/` 在忽略或未跟踪范围，未提交。
+- 数据库结构未动，没有新增迁移；只往本地 D1（`.wrangler/state`）灌了演示数据，生产 D1 未触碰，未部署。
+- 本地演示数据的接口 `rule` 起初写成裸模版串，触发 `endpoint-dialog.tsx` 读行时 `JSON.parse` 报错、推送接口页 ⋯ 菜单点不开；改成真实形态的模版 JSON 后恢复正常，属演示数据问题，未改应用代码。
+- `Webhook 集成` 页存在既有 hydration 警告（把本次改动 stash 掉回基线仍复现，来自该页 `origin` 的 `useState`），本次未处理。
+- 行高在桌面端仍随「状态」列的错误说明多一行而变化（有 `lastError` 的行更高），属数据驱动，与改前一致。
 
 DONE

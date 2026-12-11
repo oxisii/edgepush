@@ -1,141 +1,107 @@
 import { describe, expect, it } from "vitest"
-import { detectRsshubRouteTarget, followingTypeLabel } from "@/lib/following/type-label"
+import { followingTypeLabel } from "@/lib/following/type-label"
 import { rsshubRoute } from "@/lib/following/rsshub"
+import {
+  RSSHUB_SOURCE_CATEGORIES,
+  RSSHUB_SOURCES,
+  rsshubCategoryOf,
+} from "@/lib/following/rsshub-sources"
+import { RSSHUB_TARGETS } from "@/lib/db/schema/followings"
 import type { FollowingType, RssHubTarget } from "@/lib/db/schema/followings"
 
-/** 类型列取值只依赖这三个字段，其余字段与展示无关 */
 function item(
   type: FollowingType,
-  sourceUrl: string,
   rsshubTarget: RssHubTarget | null = null,
+  sourceUrl = "https://example.com/feed.xml",
 ) {
-  return { type, sourceUrl, rsshubTarget }
+  return { type, rsshubTarget, sourceUrl }
 }
 
-describe("followingTypeLabel：老关注按源地址路由显示平台", () => {
-  it("生产里的两条老关注（type=rss、rsshub_target 为空）显示 Telegram", () => {
-    // 库里存的是完整的 RSSHub 订阅地址（RSSHub UI 上线前贴进纯 RSS 建的）
-    expect(
-      followingTypeLabel(item("rss", "https://rsshub.example.com/telegram/channel/landiansub")),
-    ).toBe("Telegram")
-    expect(
-      followingTypeLabel(item("rss", "https://rsshub.example.com/telegram/channel/resetnowai")),
-    ).toBe("Telegram")
-  })
+const CATEGORY_LABELS = new Map(RSSHUB_SOURCE_CATEGORIES.map((c) => [c.key, c.label]))
 
-  it("源地址只存路由路径时也认", () => {
-    expect(followingTypeLabel(item("rss", "/telegram/channel/landiansub"))).toBe("Telegram")
-    expect(followingTypeLabel(item("rss", "telegram/channel/landiansub"))).toBe("Telegram")
-  })
+function categoryLabelOf(target: RssHubTarget): string | null {
+  const category = rsshubCategoryOf(target)
+  return category ? (CATEGORY_LABELS.get(category) ?? null) : null
+}
 
-  it("YouTube 的 RSSHub 路由同样认", () => {
+describe("followingTypeLabel：按存储的类型显示", () => {
+  it("type=github 显示 GitHub", () => {
+    expect(followingTypeLabel(item("github"))).toBe("GitHub")
     expect(
-      followingTypeLabel(item("rss", "https://rsshub.example.com/youtube/user/@LinusTechTips")),
-    ).toBe("YouTube")
-    expect(
-      followingTypeLabel(
-        item("rss", "https://rsshub.example.com/youtube/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw"),
-      ),
-    ).toBe("YouTube")
-    expect(followingTypeLabel(item("rss", "https://rsshub.example.com/youtube/c/someSlug"))).toBe(
-      "YouTube",
-    )
-  })
-
-  it("实例挂在子路径、地址带查询串或大小写不同也认", () => {
-    expect(followingTypeLabel(item("rss", "https://example.com/rsshub/telegram/channel/Foo"))).toBe(
-      "Telegram",
-    )
-    expect(followingTypeLabel(item("rss", "https://rsshub.example.com/Telegram/Channel/Foo"))).toBe(
-      "Telegram",
-    )
-  })
-})
-
-describe("followingTypeLabel：新建的 RSSHub 目标不受影响", () => {
-  it("type=rsshub 按 rsshubTarget 显示", () => {
-    // 新建时 sourceUrl 存的是 rsshubRoute 算出来的路由路径
-    expect(
-      followingTypeLabel(item("rsshub", rsshubRoute("telegram", "@landiansub"), "telegram")),
-    ).toBe("Telegram")
-    expect(
-      followingTypeLabel(
-        item("rsshub", rsshubRoute("youtube", "UC_x5XG1OV2P6uZZ5FSM9Ttw"), "youtube"),
-      ),
-    ).toBe("YouTube")
-  })
-
-  it("type=rsshub 但目标缺失时退回 RSSHub，不按源地址猜", () => {
-    expect(followingTypeLabel(item("rsshub", "/unknown/route", null))).toBe("RSSHub")
-  })
-})
-
-describe("followingTypeLabel：认不出来仍按原 type 显示", () => {
-  it("纯 RSS 显示 RSS", () => {
-    expect(followingTypeLabel(item("rss", "https://sspai.com/feed"))).toBe("RSS")
-    expect(followingTypeLabel(item("rss", "https://example.com/index.xml"))).toBe("RSS")
-    // 主机名里有 youtube 不算路由（只看路径）
-    expect(
-      followingTypeLabel(item("rss", "https://www.youtube.com/feeds/videos.xml?channel_id=UC_x")),
-    ).toBe("RSS")
-    // 路径里只是普通单词也不误判
-    expect(followingTypeLabel(item("rss", "https://example.com/blog/youtube-recap"))).toBe("RSS")
-    expect(followingTypeLabel(item("rss", "https://example.com/telegram"))).toBe("RSS")
-    expect(followingTypeLabel(item("rss", ""))).toBe("RSS")
-  })
-
-  it("GitHub 显示 GitHub", () => {
-    expect(
-      followingTypeLabel(item("github", "https://github.com/vercel/next.js/releases.atom")),
+      followingTypeLabel(item("github", null, "https://github.com/vercel/next.js/releases.atom")),
     ).toBe("GitHub")
-    expect(followingTypeLabel(item("github", "https://rsshub.example.com/telegram/channel/x"))).toBe(
-      "GitHub",
+  })
+
+  it("type=rss 显示 RSS，不看源地址", () => {
+    expect(followingTypeLabel(item("rss", null, "https://sspai.com/feed"))).toBe("RSS")
+    expect(followingTypeLabel(item("rss", null, "https://example.com/index.xml"))).toBe("RSS")
+    expect(
+      followingTypeLabel(
+        item("rss", null, "https://www.youtube.com/feeds/videos.xml?channel_id=UC_x"),
+      ),
+    ).toBe("RSS")
+    expect(followingTypeLabel(item("rss"))).toBe("RSS")
+  })
+
+  it("生产里的两条老 RSS 关注显示 RSS，不再显示 Telegram", () => {
+    expect(
+      followingTypeLabel(
+        item("rss", null, "https://rsshub.example.com/telegram/channel/landiansub"),
+      ),
+    ).toBe("RSS")
+    expect(
+      followingTypeLabel(
+        item("rss", null, "https://rsshub.example.com/telegram/channel/resetnowai"),
+      ),
+    ).toBe("RSS")
+    expect(followingTypeLabel(item("rss", null, "/telegram/channel/landiansub"))).toBe("RSS")
+    expect(followingTypeLabel(item("rss", null, "/youtube/user/@LinusTechTips"))).toBe("RSS")
+  })
+})
+
+describe("followingTypeLabel：type=rsshub 按目标显示", () => {
+  it("Telegram 与 YouTube 显示精简名", () => {
+    expect(
+      followingTypeLabel(item("rsshub", "telegram", rsshubRoute("telegram", "@landiansub"))),
+    ).toBe("Telegram")
+    expect(
+      followingTypeLabel(
+        item("rsshub", "youtube", rsshubRoute("youtube", "UC_x5XG1OV2P6uZZ5FSM9Ttw")),
+      ),
+    ).toBe("YouTube")
+  })
+
+  it("三类来源显示分类名", () => {
+    expect(followingTypeLabel(item("rsshub", "appstore", rsshubRoute("appstore", "id310633997 us")))).toBe(
+      "应用更新",
     )
+    expect(followingTypeLabel(item("rsshub", "hko", ""))).toBe("天气预警")
+    expect(followingTypeLabel(item("rsshub", "bbc", rsshubRoute("bbc", "world-asia")))).toBe("新闻")
   })
 
-  it("桌面端与移动端共用同一取值（同一函数同一入参）", () => {
-    const legacy = item("rss", "https://rsshub.example.com/telegram/channel/landiansub")
-    expect(followingTypeLabel(legacy)).toBe(followingTypeLabel(legacy))
-    expect(followingTypeLabel(legacy)).toBe("Telegram")
-  })
-})
-
-describe("detectRsshubRouteTarget：路由识别", () => {
-  it("只认这两类路由", () => {
-    expect(detectRsshubRouteTarget("/telegram/channel/landiansub")).toBe("telegram")
-    expect(detectRsshubRouteTarget("/youtube/user/handle")).toBe("youtube")
-  })
-
-  it("不是这三类路由返回 null", () => {
-    expect(detectRsshubRouteTarget("/github/repos/vercel/next.js")).toBeNull()
-    expect(detectRsshubRouteTarget("/rsshub/telegram")).toBeNull()
-    expect(detectRsshubRouteTarget("")).toBeNull()
-    expect(detectRsshubRouteTarget("not a url")).toBeNull()
-  })
-})
-
-describe("followingTypeLabel：三类 RSSHub 来源显示来源名", () => {
-  it("type=rsshub 按 rsshubTarget 显示各来源名", () => {
-    const cases: Array<[RssHubTarget, string, string]> = [
-      ["appstore", rsshubRoute("appstore", "id310633997 us"), "App Store"],
-      ["apkpure", rsshubRoute("apkpure", "com.tencent.mm"), "APKPure"],
-      ["firefox", rsshubRoute("firefox", "desktop"), "Firefox"],
-      ["ipsw", rsshubRoute("ipsw", "ipsws iPhone11,8"), "IPSW.me"],
-      ["miui", rsshubRoute("miui", "aries"), "MIUI"],
-      ["androidsdk", rsshubRoute("androidsdk", ""), "Android SDK Platform Tools"],
-      ["hko", rsshubRoute("hko", ""), "香港天文台"],
-      ["jma", rsshubRoute("jma", "daily"), "日本气象厅"],
-      ["tqyb", rsshubRoute("tqyb", ""), "广东天气"],
-      ["typhoon121", rsshubRoute("typhoon121", ""), "深圳台风网"],
-      ["outagereport", rsshubRoute("outagereport", "verizon-wireless"), "Outage.Report"],
-      ["bbc", rsshubRoute("bbc", "world-asia"), "BBC"],
-      ["reuters", rsshubRoute("reuters", "world"), "路透"],
-      ["engadget", rsshubRoute("engadget", ""), "Engadget"],
-      ["9to5", rsshubRoute("9to5", "mac"), "9To5"],
-      ["nhk", rsshubRoute("nhk", "en"), "NHK"],
-    ]
-    for (const [target, route, label] of cases) {
-      expect(followingTypeLabel(item("rsshub", route, target))).toBe(label)
+  it("所有来源按元数据归类，仅 Telegram / YouTube 显示平台名", () => {
+    for (const target of RSSHUB_TARGETS) {
+      expect(followingTypeLabel(item("rsshub", target))).toBe(
+        categoryLabelOf(target) ?? (target === "telegram" ? "Telegram" : "YouTube"),
+      )
     }
+    for (const source of RSSHUB_SOURCES) {
+      const label = categoryLabelOf(source.target)
+      expect(label).not.toBeNull()
+      expect(followingTypeLabel(item("rsshub", source.target))).toBe(label)
+    }
+  })
+
+  it("目标缺失时退回 RSSHub", () => {
+    expect(followingTypeLabel(item("rsshub", null, "/unknown/route"))).toBe("RSSHub")
+  })
+})
+
+describe("followingTypeLabel：桌面端与移动端共用", () => {
+  it("同一入参取值一致", () => {
+    const legacy = item("rss", null, "https://rsshub.example.com/telegram/channel/landiansub")
+    const telegram = item("rsshub", "telegram", rsshubRoute("telegram", "@landiansub"))
+    expect(followingTypeLabel(legacy)).toBe("RSS")
+    expect(followingTypeLabel(telegram)).toBe("Telegram")
   })
 })

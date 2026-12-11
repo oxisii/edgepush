@@ -17,7 +17,7 @@ import { stripPlatformSuffix } from "@/lib/following/name"
 const createSchema = z.object({
   type: z.enum(FOLLOWING_TYPES),
   source: z.string().min(1, "请填写源地址"),
-  /** type=rsshub 时必填：telegram / x / youtube */
+  /** type=rsshub 时必填：telegram / youtube */
   rsshubTarget: z.enum(RSSHUB_TARGETS).optional(),
   name: z.string().max(100).optional(),
   channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道"),

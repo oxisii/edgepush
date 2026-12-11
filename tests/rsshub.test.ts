@@ -3,7 +3,6 @@ import {
   buildRsshubUrl,
   normalizeRsshubBaseUrl,
   parseTelegramChannel,
-  parseXUser,
   parseYouTubeInput,
   rsshubRoute,
 } from "@/lib/following/rsshub"
@@ -19,17 +18,6 @@ describe("Telegram 路由", () => {
     expect(() => parseTelegramChannel("ab")).toThrow(/Telegram 频道名/)
     expect(() => parseTelegramChannel("has space")).toThrow(/Telegram 频道名/)
     expect(() => parseTelegramChannel("")).toThrow(/Telegram 频道名/)
-  })
-})
-
-describe("X 路由", () => {
-  it("用户名去 @ 后走 /twitter/user", () => {
-    expect(parseXUser("@elonmusk")).toBe("/twitter/user/elonmusk")
-    expect(parseXUser("elonmusk")).toBe("/twitter/user/elonmusk")
-  })
-  it("超长/非法用户名报错明示", () => {
-    expect(() => parseXUser("a".repeat(16))).toThrow(/X 用户名/)
-    expect(() => parseXUser("@bad-name!")).toThrow(/X 用户名/)
   })
 })
 
@@ -63,7 +51,6 @@ describe("YouTube 路由按输入形态分流", () => {
 describe("rsshubRoute 分发", () => {
   it("按目标分发", () => {
     expect(rsshubRoute("telegram", "durov")).toBe("/telegram/channel/durov")
-    expect(rsshubRoute("x", "@elonmusk")).toBe("/twitter/user/elonmusk")
     expect(rsshubRoute("youtube", UC_ID)).toBe(`/youtube/channel/${UC_ID}`)
   })
 })
@@ -75,8 +62,8 @@ describe("buildRsshubUrl 拼接", () => {
     )
   })
   it("有密钥时追加 ?key=，base 末尾斜杠被去掉", () => {
-    expect(buildRsshubUrl("https://rsshub.example.com/", "/twitter/user/elonmusk", "s3cret")).toBe(
-      "https://rsshub.example.com/twitter/user/elonmusk?key=s3cret",
+    expect(buildRsshubUrl("https://rsshub.example.com/", "/telegram/channel/durov", "s3cret")).toBe(
+      "https://rsshub.example.com/telegram/channel/durov?key=s3cret",
     )
   })
   it("已有查询参数时用 &key=", () => {

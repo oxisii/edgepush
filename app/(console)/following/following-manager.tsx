@@ -49,7 +49,7 @@ interface RsshubStatus {
 }
 
 /** 新建/编辑表单里的 RSSHub 目标（提交时映射为 type=rsshub + rsshubTarget） */
-const RSSHUB_FORM_TYPES = ["telegram", "x", "youtube"] as const
+const RSSHUB_FORM_TYPES = ["telegram", "youtube"] as const
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   active: { label: "追踪中", cls: "kumo-badge kumo-badge-success" },
@@ -61,7 +61,6 @@ const SOURCE_PLACEHOLDER: Record<string, string> = {
   github: "vercel/next.js 或 https://github.com/vercel/next.js",
   rss: "https://example.com/feed.xml 或站点首页（自动发现订阅地址）",
   telegram: "@durov 或 durov",
-  x: "@elonmusk 或 elonmusk",
   youtube: "@handle、用户名、UC 开头的频道 ID 或频道链接",
 }
 
@@ -412,13 +411,12 @@ export function FollowingManager({
                   <SelectItem value="github">GitHub 新版本</SelectItem>
                   <SelectItem value="rss">RSS/Atom 订阅</SelectItem>
                   <SelectItem value="telegram" disabled={!rsshub.configured}>Telegram 频道</SelectItem>
-                  <SelectItem value="x" disabled={!rsshub.configured}>X 用户</SelectItem>
                   <SelectItem value="youtube" disabled={!rsshub.configured}>YouTube 频道</SelectItem>
                 </SelectContent>
               </Select>
               {!rsshub.configured ? (
                 <p className="text-xs text-muted-foreground">
-                  未配置 RSSHub 实例，以上三个目标不可选；请在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署
+                  未配置 RSSHub 实例，以上两个目标不可选；请在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署
                 </p>
               ) : null}
             </div>

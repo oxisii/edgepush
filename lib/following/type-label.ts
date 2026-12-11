@@ -4,7 +4,6 @@ import type { Following, RssHubTarget } from "@/lib/db/schema/followings"
 
 const PLATFORM_LABELS: Record<RssHubTarget, string> = {
   telegram: "Telegram",
-  x: "X",
   youtube: "YouTube",
 }
 
@@ -32,7 +31,6 @@ export function detectRsshubRouteTarget(sourceUrl: string): RssHubTarget | null 
   if (segments.length === 0) return null
   for (let i = 0; i < segments.length - 1; i += 1) {
     if (segments[i] === "telegram" && segments[i + 1] === "channel") return "telegram"
-    if (segments[i] === "twitter" && segments[i + 1] === "user") return "x"
   }
   if (segments.includes("youtube")) return "youtube"
   return null

@@ -28,8 +28,7 @@ describe("followingTypeLabel：老关注按源地址路由显示平台", () => {
     expect(followingTypeLabel(item("rss", "telegram/channel/landiansub"))).toBe("Telegram")
   })
 
-  it("X 与 YouTube 的 RSSHub 路由同样认", () => {
-    expect(followingTypeLabel(item("rss", "https://rsshub.example.com/twitter/user/elonmusk"))).toBe("X")
+  it("YouTube 的 RSSHub 路由同样认", () => {
     expect(
       followingTypeLabel(item("rss", "https://rsshub.example.com/youtube/user/@LinusTechTips")),
     ).toBe("YouTube")
@@ -47,9 +46,6 @@ describe("followingTypeLabel：老关注按源地址路由显示平台", () => {
     expect(followingTypeLabel(item("rss", "https://example.com/rsshub/telegram/channel/Foo"))).toBe(
       "Telegram",
     )
-    expect(
-      followingTypeLabel(item("rss", "https://rsshub.example.com/twitter/user/elonmusk?key=redacted")),
-    ).toBe("X")
     expect(followingTypeLabel(item("rss", "https://rsshub.example.com/Telegram/Channel/Foo"))).toBe(
       "Telegram",
     )
@@ -62,7 +58,6 @@ describe("followingTypeLabel：新建的 RSSHub 目标不受影响", () => {
     expect(
       followingTypeLabel(item("rsshub", rsshubRoute("telegram", "@landiansub"), "telegram")),
     ).toBe("Telegram")
-    expect(followingTypeLabel(item("rsshub", rsshubRoute("x", "elonmusk"), "x"))).toBe("X")
     expect(
       followingTypeLabel(
         item("rsshub", rsshubRoute("youtube", "UC_x5XG1OV2P6uZZ5FSM9Ttw"), "youtube"),
@@ -106,9 +101,8 @@ describe("followingTypeLabel：认不出来仍按原 type 显示", () => {
 })
 
 describe("detectRsshubRouteTarget：路由识别", () => {
-  it("只认简报里的三类路由", () => {
+  it("只认这两类路由", () => {
     expect(detectRsshubRouteTarget("/telegram/channel/landiansub")).toBe("telegram")
-    expect(detectRsshubRouteTarget("/twitter/user/elonmusk")).toBe("x")
     expect(detectRsshubRouteTarget("/youtube/user/handle")).toBe("youtube")
   })
 

@@ -19,7 +19,7 @@ import type { FollowingType, RssHubTarget } from "@/lib/db/schema/followings"
 export interface FollowingSourceInput {
   type: FollowingType
   source: string
-  /** type=rsshub 时必填：telegram / x / youtube */
+  /** type=rsshub 时必填：telegram / youtube */
   rsshubTarget?: RssHubTarget | null
   /** 注入的 RSSHub 实例配置；type=rsshub 时必须有 */
   rsshub: RsshubConfig | null

@@ -1,5 +1,5 @@
 /**
- * RSSHub 目标路由拼接：按目标（Telegram 频道 / X 用户 / YouTube 频道）与输入形态拼出
+ * RSSHub 目标路由拼接：按目标（Telegram 频道 / YouTube 频道）与输入形态拼出
  * RSSHub 路由路径；拉取时再拼上当前实例地址与密钥。密钥只用于出站请求，
  * 不写进任何返回、日志或存储（rsshub_settings 表除外）。
  */
@@ -8,12 +8,10 @@ import type { RssHubTarget } from "@/lib/db/schema/followings"
 
 export const RSSHUB_TARGET_LABELS: Record<RssHubTarget, string> = {
   telegram: "Telegram 频道",
-  x: "X 用户",
   youtube: "YouTube 频道",
 }
 
 const TELEGRAM_USERNAME_RE = /^[A-Za-z0-9_]{5,32}$/
-const X_USERNAME_RE = /^[A-Za-z0-9_]{1,15}$/
 const YOUTUBE_CHANNEL_ID_RE = /^UC[A-Za-z0-9_-]{22}$/
 const YOUTUBE_HANDLE_RE = /^[A-Za-z0-9_.-]{3,30}$/
 const YOUTUBE_CUSTOM_SLUG_RE = /^[A-Za-z0-9_.-]{3,30}$/
@@ -29,15 +27,6 @@ export function parseTelegramChannel(input: string): string {
     fail("请输入有效的 Telegram 频道名（5-32 位字母、数字或下划线，可带 @）")
   }
   return `/telegram/channel/${username}`
-}
-
-/** X 用户名（去掉 @ 前缀）→ /twitter/user/:id */
-export function parseXUser(input: string): string {
-  const username = input.trim().replace(/^@/, "")
-  if (!X_USERNAME_RE.test(username)) {
-    fail("请输入有效的 X 用户名（1-15 位字母、数字或下划线，可带 @）")
-  }
-  return `/twitter/user/${username}`
 }
 
 /**
@@ -112,8 +101,6 @@ export function rsshubRoute(target: RssHubTarget, input: string): string {
   switch (target) {
     case "telegram":
       return parseTelegramChannel(input)
-    case "x":
-      return parseXUser(input)
     case "youtube":
       return parseYouTubeInput(input)
   }

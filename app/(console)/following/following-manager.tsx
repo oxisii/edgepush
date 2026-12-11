@@ -33,7 +33,10 @@ import { TablePanel } from "@/components/shell/table-panel"
 import { formatDate } from "@/lib/utils"
 import { CHANNEL_LABELS } from "@/lib/channels"
 import { stripPlatformSuffix } from "@/lib/following/name"
-import { channelNamesPreview, splitChannelPreview } from "@/lib/following/channel-preview"
+import { channelNamesPreview } from "@/lib/following/channel-preview"
+import { filterFollowingsByName } from "@/lib/following/search"
+import { ChannelBadges } from "@/components/channel-badges"
+import { SearchInput } from "@/components/search-input"
 import { followingTypeLabel } from "@/lib/following/type-label"
 import {
   RSSHUB_SOURCE_CATEGORIES,
@@ -45,7 +48,7 @@ import {
   type RsshubSourceCategory,
 } from "@/lib/following/rsshub-sources"
 import { RSSHUB_TARGETS, type RssHubTarget } from "@/lib/db/schema/followings"
-import type { FollowingWithChannels, FollowingChannelSummary } from "@/lib/db/schema/followings"
+import type { FollowingWithChannels } from "@/lib/db/schema/followings"
 
 interface ChannelOption {
   id: string
@@ -94,27 +97,6 @@ const SOURCE_PLACEHOLDER: Record<string, string> = {
 
 function channelTypeLabel(type: string): string {
   return CHANNEL_LABELS[type as keyof typeof CHANNEL_LABELS] ?? type
-}
-
-function ChannelBadges({ channels }: { channels: FollowingChannelSummary[] }) {
-  if (channels.length === 0) {
-    return <span className="text-xs text-muted-foreground">未挂通道</span>
-  }
-  const { shown, hidden } = splitChannelPreview(channels)
-  return (
-    <div className="flex w-[220px] flex-nowrap items-center gap-1 overflow-hidden">
-      {shown.map((c) => (
-        <span key={c.id} className="kumo-badge min-w-0" title={channelTypeLabel(c.type)}>
-          <span className="min-w-0 truncate">{c.name}</span>
-        </span>
-      ))}
-      {hidden.length > 0 ? (
-        <span className="kumo-badge shrink-0" title={hidden.map((c) => c.name).join("、")}>
-          …
-        </span>
-      ) : null}
-    </div>
-  )
 }
 
 /** 设置面板里的最新条目（标题 + 链接 + 时间） */
@@ -174,6 +156,7 @@ export function FollowingManager({
   const [fieldValues, setFieldValues] = useState<string[]>([])
   /** 面板打开时显示的名字（已去平台后缀）：名字没被改过就不提交 name，绝不顺手改写库里的存值 */
   const [nameSeed, setNameSeed] = useState("")
+  const [searchQuery, setSearchQuery] = useState("")
   const [rsshub, setRsshub] = useState<RsshubStatus>(initialRsshub)
   const [rsshubBusy, setRsshubBusy] = useState(false)
   const [rsshubMsg, setRsshubMsg] = useState("")
@@ -348,39 +331,41 @@ export function FollowingManager({
     ? activeSourceDef.fields.every((f, i) => !f.required || (fieldValues[i] ?? "").trim() !== "")
     : !!form.source
   const canSubmit = !busy && form.channelIds.length > 0 && sourceFilled
-  const rsshubHint = rsshub.configured
-    ? "实例由部署注入（仓库机密 RSSHUB_BASE_URL / RSSHUB_ACCESS_KEY）"
-    : "未配置实例：在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署后，可追踪 Telegram / YouTube 与 RSSHub 来源（应用更新、天气预警、新闻）"
+  const filteredList = filterFollowingsByName(list, searchQuery)
+  const rsshubStatus = rsshubMsg || (rsshub.configured ? "" : "未配置实例，需先在仓库机密里配置并部署")
 
   return (
     <div>
-      <div className="kumo-panel mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:w-auto sm:flex-1">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <SearchInput
+          placeholder="搜索追踪..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        <div className="kumo-panel flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2 sm:ml-auto sm:h-10 sm:shrink-0 sm:flex-nowrap sm:py-0">
           <span className="shrink-0 text-sm font-medium">RSSHub</span>
           <span className={rsshub.configured ? "shrink-0 kumo-badge kumo-badge-success" : "shrink-0 kumo-badge"}>
             {rsshub.configured ? "已配置" : "未配置"}
           </span>
-          <span
-            className={
-              rsshub.configured
-                ? "min-w-0 flex-1 truncate text-xs text-muted-foreground"
-                : "w-full min-w-0 text-xs text-muted-foreground sm:w-auto sm:flex-1"
-            }
-            title={rsshubHint}
-          >
-            {rsshubMsg || rsshubHint}
-          </span>
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={testRsshub}
-            disabled={rsshubBusy || !rsshub.configured}
-          >
-            测试连接
-          </Button>
-          <Button size="sm" onClick={openCreate}>新建追踪</Button>
+          {rsshubStatus ? (
+            <span
+              className="min-w-0 max-w-full text-xs text-muted-foreground sm:truncate"
+              title={rsshubMsg || undefined}
+            >
+              {rsshubStatus}
+            </span>
+          ) : null}
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-1">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={testRsshub}
+              disabled={rsshubBusy || !rsshub.configured}
+            >
+              测试连接
+            </Button>
+            <Button size="sm" onClick={openCreate}>新建追踪</Button>
+          </div>
         </div>
       </div>
 
@@ -402,7 +387,14 @@ export function FollowingManager({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.map((f) => {
+            {filteredList.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                  未找到匹配的追踪
+                </TableCell>
+              </TableRow>
+            ) : null}
+            {filteredList.map((f) => {
               const meta = STATUS_META[f.status] ?? STATUS_META.active
               return (
                 <TableRow key={f.id}>
@@ -421,7 +413,11 @@ export function FollowingManager({
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">{followingTypeLabel(f)}</TableCell>
                   <TableCell className="hidden sm:table-cell">
-                    <ChannelBadges channels={f.channels ?? []} />
+                    <ChannelBadges
+                      channels={f.channels ?? []}
+                      titleFor={(c) => channelTypeLabel(c.type)}
+                      emptyLabel="未挂通道"
+                    />
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "—"}

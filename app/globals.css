@@ -53,6 +53,7 @@
     --kumo-text-link: 14.5% 0 0;
     --kumo-text-success: 43.2% 0.095 166.913;
     --kumo-text-danger: 50.5% 0.213 27.518;
+    --kumo-text-warning: 58% 0.15 62;
     --kumo-success: 59.6% 0.145 163.225;
     --kumo-success-tint: 96.2% 0.043 156.7;
     --kumo-danger-tint: 93.6% 0.032 17.7;
@@ -105,6 +106,7 @@
     --kumo-text-link: 86% 0.04 250;
     --kumo-text-success: 78% 0.13 163;
     --kumo-text-danger: 78% 0.14 25;
+    --kumo-text-warning: 80% 0.14 74;
     --kumo-success: 70% 0.14 163;
     --kumo-success-tint: 30% 0.05 163;
     --kumo-danger-tint: 32% 0.06 25;

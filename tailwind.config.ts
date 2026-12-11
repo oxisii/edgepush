@@ -85,6 +85,7 @@ const config = {
   				'text-brand': 'var(--kumo-text-brand)',
   				'text-strong': oklch('--kumo-text-strong'),
   				'text-danger': oklch('--kumo-text-danger'),
+				'text-warning': oklch('--kumo-text-warning'),
   				link: oklch('--kumo-text-link'),
   				success: oklch('--kumo-success'),
   				'success-tint': oklch('--kumo-success-tint'),

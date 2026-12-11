@@ -27,6 +27,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
   TableHeader,
   TableBody,
   TableRow,
@@ -68,6 +78,8 @@ export function McpKeysManager({
   const [rawKey, setRawKey] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<McpKeyItem | null>(null)
   const [renameValue, setRenameValue] = useState("")
+  const [resetTarget, setResetTarget] = useState<McpKeyItem | null>(null)
+  const [resetBusy, setResetBusy] = useState(false)
   const [tierTarget, setTierTarget] = useState<McpKeyItem | null>(null)
   const [tierValue, setTierValue] = useState("push")
   const [keyCache, setKeyCache] = useState<Record<string, string>>({})
@@ -141,21 +153,29 @@ export function McpKeysManager({
     }
   }
 
-  async function regenerate(item: McpKeyItem) {
-    if (!window.confirm(`重新生成「${item.name}」的密钥？旧密钥立即失效`)) return
-    const res = await fetch(`/api/mcp-keys/${item.id}/regenerate`, { method: "POST" })
-    const data = (await res.json()) as { key?: string; error?: string }
-    if (!res.ok || !data.key) {
-      toast({ variant: "destructive", description: data.error || "重新生成失败" })
-      return
+  async function resetKey() {
+    const item = resetTarget
+    if (!item) return
+    setResetBusy(true)
+    try {
+      const res = await fetch(`/api/mcp-keys/${item.id}/regenerate`, { method: "POST" })
+      const data = (await res.json()) as { key?: string; error?: string }
+      if (!res.ok || !data.key) {
+        toast({ variant: "destructive", description: data.error || "重置密钥失败" })
+        return
+      }
+      setRawKey(data.key)
+      setKeyCache((cache) => {
+        const next = { ...cache }
+        delete next[item.id]
+        return next
+      })
+      setResetTarget(null)
+      await refresh()
+      toast({ description: "密钥已重置" })
+    } finally {
+      setResetBusy(false)
     }
-    setRawKey(data.key)
-    setKeyCache((cache) => {
-      const next = { ...cache }
-      delete next[item.id]
-      return next
-    })
-    await refresh()
   }
 
   async function remove(item: McpKeyItem) {
@@ -246,13 +266,16 @@ export function McpKeysManager({
                         </span>
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => openRename(item)}>
-                        修改名字
+                        更改备注
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => openTier(item)}>
                         修改权限
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => regenerate(item)}>
-                        重新生成
+                      <DropdownMenuItem
+                        className="text-kumo-text-warning"
+                        onClick={() => setResetTarget(item)}
+                      >
+                        重置密钥
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="text-kumo-text-danger"
@@ -321,10 +344,11 @@ export function McpKeysManager({
       <Dialog open={renaming !== null} onOpenChange={(o) => { if (!o) setRenaming(null) }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>修改名字</DialogTitle>
+            <DialogTitle>更改备注</DialogTitle>
+            <DialogDescription>备注只用于区分密钥，不影响密钥本身</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="mcp-key-rename">名称</Label>
+            <Label htmlFor="mcp-key-rename">备注</Label>
             <Input
               id="mcp-key-rename"
               value={renameValue}
@@ -341,6 +365,7 @@ export function McpKeysManager({
                 if (!renaming) return
                 await patch(renaming, { name: renameValue.trim() })
                 setRenaming(null)
+                toast({ description: "备注已更新" })
               }}
             >
               保存
@@ -379,6 +404,30 @@ export function McpKeysManager({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={resetTarget !== null} onOpenChange={(o) => { if (!o) setResetTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>重置密钥</AlertDialogTitle>
+            <AlertDialogDescription>
+              重置「{resetTarget?.name}」的密钥后旧密钥立即失效，需要把新密钥更新到客户端里
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={resetBusy}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={resetBusy}
+              onClick={(e) => {
+                e.preventDefault()
+                void resetKey()
+              }}
+              className="border border-kumo-text-warning bg-transparent text-kumo-text-warning shadow-none hover:bg-kumo-text-warning/10"
+            >
+              重置密钥
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={rawKey !== null} onOpenChange={(o) => { if (!o) setRawKey(null) }}>
         <DialogContent>

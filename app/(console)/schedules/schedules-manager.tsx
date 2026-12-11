@@ -191,7 +191,7 @@ export function SchedulesManager({
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>新建定时推送</DialogTitle>
-            <DialogDescription>每分钟巡检一次，到点即发送。</DialogDescription>
+            <DialogDescription>由系统巡检触发，到点即发送</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">
             <div className="grid gap-1.5">

@@ -13,6 +13,7 @@ declare global {
     WEIXIN_APP_ID?: string;
     RSSHUB_BASE_URL?: string;
     RSSHUB_ACCESS_KEY?: string;
+    CRON_INTERVAL_MINUTES?: string;
     CMCC_GATEWAY: DurableObjectNamespace;
     CMCC_API_KEY?: string;
     CMCC_SERVER_URL?: string;

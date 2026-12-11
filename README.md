@@ -58,6 +58,7 @@ pnpm run preview
 | `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET` | GitHub OAuth |
 | `DISABLE_REGISTER` | 设为 `true` 可关闭注册 |
 | `AUTH_TRUST_HOST` | Workers 部署建议为 `true`（见 `wrangler.example.jsonc` 的 `vars`） |
+| `CRON_INTERVAL_MINUTES` | 可选，cron 触发频率（分钟）。合法值限整除 60 的分钟数：1/2/3/4/5/6/10/12/15/20/30/60；未设置或非法时回落为 5（触发器 `*/5 * * * *`，60 时为每小时整点 `0 * * * *`）。部署脚本据此生成 wrangler 触发器并注入 Worker 环境变量，Worker 运行时据此确定系统 tick、系统设置里任务间隔下限跟着 tick 走；修改后必须重新部署才生效 |
 
 个人微信渠道可选：`WEIXIN_CHANNEL_VERSION`、`WEIXIN_APP_ID`（默认与上游 iLink 实现一致）。
 
@@ -68,6 +69,8 @@ npx wrangler secret put CMCC_API_KEY
 ```
 
 可选全局配置：`CMCC_DEFAULT_RECIPIENT`（默认接收人兜底）、`CMCC_SERVER_URL`、`CMCC_UPLOAD_URL`、`CMCC_VERSION`（协议版本，默认 `2.0`，一般不用改）。CMCC 连接由 `CMCC_GATEWAY` Durable Object 维护（心跳、断线重连、最近入站发送方作为默认接收人）。
+
+系统设置页（/settings）可设置推送历史保留天数与各定时任务间隔（追踪检查、监控检查、心跳到期扫描、定时推送巡检、推送历史清理），任务间隔下限跟随实际 cron tick（`CRON_INTERVAL_MINUTES`），保存后下一跳即生效。
 
 ### 3. 发布 Worker
 
@@ -103,6 +106,7 @@ pnpm dlx tsx scripts/deploy.ts
 | `D1_DATABASE_NAME` | 否 | 未设置时默认 `edgepush` |
 | `PROJECT_NAME` | 否 | 未设置时默认 `edgepush`（Worker 服务名） |
 | `DISABLE_REGISTER` | 否 | 设为 `true` 关闭注册 |
+| `CRON_INTERVAL_MINUTES` | 否 | cron 触发频率（分钟），合法值同上表，未设置或非法回落 5；改完需重新部署生效 |
 
 工作流会先执行 `next build` 做类型与编译检查，再运行 `scripts/deploy.ts` 完成 D1 迁移、Secret 同步与 OpenNext 部署。
 

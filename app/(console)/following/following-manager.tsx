@@ -33,6 +33,7 @@ import { TablePanel } from "@/components/shell/table-panel"
 import { formatDate } from "@/lib/utils"
 import { CHANNEL_LABELS } from "@/lib/channels"
 import { stripPlatformSuffix } from "@/lib/following/name"
+import { channelNamesPreview, splitChannelPreview } from "@/lib/following/channel-preview"
 import { followingTypeLabel } from "@/lib/following/type-label"
 import type { FollowingWithChannels, FollowingChannelSummary } from "@/lib/db/schema/followings"
 
@@ -72,13 +73,19 @@ function ChannelBadges({ channels }: { channels: FollowingChannelSummary[] }) {
   if (channels.length === 0) {
     return <span className="text-xs text-muted-foreground">未挂通道</span>
   }
+  const { shown, hidden } = splitChannelPreview(channels)
   return (
-    <div className="flex max-w-[200px] flex-wrap gap-1">
-      {channels.map((c) => (
-        <span key={c.id} className="kumo-badge" title={channelTypeLabel(c.type)}>
-          {c.name}
+    <div className="flex w-[220px] flex-nowrap items-center gap-1 overflow-hidden">
+      {shown.map((c) => (
+        <span key={c.id} className="kumo-badge min-w-0" title={channelTypeLabel(c.type)}>
+          <span className="min-w-0 truncate">{c.name}</span>
         </span>
       ))}
+      {hidden.length > 0 ? (
+        <span className="kumo-badge shrink-0" title={hidden.map((c) => c.name).join("、")}>
+          …
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -333,7 +340,9 @@ export function FollowingManager({
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
                       <span>{followingTypeLabel(f)}</span>
-                      <span>{(f.channels ?? []).map((c) => c.name).join("、") || "未挂通道"}</span>
+                      <span>
+                        {channelNamesPreview((f.channels ?? []).map((c) => c.name)) || "未挂通道"}
+                      </span>
                       <span>{f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "未检查"}</span>
                     </div>
                   </TableCell>

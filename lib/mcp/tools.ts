@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm"
+import { getCloudflareContext } from "@opennextjs/cloudflare"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { PushDb } from "@/lib/push"
 import { pushToTarget, sendToEndpoint } from "@/lib/push"
@@ -7,6 +8,17 @@ import type { McpKeyTier } from "@/lib/db/schema/mcp-keys"
 import { endpoints, insertEndpointSchema } from "@/lib/db/schema/endpoints"
 import { channels, insertChannelSchema, type Channel } from "@/lib/db/schema/channels"
 import { endpointGroups, endpointToGroup } from "@/lib/db/schema/endpoint-groups"
+import {
+  followings,
+  followingChannels,
+  followingItems,
+  FOLLOWING_TYPES,
+  RSSHUB_TARGETS,
+  type Following,
+  type FollowingType,
+  type RssHubTarget,
+} from "@/lib/db/schema/followings"
+import { attachFollowingChannels, listFollowingsForUser } from "@/lib/db/queries"
 import {
   heartbeats,
   incidents,
@@ -22,6 +34,13 @@ import { CHANNEL_TYPES, sendChannelMessage, type ChannelType } from "@/lib/chann
 import { buildChannelTestMessage } from "@/lib/channels/test-payload"
 import { runCheck } from "@/lib/monitors/checks"
 import { isValidCron, cronNextAfter } from "@/lib/monitors/cron"
+import { getStatusPageData } from "@/lib/monitors/status"
+import { FeedError } from "@/lib/following/feeds"
+import { stripPlatformSuffix } from "@/lib/following/name"
+import { readRsshubConfig } from "@/lib/following/rsshub-config"
+import { testRsshubInstance } from "@/lib/following/rsshub"
+import { checkFollowing, recordInitialItems } from "@/lib/following/run"
+import { computeFollowingSource, fetchInitialItems, type FollowingSourceAddress } from "@/lib/following/source"
 import { generateId } from "@/lib/utils"
 
 export interface McpContext {
@@ -76,6 +95,59 @@ function sanitizeIntegration(i: typeof integrations.$inferSelect) {
     ...i,
     secret: i.secret ? `${i.secret.slice(0, 6)}…` : i.secret,
   }
+}
+
+function sanitizeFollowingSourceUrl(url: string): string {
+  try {
+    const u = new URL(url)
+    if (u.searchParams.has("key")) {
+      u.searchParams.delete("key")
+      return u.toString()
+    }
+  } catch {}
+  return url
+}
+
+function sanitizeFollowingRow(f: Following) {
+  return {
+    id: f.id,
+    name: f.name,
+    type: f.type,
+    sourceUrl: sanitizeFollowingSourceUrl(f.sourceUrl),
+    sourceLabel: sanitizeFollowingSourceUrl(f.sourceLabel),
+    rsshubTarget: f.rsshubTarget,
+    rsshubIdentifier: f.rsshubIdentifier,
+    notify: f.notify,
+    includePrerelease: f.includePrerelease,
+    status: f.status,
+    consecutiveFailures: f.consecutiveFailures,
+    lastError: f.lastError,
+    lastCheckedAt: f.lastCheckedAt,
+    lastPushedAt: f.lastPushedAt,
+    latestItemTitle: f.latestItemTitle,
+    latestItemUrl: f.latestItemUrl,
+    createdAt: f.createdAt,
+    updatedAt: f.updatedAt,
+  }
+}
+
+function safeHostname(url: string) {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ""
+  }
+}
+
+function followingSourceChanged(
+  address: FollowingSourceAddress,
+  following: { sourceUrl: string; rsshubTarget: string | null; rsshubIdentifier: string | null },
+): boolean {
+  return (
+    address.sourceUrl !== following.sourceUrl ||
+    (address.rsshubTarget ?? null) !== (following.rsshubTarget ?? null) ||
+    (address.rsshubIdentifier ?? null) !== (following.rsshubIdentifier ?? null)
+  )
 }
 
 async function resolveOwnerId(db: PushDb): Promise<string | null> {
@@ -182,6 +254,35 @@ const integrationPatchSchema = z.object({
   targetId: z.string().min(1).optional(),
   rule: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
+})
+
+const heartbeatPatchSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  cron: z.string().min(1).optional(),
+  targetType: z.enum(["endpoint", "group"]).nullable().optional(),
+  targetId: z.string().nullable().optional(),
+  isActive: z.boolean().optional(),
+})
+
+const followingCreateSchema = z.object({
+  type: z.enum(FOLLOWING_TYPES),
+  source: z.string(),
+  rsshubTarget: z.enum(RSSHUB_TARGETS).optional(),
+  name: z.string().max(100).optional(),
+  channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道"),
+  notify: z.boolean().optional(),
+  includePrerelease: z.boolean().optional(),
+})
+
+const followingPatchSchema = z.object({
+  name: z.string().min(1, "名称不能为空").max(100).optional(),
+  channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道").optional(),
+  notify: z.boolean().optional(),
+  includePrerelease: z.boolean().optional(),
+  resume: z.boolean().optional(),
+  type: z.enum(FOLLOWING_TYPES).optional(),
+  source: z.string().optional(),
+  rsshubTarget: z.enum(RSSHUB_TARGETS).optional(),
 })
 
 export async function buildMcpContext(db: PushDb, tier: McpKeyTier): Promise<McpContext | null> {
@@ -822,6 +923,77 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   )
 
   server.registerTool(
+    "get_heartbeat",
+    {
+      description: "查询单个心跳监控详情",
+      inputSchema: { id: z.string().describe("心跳 id") },
+    },
+    async ({ id }) => {
+      const hb = await db.query.heartbeats.findFirst({
+        where: and(eq(heartbeats.id, id), eq(heartbeats.userId, ownerId)),
+      })
+      if (!hb) return fail("心跳不存在")
+      return ok(hb)
+    },
+  )
+
+  server.registerTool(
+    "update_heartbeat",
+    {
+      description: "更新心跳监控（name / cron / 推送目标 / 启停状态可选，改 cron 时重算下次触发时间）",
+      inputSchema: {
+        id: z.string().describe("心跳 id"),
+        name: z.string().min(1).max(100).optional(),
+        cron: z.string().min(1).describe("5 段 cron 表达式：分 时 日 月 周").optional(),
+        targetType: z.enum(["endpoint", "group"]).nullable().optional(),
+        targetId: z.string().nullable().optional(),
+        isActive: z.boolean().optional(),
+      },
+    },
+    async ({ id, ...rest }) => {
+      try {
+        const hb = await db.query.heartbeats.findFirst({
+          where: and(eq(heartbeats.id, id), eq(heartbeats.userId, ownerId)),
+        })
+        if (!hb) return fail("心跳不存在")
+        const parsed = heartbeatPatchSchema.parse(rest)
+        const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
+        if (parsed.name !== undefined) updates.name = parsed.name
+        if (parsed.targetType !== undefined) updates.targetType = parsed.targetType
+        if (parsed.targetId !== undefined) updates.targetId = parsed.targetId
+        if (parsed.isActive !== undefined) updates.isActive = parsed.isActive
+        if (parsed.cron !== undefined) {
+          if (!isValidCron(parsed.cron)) return fail("cron 表达式非法（需 5 段：分 时 日 月 周）")
+          const next = cronNextAfter(parsed.cron, new Date())
+          updates.cron = parsed.cron.trim()
+          if (next) updates.nextDueAt = next.toISOString()
+        }
+        await db.update(heartbeats).set(updates).where(eq(heartbeats.id, id))
+        return ok(await db.query.heartbeats.findFirst({ where: eq(heartbeats.id, id) }))
+      } catch (error) {
+        if (error instanceof z.ZodError) return zodFail(error)
+        return fail(error instanceof Error ? error.message : "更新失败")
+      }
+    },
+  )
+
+  server.registerTool(
+    "delete_heartbeat",
+    {
+      description: "删除心跳监控",
+      inputSchema: { id: z.string().describe("心跳 id") },
+    },
+    async ({ id }) => {
+      const hb = await db.query.heartbeats.findFirst({
+        where: and(eq(heartbeats.id, id), eq(heartbeats.userId, ownerId)),
+      })
+      if (!hb) return fail("心跳不存在")
+      await db.delete(heartbeats).where(eq(heartbeats.id, id))
+      return ok({ ok: true })
+    },
+  )
+
+  server.registerTool(
     "list_schedules",
     {
       description: "列出定时推送",
@@ -1039,6 +1211,322 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       if (!existing) return fail("集成不存在")
       await db.delete(integrations).where(eq(integrations.id, id))
       return ok({ ok: true })
+    },
+  )
+
+  server.registerTool(
+    "list_followings",
+    {
+      description: "列出追踪的关注（id、名称、类型/来源、状态、推送开关、上次检查、所挂通道）",
+      inputSchema: {},
+    },
+    async () => {
+      const list = await listFollowingsForUser(db, ownerId)
+      return ok(
+        list.map((f) => ({
+          id: f.id,
+          name: f.name,
+          type: f.type,
+          sourceLabel: sanitizeFollowingSourceUrl(f.sourceLabel),
+          status: f.status,
+          notify: f.notify,
+          lastCheckedAt: f.lastCheckedAt,
+          channels: f.channels,
+        })),
+      )
+    },
+  )
+
+  server.registerTool(
+    "get_following",
+    {
+      description: "查询单个关注的详情（含最新条目、所挂通道、是否含预发布；源地址不含密钥）",
+      inputSchema: { id: z.string().describe("关注 id") },
+    },
+    async ({ id }) => {
+      const following = await db.query.followings.findFirst({
+        where: and(eq(followings.id, id), eq(followings.userId, ownerId)),
+      })
+      if (!following) return fail("关注不存在")
+      const [detail] = await attachFollowingChannels(db, [following])
+      return ok({ ...sanitizeFollowingRow(detail), channels: detail.channels, latestItem: detail.latestItem ?? null })
+    },
+  )
+
+  server.registerTool(
+    "create_following",
+    {
+      description:
+        "创建追踪关注（github 仓库 / rss 订阅源 / rsshub 目标），创建时先拉取一次源记现状，拉取失败不创建",
+      inputSchema: {
+        type: z.enum(FOLLOWING_TYPES).describe("来源类型：github / rss / rsshub"),
+        source: z
+          .string()
+          .describe("github 为 owner/repo 或仓库链接；rss 为订阅地址或页面链接；rsshub 为目标标识"),
+        rsshubTarget: z.enum(RSSHUB_TARGETS).optional().describe("type=rsshub 时必填：目标平台"),
+        name: z.string().max(100).optional().describe("展示名，不填时按订阅标题派生"),
+        channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道").describe("推送通道 id，多选"),
+        notify: z.boolean().optional().describe("推送开关，默认开"),
+        includePrerelease: z.boolean().optional().describe("是否含预发布（仅 GitHub）"),
+      },
+    },
+    async (args) => {
+      try {
+        const parsed = followingCreateSchema.parse(args)
+        const uniqueChannelIds = [...new Set(parsed.channelIds)]
+        const channelRows = await db.query.channels.findMany({
+          where: and(inArray(channels.id, uniqueChannelIds), eq(channels.userId, ownerId)),
+        })
+        if (channelRows.length !== uniqueChannelIds.length) return fail("推送通道不存在")
+
+        const address = await computeFollowingSource({
+          type: parsed.type,
+          source: parsed.source,
+          rsshubTarget: parsed.rsshubTarget ?? null,
+          rsshub: readRsshubConfig(getCloudflareContext().env),
+        })
+        const initial = await fetchInitialItems(address, parsed.type)
+
+        const now = new Date().toISOString()
+        const name =
+          parsed.name?.trim() ||
+          (parsed.type === "github"
+            ? address.sourceLabel
+            : stripPlatformSuffix(initial.feedTitle) ||
+              safeHostname(address.fetchUrl ?? address.sourceUrl) ||
+              address.sourceLabel)
+        const row = {
+          id: generateId(),
+          userId: ownerId,
+          name,
+          type: parsed.type,
+          sourceUrl: address.sourceUrl,
+          sourceLabel: address.sourceLabel,
+          rsshubTarget: address.rsshubTarget,
+          rsshubIdentifier: address.rsshubIdentifier,
+          targetId: "",
+          notify: parsed.notify ?? true,
+          includePrerelease: parsed.includePrerelease ?? false,
+          status: "active" as const,
+          createdAt: now,
+          updatedAt: now,
+        }
+        await db.insert(followings).values(row)
+        await db.insert(followingChannels).values(
+          channelRows.map((channel) => ({
+            followingId: row.id,
+            channelId: channel.id,
+          })),
+        )
+        await recordInitialItems(db, row.id, initial.items, new Date())
+        return ok({
+          ...sanitizeFollowingRow(row as Following),
+          channels: channelRows.map((c) => ({ id: c.id, name: c.name, type: c.type })),
+          initialItemCount: initial.items.length,
+        })      } catch (error) {
+        if (error instanceof z.ZodError) return zodFail(error)
+        if (error instanceof FeedError) return fail(error.message)
+        return fail(error instanceof Error ? error.message : "创建失败")
+      }
+    },
+  )
+
+  server.registerTool(
+    "update_following",
+    {
+      description:
+        "更新关注（name / channelIds / notify / includePrerelease / resume / 源字段可选；改源时先拉取新源成功才重置已见记录并恢复追踪，源没变不碰已见记录）",
+      inputSchema: {
+        id: z.string().describe("关注 id"),
+        name: z.string().min(1, "名称不能为空").max(100).optional(),
+        channelIds: z
+          .array(z.string().min(1))
+          .min(1, "至少选择一个推送通道")
+          .optional()
+          .describe("整体替换所挂通道"),
+        notify: z.boolean().optional().describe("推送开关"),
+        includePrerelease: z.boolean().optional().describe("是否含预发布（仅 GitHub）"),
+        resume: z.boolean().optional().describe("恢复已暂停/失效的关注"),
+        type: z.enum(FOLLOWING_TYPES).optional().describe("改源时的来源类型"),
+        source: z.string().optional().describe("改源时的来源输入"),
+        rsshubTarget: z.enum(RSSHUB_TARGETS).optional().describe("改源时的 RSSHub 目标平台"),
+      },
+    },
+    async ({ id, ...rest }) => {
+      const following = await db.query.followings.findFirst({
+        where: and(eq(followings.id, id), eq(followings.userId, ownerId)),
+      })
+      if (!following) return fail("关注不存在")
+      try {
+        const parsed = followingPatchSchema.parse(rest)
+        const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
+
+        if (parsed.name !== undefined) updates.name = parsed.name
+        if (parsed.channelIds !== undefined) {
+          const uniqueChannelIds = [...new Set(parsed.channelIds)]
+          const channelRows = await db.query.channels.findMany({
+            where: and(inArray(channels.id, uniqueChannelIds), eq(channels.userId, ownerId)),
+          })
+          if (channelRows.length !== uniqueChannelIds.length) return fail("推送通道不存在")
+          await db.delete(followingChannels).where(eq(followingChannels.followingId, id))
+          await db.insert(followingChannels).values(
+            channelRows.map((channel) => ({ followingId: id, channelId: channel.id })),
+          )
+        }
+        if (parsed.notify !== undefined) updates.notify = parsed.notify
+        if (parsed.includePrerelease !== undefined) updates.includePrerelease = parsed.includePrerelease
+
+        const sourceTouched =
+          parsed.type !== undefined || parsed.source !== undefined || parsed.rsshubTarget !== undefined
+        if (sourceTouched) {
+          const effectiveType = (parsed.type ?? following.type) as FollowingType
+          const effectiveTarget: RssHubTarget | null | undefined =
+            parsed.rsshubTarget ?? (effectiveType === "rsshub" ? (following.rsshubTarget as RssHubTarget | null) : null)
+          let effectiveSource = parsed.source
+          if (effectiveSource === undefined) {
+            if (effectiveType === "github") effectiveSource = following.sourceLabel
+            else if (effectiveType === "rss") effectiveSource = following.sourceUrl
+            else effectiveSource = following.rsshubIdentifier ?? ""
+          }
+          const address = await computeFollowingSource({
+            type: effectiveType,
+            source: effectiveSource,
+            rsshubTarget: effectiveTarget,
+            rsshub: readRsshubConfig(getCloudflareContext().env),
+          })
+
+          if (followingSourceChanged(address, following)) {
+            const initial = await fetchInitialItems(address, effectiveType)
+            const now = new Date()
+            await db.delete(followingItems).where(eq(followingItems.followingId, id))
+            await recordInitialItems(db, id, initial.items, now)
+            Object.assign(updates, {
+              type: effectiveType,
+              sourceUrl: address.sourceUrl,
+              sourceLabel: address.sourceLabel,
+              rsshubTarget: address.rsshubTarget,
+              rsshubIdentifier: address.rsshubIdentifier,
+              status: "active",
+              consecutiveFailures: 0,
+              lastError: null,
+              etag: null,
+              lastModified: null,
+              lastCheckedAt: now.toISOString(),
+              latestItemTitle: initial.items[0]?.title ?? null,
+              latestItemUrl: initial.items[0]?.url ?? null,
+            })
+          }
+        }
+
+        if (parsed.resume) {
+          updates.status = "active"
+          updates.consecutiveFailures = 0
+          updates.lastError = null
+        }
+        await db.update(followings).set(updates).where(eq(followings.id, id))
+        const updated = await db.query.followings.findFirst({ where: eq(followings.id, id) })
+        const [detail] = await attachFollowingChannels(db, [updated!])
+        return ok({ ...sanitizeFollowingRow(detail), channels: detail.channels, latestItem: detail.latestItem ?? null })
+      } catch (error) {
+        if (error instanceof z.ZodError) return zodFail(error)
+        if (error instanceof FeedError) return fail(error.message)
+        return fail(error instanceof Error ? error.message : "更新失败")
+      }
+    },
+  )
+
+  server.registerTool(
+    "delete_following",
+    {
+      description: "删除追踪关注（连同已见记录与通道关联）",
+      inputSchema: { id: z.string().describe("关注 id") },
+    },
+    async ({ id }) => {
+      const following = await db.query.followings.findFirst({
+        where: and(eq(followings.id, id), eq(followings.userId, ownerId)),
+      })
+      if (!following) return fail("关注不存在")
+      await db.delete(followings).where(eq(followings.id, id))
+      return ok({ ok: true })
+    },
+  )
+
+  server.registerTool(
+    "toggle_following",
+    {
+      description: "切换关注的推送开关（静音/恢复推送，不影响检查与去重）",
+      inputSchema: { id: z.string().describe("关注 id") },
+    },
+    async ({ id }) => {
+      const following = await db.query.followings.findFirst({
+        where: and(eq(followings.id, id), eq(followings.userId, ownerId)),
+      })
+      if (!following) return fail("关注不存在")
+      const [row] = await db
+        .update(followings)
+        .set({ notify: !following.notify, updatedAt: new Date().toISOString() })
+        .where(eq(followings.id, id))
+        .returning()
+      return ok(sanitizeFollowingRow(row))
+    },
+  )
+
+  server.registerTool(
+    "run_following",
+    {
+      description: "手动执行一次关注检查（忽略 30 分钟节流，成功后自动从暂停/失效恢复）",
+      inputSchema: { id: z.string().describe("关注 id") },
+    },
+    async ({ id }) => {
+      const following = await db.query.followings.findFirst({
+        where: and(eq(followings.id, id), eq(followings.userId, ownerId)),
+      })
+      if (!following) return fail("关注不存在")
+      const result = await checkFollowing(
+        db,
+        following,
+        new Date(),
+        readRsshubConfig(getCloudflareContext().env),
+      )
+      if (result.ok && following.status !== "active") {
+        await db
+          .update(followings)
+          .set({ status: "active", consecutiveFailures: 0, lastError: null, updatedAt: new Date().toISOString() })
+          .where(eq(followings.id, id))
+      }
+      const updated = await db.query.followings.findFirst({ where: eq(followings.id, id) })
+      return ok({ result, following: updated ? sanitizeFollowingRow(updated) : null })
+    },
+  )
+
+  server.registerTool(
+    "test_rsshub",
+    {
+      description: "测试 RSSHub 实例连接（GET <实例地址>/healthz，使用部署注入的配置，不返回密钥）",
+      inputSchema: {},
+    },
+    async () => {
+      const config = readRsshubConfig(getCloudflareContext().env)
+      if (!config) {
+        return ok({
+          ok: false,
+          status: null,
+          message: "未配置 RSSHub 实例：请在 GitHub 仓库机密里添加 RSSHUB_BASE_URL 并重新部署",
+        })
+      }
+      const result = await testRsshubInstance(config.baseUrl, config.accessKey)
+      return ok(result)
+    },
+  )
+
+  server.registerTool(
+    "get_status_page",
+    {
+      description: "获取状态页数据（与 /status 同口径）：活跃监控、总体状态、24h/30d 可用率、进行中故障、30 天故障记录",
+      inputSchema: {},
+    },
+    async () => {
+      return ok(await getStatusPageData(db))
     },
   )
 }

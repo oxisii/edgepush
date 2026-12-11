@@ -11,6 +11,7 @@ import {
   TableRow 
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { PageToolbar } from "@/components/shell/page-toolbar"
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -145,19 +146,16 @@ export function EndpointTable({
 
   return (
     <div className="space-y-4">
-      <div className="kumo-toolbar">
-        <SearchInput
-          placeholder="搜索推送接口..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        <div className="kumo-toolbar-actions">
-          <EndpointDialog 
-            channels={channels}
-            onSuccess={loadEndpoints}
+      <PageToolbar
+        start={
+          <SearchInput
+            placeholder="搜索推送接口..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
           />
-        </div>
-      </div>
+        }
+        actions={<EndpointDialog channels={channels} onSuccess={loadEndpoints} />}
+      />
 
       {filteredEndpoints.length === 0 && !searchQuery ? (
         <EmptyScreen

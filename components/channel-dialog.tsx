@@ -99,7 +99,7 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
             编辑
           </DropdownMenuItem>
         ) : (
-          <Button size="sm" className="w-full gap-2 sm:w-auto">
+          <Button size="sm" className="gap-2">
             <Plus className="h-4 w-4" />
             新建
           </Button>

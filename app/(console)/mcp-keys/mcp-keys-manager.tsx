@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { PageToolbar, ToolbarButton } from "@/components/shell/page-toolbar"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -196,6 +197,13 @@ export function McpKeysManager({
 
   return (
     <div>
+      <PageToolbar
+        actions={
+          <ToolbarButton onClick={() => { setError(""); setRawKey(null); setOpen(true) }}>
+            创建密钥
+          </ToolbarButton>
+        }
+      />
       <TablePanel minWidthClass="lg:min-w-[640px]">
         <TableHeader>
           <TableRow>
@@ -291,12 +299,6 @@ export function McpKeysManager({
           )}
         </TableBody>
       </TablePanel>
-
-      <div className="mt-4">
-        <Button onClick={() => { setError(""); setRawKey(null); setOpen(true) }}>
-          创建密钥
-        </Button>
-      </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

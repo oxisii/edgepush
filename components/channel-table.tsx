@@ -10,6 +10,7 @@ import {
   TableRow 
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { PageToolbar } from "@/components/shell/page-toolbar"
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -135,16 +136,16 @@ export function ChannelTable({ channels }: ChannelTableProps) {
 
   return (
     <div className="space-y-4">
-      <div className="kumo-toolbar">
-        <SearchInput
-          placeholder="搜索通知渠道..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        <div className="kumo-toolbar-actions">
-          <ChannelDialog />
-        </div>
-      </div>
+      <PageToolbar
+        start={
+          <SearchInput
+            placeholder="搜索通知渠道..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        }
+        actions={<ChannelDialog />}
+      />
 
       {filteredChannels.length === 0 && !searchQuery ? (
         <EmptyScreen

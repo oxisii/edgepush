@@ -4,6 +4,11 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import {
+  PageToolbar,
+  ToolbarButton,
+  ToolbarSecondaryButton,
+} from "@/components/shell/page-toolbar"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -175,19 +180,26 @@ export function MonitorsManager({
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <Link href="/monitors/heartbeats" className="text-sm text-kumo-link hover:underline">
-          心跳监控 →
-        </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" asChild>
-            <a href="/status" target="_blank" rel="noopener noreferrer">
-              公开状态页
-            </a>
-          </Button>
-          <Button size="sm" onClick={openCreate}>新建监控</Button>
-        </div>
-      </div>
+      <PageToolbar
+        start={
+          <Link
+            href="/monitors/heartbeats"
+            className="self-start text-sm text-kumo-link hover:underline"
+          >
+            心跳监控 →
+          </Link>
+        }
+        actions={
+          <>
+            <ToolbarSecondaryButton asChild>
+              <a href="/status" target="_blank" rel="noopener noreferrer">
+                公开状态页
+              </a>
+            </ToolbarSecondaryButton>
+            <ToolbarButton onClick={openCreate}>新建监控</ToolbarButton>
+          </>
+        }
+      />
 
       {list.length === 0 ? (
         <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">

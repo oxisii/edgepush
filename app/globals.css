@@ -178,18 +178,6 @@
     padding-top: env(safe-area-inset-top, 0px);
   }
 
-  .kumo-toolbar {
-    @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between;
-  }
-
-  .kumo-toolbar-actions {
-    @apply flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end;
-  }
-
-  .kumo-toolbar-actions :where(button) {
-    @apply w-full sm:w-auto;
-  }
-
   .kumo-dialog-content {
     @apply fixed z-50 grid w-[calc(100%-1.5rem)] max-w-lg gap-4 border border-kumo-hairline bg-kumo-base p-4 shadow-kumo duration-200;
     @apply left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-y-auto;

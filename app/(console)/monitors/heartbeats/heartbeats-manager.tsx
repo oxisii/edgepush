@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { PageToolbar, ToolbarButton } from "@/components/shell/page-toolbar"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -118,9 +119,9 @@ export function HeartbeatsManager({
 
   return (
     <div>
-      <div className="mb-3 flex justify-end">
-        <Button size="sm" onClick={openCreate}>新建心跳</Button>
-      </div>
+      <PageToolbar
+        actions={<ToolbarButton onClick={openCreate}>新建心跳</ToolbarButton>}
+      />
       {list.length === 0 ? (
         <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
           还没有心跳监控

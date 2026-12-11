@@ -7,7 +7,7 @@ import { generateId } from "@/lib/utils"
 import { z } from "zod"
 
 const createSchema = z.object({
-  targetType: z.enum(["endpoint", "group"]),
+  targetType: z.enum(["endpoint"]),
   targetId: z.string().min(1, "请选择推送目标"),
   title: z.string().max(200).default(""),
   content: z.string().default(""),

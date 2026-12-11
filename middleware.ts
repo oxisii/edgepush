@@ -33,7 +33,6 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     const protectedApis = [
       "/api/channels",
-      "/api/endpoint-groups",
       "/api/endpoints",
       "/api/weixin",
     ]
@@ -71,7 +70,6 @@ export const config = {
     "/moe/:path*",
     "/admin/:path*",
     "/api/channels/:path*",
-    "/api/endpoint-groups/:path*",
     "/api/endpoints/:path*",
     "/api/weixin/:path*",
     "/endpoints/:path*",

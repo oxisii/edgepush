@@ -40,7 +40,6 @@ interface Target {
 interface FormState {
   title: string
   content: string
-  targetType: string
   targetId: string
   fireAt: string
   repeat: string
@@ -56,7 +55,6 @@ function defaultFireAt() {
 const emptyForm: FormState = {
   title: "",
   content: "",
-  targetType: "",
   targetId: "",
   fireAt: defaultFireAt(),
   repeat: "none",
@@ -71,11 +69,9 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 export function SchedulesManager({
   initial,
   endpoints,
-  groups,
 }: {
   initial: ScheduledPush[]
   endpoints: Target[]
-  groups: Target[]
 }) {
   const router = useRouter()
   const [list, setList] = useState<ScheduledPush[]>(initial)
@@ -88,14 +84,14 @@ export function SchedulesManager({
     setBusy(true)
     setError("")
     try {
-      if (!form.targetType || !form.targetId) throw new Error("请选择推送目标")
+      if (!form.targetId) throw new Error("请选择推送目标")
       const res = await fetch("/api/schedules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: form.title,
           content: form.content,
-          targetType: form.targetType,
+          targetType: "endpoint",
           targetId: form.targetId,
           fireAt: new Date(form.fireAt).toISOString(),
           repeat: form.repeat,
@@ -132,8 +128,6 @@ export function SchedulesManager({
     router.refresh()
     setList((prev) => prev.filter((x) => x.id !== s.id))
   }
-
-  const targetOptions = form.targetType === "group" ? groups : endpoints
 
   return (
     <div>
@@ -208,28 +202,17 @@ export function SchedulesManager({
               <Label>内容</Label>
               <Textarea rows={4} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder="推送内容，模板里可用 ${body.title} / ${body.body}" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>推送目标类型</Label>
-                <Select value={form.targetType || "none"} onValueChange={(v) => setForm({ ...form, targetType: v === "none" ? "" : v, targetId: "" })}>
-                  <SelectTrigger><SelectValue placeholder="选择类型" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="endpoint">推送接口</SelectItem>
-                    <SelectItem value="group">推送接口组</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label>目标</Label>
-                <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })} disabled={!form.targetType}>
-                  <SelectTrigger><SelectValue placeholder="选择目标" /></SelectTrigger>
-                  <SelectContent>
-                    {targetOptions.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="grid gap-1.5">
+              <Label>推送目标</Label>
+              <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })}>
+                <SelectTrigger><SelectValue placeholder="选择目标" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">不选择</SelectItem>
+                  {endpoints.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">

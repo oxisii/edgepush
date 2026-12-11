@@ -10,7 +10,7 @@ import { z } from "zod"
 const createSchema = z.object({
   name: z.string().min(1, "名称不能为空").max(100),
   cron: z.string().min(1, "cron 表达式不能为空"),
-  targetType: z.enum(["endpoint", "group"]).optional().nullable(),
+  targetType: z.enum(["endpoint"]).optional().nullable(),
   targetId: z.string().optional().nullable(),
   isActive: z.boolean().optional(),
 })

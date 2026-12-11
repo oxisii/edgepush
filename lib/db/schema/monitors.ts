@@ -19,7 +19,7 @@ export const monitors = sqliteTable("monitors", {
   // api={steps:[{name,method,url,headers,body,expectStatus,keywords,extract:{path,as}}],timeoutMs}
   config: text("config").notNull().default("{}"),
   intervalMinutes: integer("interval_minutes").notNull().default(5),
-  targetType: text("target_type", { enum: ["endpoint", "group"] }),
+  targetType: text("target_type", { enum: ["endpoint"] }),
   targetId: text("target_id"),
   status: text("status", { enum: MONITOR_STATUSES }).notNull().default("unknown"),
   pendingRecheckAt: text("pending_recheck_at"),
@@ -75,7 +75,7 @@ export const heartbeats = sqliteTable("heartbeats", {
   nextDueAt: text("next_due_at").notNull(),
   lastPingAt: text("last_ping_at"),
   missedNotifiedAt: text("missed_notified_at"),
-  targetType: text("target_type", { enum: ["endpoint", "group"] }),
+  targetType: text("target_type", { enum: ["endpoint"] }),
   targetId: text("target_id"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),

@@ -39,20 +39,17 @@ interface Target {
 interface FormState {
   name: string
   cron: string
-  targetType: string
   targetId: string
 }
 
-const emptyForm: FormState = { name: "", cron: "*/5 * * * *", targetType: "", targetId: "" }
+const emptyForm: FormState = { name: "", cron: "*/5 * * * *", targetId: "" }
 
 export function HeartbeatsManager({
   initial,
   endpoints,
-  groups,
 }: {
   initial: Heartbeat[]
   endpoints: Target[]
-  groups: Target[]
 }) {
   const router = useRouter()
   const [list, setList] = useState<Heartbeat[]>(initial)
@@ -74,7 +71,6 @@ export function HeartbeatsManager({
     setForm({
       name: h.name,
       cron: h.cron,
-      targetType: h.targetType ?? "",
       targetId: h.targetId ?? "",
     })
     setError("")
@@ -88,8 +84,8 @@ export function HeartbeatsManager({
       const body = {
         name: form.name,
         cron: form.cron,
-        targetType: form.targetType || null,
-        targetId: form.targetType ? form.targetId : null,
+        targetType: form.targetId ? "endpoint" : null,
+        targetId: form.targetId || null,
       }
       const res = await fetch(
         editing ? `/api/monitors/heartbeats/${editing.id}` : "/api/monitors/heartbeats",
@@ -119,8 +115,6 @@ export function HeartbeatsManager({
     router.refresh()
     setList((prev) => prev.filter((x) => x.id !== h.id))
   }
-
-  const targetOptions = form.targetType === "group" ? groups : endpoints
 
   return (
     <div>
@@ -197,30 +191,17 @@ export function HeartbeatsManager({
                 placeholder="*/5 * * * *"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>推送目标类型</Label>
-                <Select value={form.targetType || "none"} onValueChange={(v) => setForm({ ...form, targetType: v === "none" ? "" : v, targetId: "" })}>
-                  <SelectTrigger><SelectValue placeholder="不推送" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">不推送</SelectItem>
-                    <SelectItem value="endpoint">推送接口</SelectItem>
-                    <SelectItem value="group">推送接口组</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label>目标</Label>
-                <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })} disabled={!form.targetType}>
-                  <SelectTrigger><SelectValue placeholder="选择目标" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">不选择</SelectItem>
-                    {targetOptions.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="grid gap-1.5">
+              <Label>推送目标</Label>
+              <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })}>
+                <SelectTrigger><SelectValue placeholder="不推送" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">不推送</SelectItem>
+                  {endpoints.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
           </div>

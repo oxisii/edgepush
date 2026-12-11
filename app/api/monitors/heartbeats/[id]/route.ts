@@ -9,7 +9,7 @@ import { z } from "zod"
 const patchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   cron: z.string().min(1).optional(),
-  targetType: z.enum(["endpoint", "group"]).nullable().optional(),
+  targetType: z.enum(["endpoint"]).nullable().optional(),
   targetId: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
 })

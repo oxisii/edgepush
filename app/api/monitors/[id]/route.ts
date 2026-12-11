@@ -9,7 +9,7 @@ const patchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   config: z.record(z.any()).optional(),
   intervalMinutes: z.union([z.literal(1), z.literal(5), z.literal(15), z.literal(30), z.literal(60)]).optional(),
-  targetType: z.enum(["endpoint", "group"]).nullable().optional(),
+  targetType: z.enum(["endpoint"]).nullable().optional(),
   targetId: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
 }).partial()

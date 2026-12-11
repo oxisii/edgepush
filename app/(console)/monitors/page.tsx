@@ -2,7 +2,6 @@ import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
 import { monitors } from "@/lib/db/schema/monitors"
 import { endpoints } from "@/lib/db/schema/endpoints"
-import { endpointGroups } from "@/lib/db/schema/endpoint-groups"
 import { eq } from "drizzle-orm"
 import { PageHeader } from "@/components/shell/page-header"
 import { MonitorsManager } from "./monitors-manager"
@@ -13,13 +12,12 @@ export default async function MonitorsPage() {
   const session = await auth()
   const userId = session!.user!.id!
   const db = getDb()
-  const [monitorList, endpointList, groupList] = await Promise.all([
+  const [monitorList, endpointList] = await Promise.all([
     db.query.monitors.findMany({
       where: eq(monitors.userId, userId),
       orderBy: (m, { desc }) => [desc(m.createdAt)],
     }),
     db.query.endpoints.findMany({ where: eq(endpoints.userId, userId) }),
-    db.query.endpointGroups.findMany({ where: eq(endpointGroups.userId, userId) }),
   ])
 
   return (
@@ -31,7 +29,6 @@ export default async function MonitorsPage() {
       <MonitorsManager
         initialMonitors={monitorList}
         endpoints={endpointList.map((e) => ({ id: e.id, name: e.name }))}
-        groups={groupList.map((g) => ({ id: g.id, name: g.name }))}
       />
     </div>
   )

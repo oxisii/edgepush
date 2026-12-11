@@ -11,7 +11,7 @@ export const integrations = sqliteTable("integrations", {
   provider: text("provider", { enum: INTEGRATION_PROVIDERS }).notNull(),
   // GitHub/Stripe webhook 签名密钥；Sentry 为 URL token；Vercel 为 Bearer token
   secret: text("secret").notNull(),
-  targetType: text("target_type", { enum: ["endpoint", "group"] }).notNull(),
+  targetType: text("target_type", { enum: ["endpoint"] }).notNull(),
   targetId: text("target_id").notNull(),
   // 可选消息模板（JSON，占位符 ${body.xxx}），为空时按目标 endpoint 自身 rule 渲染
   rule: text("rule"),

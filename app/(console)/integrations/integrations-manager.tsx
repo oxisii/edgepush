@@ -46,7 +46,6 @@ const PROVIDER_LABELS: Record<string, string> = {
 interface FormState {
   name: string
   provider: string
-  targetType: string
   targetId: string
   rule: string
 }
@@ -54,7 +53,6 @@ interface FormState {
 const emptyForm: FormState = {
   name: "",
   provider: "github",
-  targetType: "endpoint",
   targetId: "",
   rule: "",
 }
@@ -62,11 +60,9 @@ const emptyForm: FormState = {
 export function IntegrationsManager({
   initial,
   endpoints,
-  groups,
 }: {
   initial: Integration[]
   endpoints: Target[]
-  groups: Target[]
 }) {
   const router = useRouter()
   const [list, setList] = useState<Integration[]>(initial)
@@ -98,7 +94,6 @@ export function IntegrationsManager({
     setForm({
       name: i.name,
       provider: i.provider,
-      targetType: i.targetType,
       targetId: i.targetId,
       rule: i.rule ?? "",
     })
@@ -114,7 +109,7 @@ export function IntegrationsManager({
       const body = {
         name: form.name,
         provider: form.provider,
-        targetType: form.targetType,
+        targetType: "endpoint",
         targetId: form.targetId,
         rule: form.rule || null,
       }
@@ -157,8 +152,6 @@ export function IntegrationsManager({
     router.refresh()
     setList((prev) => prev.filter((x) => x.id !== i.id))
   }
-
-  const targetOptions = form.targetType === "group" ? groups : endpoints
 
   return (
     <div>
@@ -250,28 +243,17 @@ export function IntegrationsManager({
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>推送目标类型</Label>
-                <Select value={form.targetType} onValueChange={(v) => setForm({ ...form, targetType: v, targetId: "" })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="endpoint">推送接口</SelectItem>
-                    <SelectItem value="group">推送接口组</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label>目标</Label>
-                <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })}>
-                  <SelectTrigger><SelectValue placeholder="选择目标" /></SelectTrigger>
-                  <SelectContent>
-                    {targetOptions.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="grid gap-1.5">
+              <Label>推送目标</Label>
+              <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })}>
+                <SelectTrigger><SelectValue placeholder="选择目标" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">不选择</SelectItem>
+                  {endpoints.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-1.5">
               <Label>消息模板（可选，JSON，占位符 ${"${body.xxx}"})</Label>

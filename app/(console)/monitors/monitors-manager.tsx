@@ -63,7 +63,6 @@ interface FormState {
   name: string
   type: string
   intervalMinutes: string
-  targetType: string
   targetId: string
   config: string
   isActive: boolean
@@ -73,7 +72,6 @@ const emptyForm: FormState = {
   name: "",
   type: "http",
   intervalMinutes: "5",
-  targetType: "",
   targetId: "",
   config: CONFIG_PLACEHOLDER.http,
   isActive: true,
@@ -82,11 +80,9 @@ const emptyForm: FormState = {
 export function MonitorsManager({
   initialMonitors,
   endpoints,
-  groups,
 }: {
   initialMonitors: Monitor[]
   endpoints: Target[]
-  groups: Target[]
 }) {
   const router = useRouter()
   const [list, setList] = useState<Monitor[]>(initialMonitors)
@@ -113,7 +109,6 @@ export function MonitorsManager({
       name: m.name,
       type: m.type,
       intervalMinutes: String(m.intervalMinutes),
-      targetType: m.targetType ?? "",
       targetId: m.targetId ?? "",
       config,
       isActive: m.isActive,
@@ -137,8 +132,8 @@ export function MonitorsManager({
         type: form.type,
         config,
         intervalMinutes: Number(form.intervalMinutes),
-        targetType: form.targetType || null,
-        targetId: form.targetType ? form.targetId : null,
+        targetType: form.targetId ? "endpoint" : null,
+        targetId: form.targetId || null,
         isActive: form.isActive,
       }
       const res = await fetch(
@@ -177,8 +172,6 @@ export function MonitorsManager({
     const fresh = await fetch("/api/monitors").then((r) => r.json() as Promise<any>)
     setList(fresh)
   }
-
-  const targetOptions = form.targetType === "group" ? groups : endpoints
 
   return (
     <div>
@@ -228,7 +221,7 @@ export function MonitorsManager({
                       <span>{m.intervalMinutes} 分钟</span>
                       <span>{m.lastCheckAt ? formatDate(m.lastCheckAt) : "未检查"}</span>
                       <span>
-                        {m.targetType === "group" ? "组" : m.targetType === "endpoint" ? "推送接口" : "不推送"}
+                        {m.targetType ? "推送接口" : "不推送"}
                         {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
                       </span>
                     </div>
@@ -240,7 +233,7 @@ export function MonitorsManager({
                     {m.lastCheckAt ? formatDate(m.lastCheckAt) : "—"}
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">
-                    {m.targetType === "group" ? "组" : m.targetType === "endpoint" ? "推送接口" : "不推送"}
+                    {m.targetType ? "推送接口" : "不推送"}
                     {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
                   </TableCell>
                   <TableCell className="text-right">
@@ -298,30 +291,17 @@ export function MonitorsManager({
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>推送目标类型</Label>
-                <Select value={form.targetType || "none"} onValueChange={(v) => setForm({ ...form, targetType: v === "none" ? "" : v, targetId: "" })}>
-                  <SelectTrigger><SelectValue placeholder="不推送" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">不推送</SelectItem>
-                    <SelectItem value="endpoint">推送接口</SelectItem>
-                    <SelectItem value="group">推送接口组</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label>目标</Label>
-                <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })} disabled={!form.targetType}>
-                  <SelectTrigger><SelectValue placeholder="选择目标" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">不选择</SelectItem>
-                    {targetOptions.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="grid gap-1.5">
+              <Label>推送目标</Label>
+              <Select value={form.targetId || "none"} onValueChange={(v) => setForm({ ...form, targetId: v === "none" ? "" : v })}>
+                <SelectTrigger><SelectValue placeholder="不推送" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">不推送</SelectItem>
+                  {endpoints.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-1.5">
               <Label>配置（JSON）</Label>

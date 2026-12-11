@@ -10,7 +10,7 @@ const patchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   secret: z.string().min(8).optional(),
   rotateSecret: z.boolean().optional(),
-  targetType: z.enum(["endpoint", "group"]).optional(),
+  targetType: z.enum(["endpoint"]).optional(),
   targetId: z.string().min(1).optional(),
   rule: z.string().nullable().optional(),
   isActive: z.boolean().optional(),

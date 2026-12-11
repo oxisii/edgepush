@@ -253,7 +253,7 @@ export function PushHistoryManager({
         <DialogContent className="max-w-lg">
           {selected ? (
             <>
-              <DialogHeader>
+              <DialogHeader className="pr-10">
                 <DialogTitle className="break-all">
                   {selected.title || selected.summary || "推送详情"}
                 </DialogTitle>

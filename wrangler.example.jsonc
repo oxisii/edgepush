@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "edgepush",
+  "name": "onpush",
   "account_id": "0a3ca4bc9d23a793826b69bcce206ad8",
   "main": "workers/index.ts",
   "compatibility_date": "2026-09-30",
@@ -54,15 +54,15 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "edgepush",
-      "database_id": "ed9f1704-4d1e-4c49-b807-64c9450b3fff",
+      "database_name": "onpush",
+      "database_id": "0959f531-11df-49aa-bcd8-50e975ac9faa",
       "migrations_dir": "./drizzle"
     }
   ],
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "edgepush"
+      "service": "onpush"
     }
   ]
 }

@@ -101,7 +101,7 @@ export function buildChannelTestMessage(
       return {
         method: "POST",
         body: JSON.stringify({
-          source: "edgepush",
+          source: "onpush",
           event: "channel_test",
           text,
         }),

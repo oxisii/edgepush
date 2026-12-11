@@ -26,6 +26,7 @@ jobs:
       AUTH_GITHUB_ID: ${{ secrets.AUTH_GITHUB_ID }}
       AUTH_GITHUB_SECRET: ${{ secrets.AUTH_GITHUB_SECRET }}
       DISABLE_REGISTER: ${{ secrets.DISABLE_REGISTER }}
+      AUTH_URL: ${{ secrets.AUTH_URL }}
       # RSSHub 实例配置（可选）：设为 Worker secret；未配置时 RSSHub 目标保持禁用
       RSSHUB_BASE_URL: ${{ secrets.RSSHUB_BASE_URL }}
       RSSHUB_ACCESS_KEY: ${{ secrets.RSSHUB_ACCESS_KEY }}
@@ -52,16 +53,16 @@ jobs:
 
       - name: Resolve Worker and D1 names
         run: |
-          # Empty repo secrets fall back to production defaults (Worker/D1 name `edgepush`).
+          # Empty repo secrets fall back to production defaults (Worker/D1 name `onpush`).
           if [ -n "${{ secrets.D1_DATABASE_NAME }}" ]; then
             echo "D1_DATABASE_NAME=${{ secrets.D1_DATABASE_NAME }}" >> "$GITHUB_ENV"
           else
-            echo "D1_DATABASE_NAME=edgepush" >> "$GITHUB_ENV"
+            echo "D1_DATABASE_NAME=onpush" >> "$GITHUB_ENV"
           fi
           if [ -n "${{ secrets.PROJECT_NAME }}" ]; then
             echo "PROJECT_NAME=${{ secrets.PROJECT_NAME }}" >> "$GITHUB_ENV"
           else
-            echo "PROJECT_NAME=edgepush" >> "$GITHUB_ENV"
+            echo "PROJECT_NAME=onpush" >> "$GITHUB_ENV"
           fi
           echo "Worker and D1 names written to GITHUB_ENV for deploy step."
 

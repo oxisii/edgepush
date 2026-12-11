@@ -27,6 +27,10 @@ interface CmccStatus {
   authenticated: boolean
   hasRecipient: boolean
   recipient: { id: string; source: string; updatedAt: number | null } | null
+  pendingSends: number
+  retainedSends: Array<{ id: string; to: string; attempts: number; lastError: string | null }>
+  lastConnectAt: number | null
+  lastDisconnectAt: number | null
   lastError: string | null
 }
 
@@ -55,6 +59,10 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
         authenticated: Boolean(data.authenticated),
         hasRecipient: Boolean(data.hasRecipient),
         recipient: data.recipient ?? null,
+        pendingSends: Number(data.pendingSends ?? 0),
+        retainedSends: data.retainedSends ?? [],
+        lastConnectAt: data.lastConnectAt ?? null,
+        lastDisconnectAt: data.lastDisconnectAt ?? null,
         lastError: data.lastError ?? null,
       })
     } catch (error) {
@@ -88,7 +96,7 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
       if (!response.ok || !data.ok) {
         throw new Error(data.message || data.error || "连接失败")
       }
-      toast({ title: "CMCC 网关已连接" })
+      toast({ title: "CMCC 网关已连接", description: "按需连接模式：空闲 25 秒后自动断开" })
       await refreshStatus()
     } catch (error) {
       toast({
@@ -125,6 +133,9 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
     }
   }
 
+  const formatTime = (ts: number | null) =>
+    ts ? new Date(ts).toLocaleString("zh-CN", { hour12: false }) : "无"
+
   const connectedText = !keyFilled
     ? "未填写本通道的 CMCC_API_KEY"
     : !status
@@ -132,10 +143,10 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
         ? "查询中"
         : "保存渠道后可查询连接状态"
       : status.connected && status.authenticated
-        ? "已连接并完成鉴权"
+        ? "按需连接 · 在线（空闲 25 秒后自动断开）"
         : status.connected
-          ? "已连接，等待鉴权"
-          : "未连接"
+          ? "按需连接 · 连接中"
+          : `未连接（按需）· 上次连接 ${formatTime(status.lastConnectAt)}`
 
   const lastError =
     status?.lastError && !(status.hasRecipient && status.lastError.startsWith("尚无默认接收人"))
@@ -208,6 +219,14 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
           {lastError && (
             <span className="ml-2 text-kumo-text-danger">最近错误：{lastError}</span>
           )}
+        </div>
+      )}
+      {keyFilled && status?.configured && (status.pendingSends > 0 || status.retainedSends.length > 0) && (
+        <div className="text-sm text-muted-foreground">
+          待发队列：
+          <span className="ml-1 font-medium text-foreground">
+            待重试 {status.pendingSends} 条{status.retainedSends.length > 0 ? `，已保留 ${status.retainedSends.length} 条（三次重试失败，不会丢弃）` : ""}
+          </span>
         </div>
       )}
 

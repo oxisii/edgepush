@@ -3,12 +3,11 @@ import {
   DEFAULT_CMCC_SERVER,
   DEFAULT_CMCC_UPLOAD,
   DEFAULT_CMCC_VERSION,
-  HEARTBEAT_INTERVAL_MS,
-  PONG_TIMEOUT_MS,
-  RECONNECT_DELAY_MS,
+  IDLE_DISCONNECT_MS,
+  API_KEY_STORAGE_KEY,
 } from "./message-format"
-import { API_KEY_STORAGE_KEY } from "./message-format"
 import { handleInbound } from "./inbound"
+import { createSendSerializer } from "../send-queue"
 
 export interface CmccRuntime {
   readonly env: CloudflareEnv
@@ -23,6 +22,7 @@ export interface CmccHost extends CmccRuntime {
   errorMessage(error: unknown): string
 }
 
+// 按需连接：有推送才连，发完空闲 IDLE_DISCONNECT_MS 自动断开，不再续连、不发心跳
 export class CmccConnection {
   ws: WebSocket | null = null
   authenticated = false
@@ -30,12 +30,14 @@ export class CmccConnection {
   lastPongAt = 0
   lastConnectAt = 0
   lastDisconnectAt = 0
+  lastActivityAt = 0
 
   private connectPromise: Promise<void> | null = null
   private authResolve: (() => void) | null = null
   private authReject: ((reason?: unknown) => void) | null = null
   private authTimeout: ReturnType<typeof setTimeout> | null = null
-  private heartbeatTimer: ReturnType<typeof setInterval> | null = null
+  private idleTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly sendSerializer = createSendSerializer()
 
   constructor(private readonly runtime: CmccRuntime) {}
 
@@ -90,6 +92,23 @@ export class CmccConnection {
     } finally {
       this.connectPromise = null
     }
+  }
+
+  // 同一条连接上的发送串行化，多条并发推送共用一次连接按顺序发出
+  sendSerialized<T>(fn: () => Promise<T>): Promise<T> {
+    return this.sendSerializer(fn)
+  }
+
+  // 每次发出（或连接建立）后刷新空闲计时，超时自动断开
+  touchActivity(): void {
+    this.lastActivityAt = Date.now()
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer)
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null
+      if (this.isOpen()) {
+        this.close(1000, "idle timeout")
+      }
+    }, IDLE_DISCONNECT_MS)
   }
 
   markAuthenticated(): void {
@@ -179,39 +198,14 @@ export class CmccConnection {
     ws.send(JSON.stringify({ type: "auth", apiKey: this.cmccApiKey, version: this.cmccVersion }))
 
     await authPromise
-    this.startHeartbeat()
-    await this.runtime.storage.setAlarm(Date.now() + 5 * 60_000)
-  }
-
-  private startHeartbeat(): void {
-    this.stopHeartbeat()
-    this.heartbeatTimer = setInterval(() => {
-      try {
-        if (!this.isOpen()) {
-          this.stopHeartbeat()
-          return
-        }
-        if (this.lastPongAt && Date.now() - this.lastPongAt > PONG_TIMEOUT_MS) {
-          this.lastError = "CMCC pong timeout"
-          this.ws.close(4002, "pong timeout")
-          return
-        }
-        this.ws.send(JSON.stringify({ type: "ping" }))
-      } catch (error) {
-        this.lastError = error instanceof Error ? error.message : String(error)
-      }
-    }, HEARTBEAT_INTERVAL_MS)
-  }
-
-  private stopHeartbeat(): void {
-    if (this.heartbeatTimer !== null) {
-      clearInterval(this.heartbeatTimer)
-      this.heartbeatTimer = null
-    }
+    this.touchActivity()
   }
 
   private cleanupSocket(close: boolean): void {
-    this.stopHeartbeat()
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer)
+      this.idleTimer = null
+    }
     if (this.authTimeout !== null) {
       clearTimeout(this.authTimeout)
       this.authTimeout = null
@@ -226,13 +220,16 @@ export class CmccConnection {
   }
 
   private handleSocketClose(event: CloseEvent): void {
-    this.stopHeartbeat()
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer)
+      this.idleTimer = null
+    }
     this.ws = null
     this.authenticated = false
     this.lastDisconnectAt = Date.now()
     if (event.code && event.code !== 1000) {
       this.lastError = `WebSocket closed: ${event.code} ${event.reason || ""}`.trim()
     }
-    this.runtime.waitUntil(this.runtime.storage.setAlarm(Date.now() + RECONNECT_DELAY_MS))
+    // 按需连接：断开后不重连，等下一次推送再连
   }
 }

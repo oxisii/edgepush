@@ -2,16 +2,31 @@ import { getCloudflareContext } from "@opennextjs/cloudflare"
 
 export const CMCC_GATEWAY_INTERNAL_BASE = "https://cmcc-gateway.internal"
 
+export interface CmccPendingSend {
+  id: string
+  kind: string
+  to: string
+  attempts: number
+  status: string
+  lastError: string | null
+  createdAt: number
+  updatedAt: number
+}
+
 export interface CmccGatewayStatus {
   ok: boolean
   service?: string
+  mode?: string
   configured?: boolean
   connected?: boolean
   authenticated?: boolean
   hasRecipient?: boolean
   recipient?: { id: string; source: string; updatedAt: number | null } | null
+  pendingSends?: number
+  retainedSends?: CmccPendingSend[]
   lastConnectAt?: number | null
   lastDisconnectAt?: number | null
+  lastActivityAt?: number | null
   lastPongAt?: number | null
   lastError?: string | null
   timestamp?: number

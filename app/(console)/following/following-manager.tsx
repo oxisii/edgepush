@@ -30,6 +30,11 @@ import {
 } from "@/components/ui/table"
 import { Checkbox } from "@/components/ui/checkbox"
 import { TablePanel } from "@/components/shell/table-panel"
+import {
+  PageToolbar,
+  ToolbarButton,
+  ToolbarSecondaryButton,
+} from "@/components/shell/page-toolbar"
 import { formatDate } from "@/lib/utils"
 import { CHANNEL_LABELS } from "@/lib/channels"
 import { stripPlatformSuffix } from "@/lib/following/name"
@@ -336,38 +341,40 @@ export function FollowingManager({
 
   return (
     <div>
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-        <SearchInput
-          placeholder="搜索追踪..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        <div className="kumo-panel flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2 sm:ml-auto sm:h-10 sm:shrink-0 sm:flex-nowrap sm:py-0">
-          <span className="shrink-0 text-sm font-medium">RSSHub</span>
-          <span className={rsshub.configured ? "shrink-0 kumo-badge kumo-badge-success" : "shrink-0 kumo-badge"}>
-            {rsshub.configured ? "已配置" : "未配置"}
-          </span>
-          {rsshubStatus ? (
-            <span
-              className="min-w-0 max-w-full text-xs text-muted-foreground sm:truncate"
-              title={rsshubMsg || undefined}
-            >
-              {rsshubStatus}
+      <PageToolbar
+        start={
+          <SearchInput
+            placeholder="搜索追踪..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        }
+        actions={
+          <div className="kumo-panel flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2 sm:h-10 sm:w-auto sm:flex-nowrap sm:py-0">
+            <span className="shrink-0 text-sm font-medium">RSSHub</span>
+            <span className={rsshub.configured ? "shrink-0 kumo-badge kumo-badge-success" : "shrink-0 kumo-badge"}>
+              {rsshub.configured ? "已配置" : "未配置"}
             </span>
-          ) : null}
-          <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-1">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={testRsshub}
-              disabled={rsshubBusy || !rsshub.configured}
-            >
-              测试连接
-            </Button>
-            <Button size="sm" onClick={openCreate}>新建追踪</Button>
+            {rsshubStatus ? (
+              <span
+                className="min-w-0 max-w-full text-xs text-muted-foreground sm:truncate"
+                title={rsshubMsg || undefined}
+              >
+                {rsshubStatus}
+              </span>
+            ) : null}
+            <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-1">
+              <ToolbarSecondaryButton
+                onClick={testRsshub}
+                disabled={rsshubBusy || !rsshub.configured}
+              >
+                测试连接
+              </ToolbarSecondaryButton>
+              <ToolbarButton onClick={openCreate}>新建追踪</ToolbarButton>
+            </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {list.length === 0 ? (
         <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">

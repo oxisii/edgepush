@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { PageToolbar, ToolbarButton } from "@/components/shell/page-toolbar"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -131,11 +132,15 @@ export function SchedulesManager({
 
   return (
     <div>
-      <div className="mb-3 flex justify-end">
-        <Button size="sm" onClick={() => { setForm({ ...emptyForm, fireAt: defaultFireAt() }); setError(""); setOpen(true) }}>
-          新建定时推送
-        </Button>
-      </div>
+      <PageToolbar
+        actions={
+          <ToolbarButton
+            onClick={() => { setForm({ ...emptyForm, fireAt: defaultFireAt() }); setError(""); setOpen(true) }}
+          >
+            新建定时推送
+          </ToolbarButton>
+        }
+      />
       {list.length === 0 ? (
         <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
           还没有定时推送

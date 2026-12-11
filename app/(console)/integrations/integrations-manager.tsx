@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { PageToolbar, ToolbarButton } from "@/components/shell/page-toolbar"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -155,9 +156,9 @@ export function IntegrationsManager({
 
   return (
     <div>
-      <div className="mb-3 flex justify-end">
-        <Button size="sm" onClick={openCreate}>新建集成</Button>
-      </div>
+      <PageToolbar
+        actions={<ToolbarButton onClick={openCreate}>新建集成</ToolbarButton>}
+      />
       {list.length === 0 ? (
         <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
           还没有 Webhook 集成
@@ -207,10 +208,10 @@ export function IntegrationsManager({
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex flex-wrap justify-end gap-1.5 sm:gap-2 lg:flex-nowrap">
-                    <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(webhookUrl(i))}><span>复制<span className="hidden sm:inline">地址</span></span></Button>
-                    <Button size="sm" variant="outline" onClick={() => rotate(i)}><span>轮换<span className="hidden sm:inline">密钥</span></span></Button>
-                    <Button size="sm" variant="outline" onClick={() => openEdit(i)}>编辑</Button>
-                    <Button size="sm" variant="destructive" onClick={() => remove(i)}>删除</Button>
+                    <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => navigator.clipboard.writeText(webhookUrl(i))}><span>复制<span className="hidden sm:inline">地址</span></span></Button>
+                    <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => rotate(i)}><span>轮换<span className="hidden sm:inline">密钥</span></span></Button>
+                    <Button size="sm" variant="outline" className="px-1.5 sm:px-2.5" onClick={() => openEdit(i)}>编辑</Button>
+                    <Button size="sm" variant="destructive" className="px-1.5 sm:px-2.5" onClick={() => remove(i)}>删除</Button>
                   </div>
                 </TableCell>
               </TableRow>

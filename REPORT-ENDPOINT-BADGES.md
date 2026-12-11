@@ -1,11 +1,11 @@
-# REPORT-ENDPOINT-BADGES 渠道徽章一行动态显示、追踪页顶部与 MCP 密钥菜单
+# REPORT-ENDPOINT-BADGES 渠道徽章一行动态显示、追踪页顶部、MCP 密钥菜单、全页面按钮位置与尺寸统一
 
 ## 任务与基线
 
-- 简报：`/tmp/brief-onpush-endpoint-badges.md`（含「追加」「追加二」两节，简报为准）。
+- 简报：`/tmp/brief-onpush-endpoint-badges.md`（含「追加」「追加二」「追加三」「追加四」四节，简报为准）。
 - 工作树 `/data/workspace/onpush-endpoint-badges`，分支 `fix/endpoint-channel-badges`，基底 `origin/main` = `9eda9dc`（侧栏去掉状态页入口、接口文案统一改「推送接口」）。
-- 主 checkout `/data/workspace/edgepush` 的分支没动；`git status` 里只有本线改动的 5 个修改文件 + 5 个新增文件。
-- 数据库零改动：无 D1 迁移、无 schema 变更；本地 D1（miniflare，`.wrangler/state`，gitignore）只灌 mock 数据，生产 D1 全程未连。
+- 第一轮（3fb7f61）交付「追加」「追加二」两项：渠道徽章一行动态显示、追踪页顶部搜索与紧凑 RSSHub 横条、MCP 密钥菜单文案与警示色，本轮未重做、未回退。第二轮在同一分支追加「追加三」（页面功能按钮位置统一）与「追加四」（按钮尺寸统一）。
+- 主 checkout `/data/workspace/edgepush` 的分支没动；数据库零改动：无 D1 迁移、无 schema 变更；本地 D1（miniflare，`.wrangler/state`，gitignore）只灌 mock 数据，生产 D1 全程未连。
 
 ## 一、推送接口列表通知渠道徽标
 
@@ -93,25 +93,76 @@
 - 「重置密钥」弹窗：由 `window.confirm` 换成 AlertDialog，标题「重置密钥」，正文「重置「{备注}」的密钥后旧密钥立即失效，需要把新密钥更新到客户端里」（保留旧密钥立即失效的提示），确认按钮用橙色描边（浅色 `border/color oklch(0.58 0.15 62)`、深色 `oklch(0.8 0.14 74)`，背景透明），成功后 toast「密钥已重置」并照旧弹出「密钥已生成」显示新密钥。
 - 真浏览器走通两条链路：改备注 → 行内名字变、toast「备注已更新」；重置密钥 → 确认弹窗 → 新密钥 `opm_…` 弹出、toast「密钥已重置」。
 
+## 五、全页面功能按钮位置统一（追加三）
+
+基准是追踪页顶部：一行，搜索框在左，功能按钮在右上，次要按钮贴主按钮左侧。盘查发现旧实现有四套写法，位置尺寸各不相同：
+
+- `kumo-toolbar` + `kumo-toolbar-actions`（推送接口、通知渠道）：搜索在左、主按钮在右上，但移动端按钮被 `w-full` 拉成整行宽。
+- `mb-3 flex justify-end`（心跳监控、定时推送、Webhook 集成）：只有按钮一行 28px 高，行高与有搜索框的页不同。
+- `mb-3 flex flex-wrap justify-between`（健康检查）：左侧文字链接、右侧两个按钮。
+- 无工具栏（MCP 密钥）：创建按钮在表格下方左下角。
+
+统一做法是新增共用 `components/shell/page-toolbar.tsx`，导出 `PageToolbar`（一行，`mb-4`、`sm:min-h-10 sm:flex-row sm:items-center`；`start` 在左，`actions` 在右并 `sm:ml-auto`），以及 `ToolbarButton`（主按钮）、`ToolbarSecondaryButton`（次要按钮）。八个页面全部改用它，删掉 `globals.css` 里已无引用的 `.kumo-toolbar` / `.kumo-toolbar-actions` 三条规则，不再逐页写布局类。
+
+1280×900 实测（同一登录会话逐页切路由，Playwright 量 `getBoundingClientRect`）：
+
+| 页面 | 改前主按钮 | 改前次要按钮 | 改后主按钮 | 改后次要按钮 |
+| --- | --- | --- | --- | --- |
+| 推送接口 | 新建 68×28 @x1180 y94（右上） | — | 新建 68×28 @x1180 y94（不变） | — |
+| 通知渠道 | 新建 68×28 @x1180 y94（右上） | — | 新建 68×28 @x1180 y94（不变） | — |
+| 健康检查 | 新建监控 68×28 @x1180 y88 | 公开状态页 82×28 @x1090 y88 | 新建监控 68×28 @x1180 y94 | 公开状态页 82×28 @x1090 y94 |
+| 心跳监控 | 新建心跳 68×28 @x1180 y88 | — | 新建心跳 68×28 @x1180 y94 | — |
+| 定时推送 | 新建定时推送 92×28 @x1156 y88 | — | 新建定时推送 92×28 @x1156 y94 | — |
+| Webhook 集成 | 新建集成 68×28 @x1180 y88 | — | 新建集成 68×28 @x1180 y94 | — |
+| MCP 密钥 | 创建密钥 76×36 @x280 y248（表格下方左侧） | — | 创建密钥 68×28 @x1180 y94（右上） | — |
+| 追踪 | 新建追踪 68×28 @x1167 y94（右上） | 测试连接 70×28 @x1089 y94 | 新建追踪 68×28 @x1167 y94（基准不动） | 测试连接 70×28 @x1089 y94 |
+
+- 八页主按钮右缘统一落在 x=1248（内容右边界），同一行的 `y=94`；有搜索框的三页搜索框同为 384×40 @x280 y88。
+- 次要按钮与主按钮间距 8px（`gap-2`）：健康检查 1090…1172 对 1180，追踪 1089…1159 对 1167。
+- 工具栏行统一 40px 高（`sm:min-h-10`），因此列表/面板起点从各页原来的 128/88 收敛到 1280 下一致的 y=144。
+- 搜索框所在行、搜索框宽度、图标按钮位置都不动；健康检查左侧「心跳监控 →」文字链接保留在左（`self-start`，只是不再拉伸成整行）。
+- 移动端 390×844：有搜索框的页搜索占一行、按钮右对齐在其下一行（推送接口 `新建` 68×28 @x306 y136，通知渠道 @x291 y136）；无搜索框的页按钮直接在第一行右对齐（心跳监控/定时推送/集成/MCP 均 y88，右缘 374）；健康检查链接一行、按钮一行（y116，右缘 374）。改前推送接口/通知渠道的按钮在移动端是整行宽（358×28 / 343×28），现在与追踪页同口径为右对齐自适应宽。
+- 全页 `scrollWidth == clientWidth`（390 下 390=390、375=375），无横向溢出。
+- 只动布局容器与按钮组件挂载，八个新建/创建弹窗、行内操作、搜索过滤、RSSHub 测试连接逻辑全部未改；真浏览器点开八页的「新建/创建」入口，弹窗均正常弹出（`[role=dialog]` 计数 1）。
+
+## 六、按钮尺寸统一（追加四）
+
+盘查结论：页面级主按钮此前三种尺寸——`size="sm"`（h-7 / 28px、px-2.5、text-xs、rounded-md，推送接口、通知渠道、健康检查、心跳监控、定时推送、Webhook 集成、追踪）与 MCP 的 `size` 默认（h-9 / 36px、px-3、text-sm）。
+
+统一到既有 `size="sm"` 一档（所有页面的功能按钮本来就在这一档，只有 MCP 例外），并由共用组件固定，页面不再自己写尺寸：
+
+- 主按钮：`ToolbarButton` = `Button size="sm"`（默认 variant）→ 高 28px、左右内边距 10px、字号 12px、圆角 6px。
+- 次要按钮：`ToolbarSecondaryButton` = `Button size="sm" variant="outline"` → 与主按钮完全同高同内边距同字号，仅描边样式不同。
+- 实测八页主按钮高度全部 28px、`font-size` 全部 12px、`padding-left/right` 全部 10px；次要按钮同样 28px / 12px / 10px（健康检查 82×28、追踪 70×28）。MCP 创建按钮由 76×36 / 13px / 12px 内边距收敛为 68×28 / 12px / 10px。
+- 移动端同一口径：390 下同为 28px 高、12px 字号、10px 内边距，无整行拉伸。
+- 表格行操作按钮本来就是 `size="sm"`，本轮把 Webhook 集成行按钮补上与其它页相同的 `px-1.5 sm:px-2.5` 紧凑内边距；实测五个有文本行按钮的页（健康检查、心跳监控、定时推送、Webhook 集成、追踪）行按钮统一 28px / 12px / 桌面 10px（移动 6px）。
+- 深色模式实测几何与浅色完全一致（八页按钮 28px、y94、右缘 1248、无溢出）。
+
 ## 改动文件
 
 - 新增 `components/channel-badges.tsx`（共用徽章：测量层 + `ResizeObserver` + 渲染）。
 - 新增 `lib/channel-badge-fit.ts`（纯函数适配算法与常量）。
 - 新增 `lib/following/search.ts`（名称过滤）。
 - 新增 `tests/channel-badge-fit.test.ts`（10 项）、`tests/following-search.test.ts`（7 项）。
-- 改 `components/endpoint-table.tsx`：删本地 `ChannelBadges`，接入共用组件；通知渠道列 `lg:w-[244px]`；`lg:min-w-[42rem]`；移动端次要行用共用组件。
-- 改 `app/(console)/following/following-manager.tsx`：删本地 `ChannelBadges` 与 `splitChannelPreview` 引用；顶部加搜索框 + 紧凑 RSSHub 横条；表格接入 `filteredList` 与共用组件。
-- 改 `app/(console)/mcp-keys/mcp-keys-manager.tsx`：菜单文案与警示色、备注弹窗、重置密钥 AlertDialog 与两条 toast。
-- 改 `app/globals.css`、`tailwind.config.ts`：新增 `--kumo-text-warning` / `text-kumo-text-warning`。
+- 新增 `components/shell/page-toolbar.tsx`（`PageToolbar` / `ToolbarButton` / `ToolbarSecondaryButton`）。
+- 改 `components/endpoint-table.tsx`：删本地 `ChannelBadges`，接入共用组件；通知渠道列 `lg:w-[244px]`；`lg:min-w-[42rem]`；移动端次要行用共用组件；工具栏换 `PageToolbar`。
+- 改 `components/channel-table.tsx`：工具栏换 `PageToolbar`。
+- 改 `components/endpoint-dialog.tsx`、`components/channel-dialog.tsx`：新建入口按钮去掉移动端整行宽，与共用按钮同尺寸。
+- 改 `app/(console)/following/following-manager.tsx`：删本地 `ChannelBadges` 与 `splitChannelPreview` 引用；顶部换 `PageToolbar`（搜索框 + 紧凑 RSSHub 横条 + 两个共用按钮）；表格接入 `filteredList` 与共用组件。
+- 改 `app/(console)/monitors/monitors-manager.tsx`、`app/(console)/monitors/heartbeats/heartbeats-manager.tsx`、`app/(console)/schedules/schedules-manager.tsx`、`app/(console)/integrations/integrations-manager.tsx`：顶部工具栏换 `PageToolbar` 与共用按钮；集成行按钮补紧凑内边距。
+- 改 `app/(console)/mcp-keys/mcp-keys-manager.tsx`：菜单文案与警示色、备注弹窗、重置密钥 AlertDialog 与两条 toast；创建按钮从表格下方挪到右上工具栏。
+- 改 `app/globals.css`：新增 `--kumo-text-warning` 变量（第一轮），删除 `.kumo-toolbar` / `.kumo-toolbar-actions` / `.kumo-toolbar-actions :where(button)` 三条已无引用的规则。
+- 改 `tailwind.config.ts`：挂 `text-kumo-text-warning`。
 
 ## 验证
 
-环境：Node 22.23.3 / pnpm 12.15.0；`node_modules` 由 `cp -al` 硬链接克隆自主 checkout（gitignore，未提交）；本地 `next dev --turbopack`（3210/3211）+ 本地 D1（`wrangler d1 execute --local` 打迁移与 mock，只写本地）；登录本地库账号 `local` 走 Credentials 拿真会话；Playwright 真 Chromium 渲染，脚本 `/tmp/badge-seed/check.js`、`unconfig.js`，截图 24 张在 `/tmp/badge-seed/shots/`。
+环境：Node 22.23.3 / pnpm 12.15.0；`node_modules` 由 `cp -al` 硬链接克隆自主 checkout（gitignore，未提交）；本地 `next dev --turbopack`（3210）+ 本地 D1（miniflare，`.wrangler/state`，只写本地）；登录本地库账号 `local` 走 Credentials 拿真会话；Playwright 真 Chromium（`chromium-1255`）渲染，脚本 `/tmp/btn-audit/audit.js`、`detail.js`、`rows.js`、`dark-smoke.js`，截图在 `/tmp/btn-audit/before|after|final|dark/`。
 
 - `pnpm exec tsc --noEmit`：0 错误。
-- `pnpm exec vitest run`：13 个文件 / 180 项全通过（新增 17 项）。
+- `pnpm exec vitest run`：13 个文件 / 180 项全通过。
 - `pnpm build`：`✓ Compiled successfully`，`BUILD_EXIT=0`。
-- 真浏览器覆盖：推送接口桌面/移动/深色徽章三种情况、缩放重适配、追踪列表徽章、搜索过滤与空状态、顶部横条（1440/1280/1024/768/640/390）与未配置态、MCP 菜单颜色与两条弹窗/toast、深色模式徽章与 MCP 颜色。
+- 真浏览器（第一轮）覆盖：推送接口桌面/移动/深色徽章三种情况、缩放重适配、追踪列表徽章、搜索过滤与空状态、顶部横条（1440/1280/1024/768/640/390）与未配置态、MCP 菜单颜色与两条弹窗/toast、深色模式徽章与 MCP 颜色。
+- 真浏览器（第二轮）覆盖：八页在 1280×900、1024×800、390×844 三档逐页量工具栏按钮与面板几何；深色模式下八页同量；八页新建/创建入口逐个点开确认弹窗。
 - 深色模式徽章实测底色 `lab(18.7 …)`、字色 `lab(74.4 …)`，与浅色（近白底、深灰字）一致反转；MCP 三种颜色在深色下同样可分。
 - 已知与本次改动无关：深色偏好下切页会有一条 React hydration 提示（`data-mode` 服务端 light / 客户端 dark），来源是 `app/layout.tsx` 里的既有主题脚本；本次未改的 `/channels` 页面同样出现，说明不是本线引入。
 
@@ -120,6 +171,8 @@
 - 徽章区宽度取 220px（与追踪列表一致），接口表「通知渠道」列在 1280 实际被表格均分到 362px，右侧留白属于该表既有的列宽分配方式（状态、操作列同样被均分），换徽章数量不改变列宽。
 - RSSHub 未配置指引只在横条里去掉变量名；新建/设置面板里的配置说明保持原样（简报只约束横条）。
 - 追踪列表移动端次要行仍是「名字、名字…」的文本（`channelNamesPreview`），本次只把桌面通道列换成共用徽章。
+- 按钮尺寸统一的范围是页面级工具栏按钮与表格行操作按钮；弹窗内的「取消/保存/创建」仍是 `Button` 默认档（h-9），属弹窗层级，不在本轮「每个页面的功能按钮」口径内，未改动。
+- 侧栏在 `/monitors/heartbeats` 下「健康检查」与「心跳监控」同时高亮，是 `components/shell/nav.ts` 既有的前缀匹配行为，本轮未触碰，未修复。
 - 未合 main、未部署。
 
 DONE

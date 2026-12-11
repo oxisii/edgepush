@@ -33,6 +33,7 @@ import { TablePanel } from "@/components/shell/table-panel"
 import { formatDate } from "@/lib/utils"
 import { CHANNEL_LABELS } from "@/lib/channels"
 import { stripPlatformSuffix } from "@/lib/following/name"
+import { followingTypeLabel } from "@/lib/following/type-label"
 import type { FollowingWithChannels, FollowingChannelSummary } from "@/lib/db/schema/followings"
 
 interface ChannelOption {
@@ -48,21 +49,6 @@ interface RsshubStatus {
 
 /** 新建/编辑表单里的 RSSHub 目标（提交时映射为 type=rsshub + rsshubTarget） */
 const RSSHUB_FORM_TYPES = ["telegram", "x", "youtube"] as const
-
-/**
- * 列表类型列显示平台：github→GitHub、rsshub 按 telegram/x/youtube→Telegram/X/YouTube、
- * 纯 rss→RSS。桌面端与移动端共用本函数。
- */
-function typeLabel(f: FollowingWithChannels): string {
-  if (f.type === "rsshub") {
-    if (f.rsshubTarget === "telegram") return "Telegram"
-    if (f.rsshubTarget === "x") return "X"
-    if (f.rsshubTarget === "youtube") return "YouTube"
-    return "RSSHub"
-  }
-  if (f.type === "github") return "GitHub"
-  return "RSS"
-}
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   active: { label: "追踪中", cls: "kumo-badge kumo-badge-success" },
@@ -346,12 +332,12 @@ export function FollowingManager({
                       <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
-                      <span>{typeLabel(f)}</span>
+                      <span>{followingTypeLabel(f)}</span>
                       <span>{(f.channels ?? []).map((c) => c.name).join("、") || "未挂通道"}</span>
                       <span>{f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "未检查"}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">{typeLabel(f)}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{followingTypeLabel(f)}</TableCell>
                   <TableCell className="hidden sm:table-cell">
                     <ChannelBadges channels={f.channels ?? []} />
                   </TableCell>

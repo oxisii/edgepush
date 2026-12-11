@@ -1,6 +1,8 @@
 import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
+import { cronExpressionFor, resolveCronTrigger } from './cron-trigger';
 
 // Product name is OnPush; production uses Worker/D1 name `edgepush`.
 const dbName = process.env.D1_DATABASE_NAME || 'edgepush';
@@ -28,6 +30,8 @@ type WranglerConfig = {
 
 const wrangler = 'pnpm exec wrangler';
 
+let resolvedCronIntervalMinutes = 5;
+
 const run = (command: string) => {
   execSync(command, { stdio: 'inherit' });
 };
@@ -40,7 +44,7 @@ const writeWranglerConfig = (config: WranglerConfig) => {
   fs.writeFileSync(wranglerConfigPath, JSON.stringify(config, null, 2) + '\n');
 };
 
-const setupWranglerConfig = () => {
+export const setupWranglerConfig = () => {
   const wranglerExamplePath = path.resolve('wrangler.example.jsonc');
   const wranglerConfig = JSON.parse(fs.readFileSync(wranglerExamplePath, 'utf-8')) as WranglerConfig;
   wranglerConfig.name = projectName;
@@ -51,6 +55,10 @@ const setupWranglerConfig = () => {
   }
   if (process.env.SKIP_CRON_TRIGGERS === 'true') {
     delete wranglerConfig.triggers;
+  } else {
+    const trigger = resolveCronTrigger(process.env.CRON_INTERVAL_MINUTES);
+    resolvedCronIntervalMinutes = trigger.minutes;
+    wranglerConfig.triggers = { crons: [trigger.expression] };
   }
   writeWranglerConfig(wranglerConfig);
 };
@@ -91,7 +99,7 @@ const applyMigrations = () => {
   run(`${wrangler} d1 migrations apply "${dbName}" --remote`);
 };
 
-const writeEnvFile = () => {
+export const writeEnvFile = () => {
   const envFilePath = path.resolve('.env');
   const envVariables = [
     `AUTH_SECRET=${process.env.AUTH_SECRET ?? ''}`,
@@ -106,6 +114,8 @@ const writeEnvFile = () => {
   if (process.env.RSSHUB_ACCESS_KEY) {
     envVariables.push(`RSSHUB_ACCESS_KEY=${process.env.RSSHUB_ACCESS_KEY}`);
   }
+  // 实际 cron tick 间隔随部署注入，Worker 运行时与设置界面据此计算任务间隔下限
+  envVariables.push(`CRON_INTERVAL_MINUTES=${resolvedCronIntervalMinutes}`);
   fs.writeFileSync(envFilePath, envVariables.join('\n') + '\n');
 };
 
@@ -134,6 +144,8 @@ const deployWorker = () => {
   console.log('Deployment completed successfully');
 };
 
+export const getResolvedCronIntervalMinutes = () => resolvedCronIntervalMinutes;
+
 const main = async () => {
   try {
     if (!process.env.CLOUDFLARE_API_TOKEN) {
@@ -156,4 +168,9 @@ const main = async () => {
   }
 };
 
-main();
+const isMain =
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isMain) {
+  main();
+}

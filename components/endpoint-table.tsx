@@ -148,7 +148,7 @@ export function EndpointTable({
   async function handleCopyLink(endpoint: EndpointWithChannels) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/api/push/${endpoint.id}`)
-      toast({ description: "接口链接已复制" })
+      toast({ description: "链接已复制" })
     } catch (error) {
       console.error('Copy endpoint link error:', error)
       toast({
@@ -229,7 +229,7 @@ export function EndpointTable({
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => handleCopyLink(endpoint)}>
                           <Link2 className="h-4 w-4 mr-2" />
-                          复制接口链接
+                          复制链接
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => handleTest(endpoint)}

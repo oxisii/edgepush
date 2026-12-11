@@ -7,7 +7,7 @@ export const FOLLOWING_TYPES = ["github", "rss", "rsshub"] as const
 export type FollowingType = (typeof FOLLOWING_TYPES)[number]
 
 /** RSSHub 关注的目标平台（type=rsshub 时存于 rsshubTarget） */
-export const RSSHUB_TARGETS = ["telegram", "x", "youtube"] as const
+export const RSSHUB_TARGETS = ["telegram", "youtube"] as const
 export type RssHubTarget = (typeof RSSHUB_TARGETS)[number]
 
 export const FOLLOWING_STATUSES = ["active", "paused", "invalid"] as const

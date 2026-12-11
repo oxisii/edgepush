@@ -12,6 +12,7 @@ import { resolveFollowingChannels } from "@/lib/db/queries"
 import { generateId } from "@/lib/utils"
 import { FeedError, fetchAndParseFeed, isPrereleaseTag, type FeedItem } from "./feeds"
 import { buildRsshubUrl } from "./rsshub"
+import { stripPlatformSuffix } from "./name"
 import type { RsshubConfig } from "./rsshub-config"
 
 const MAX_ERROR_LENGTH = 300
@@ -35,6 +36,8 @@ export interface CheckResult {
 }
 
 function buildPushPayload(following: Following, item: FeedItem, now: Date, displayUrl: string) {
+  // 推送文案里的名字与列表/设置面板一致：去掉末尾平台标记（库里的存值不动）
+  const followingName = stripPlatformSuffix(following.name)
   if (following.type === "github") {
     const body = `${following.sourceLabel} 发布了新版本 ${item.title}`
       + (item.summary ? `\n${item.summary}` : "")
@@ -43,7 +46,7 @@ function buildPushPayload(following: Following, item: FeedItem, now: Date, displ
       event: "following.new",
       type: following.type,
       followingId: following.id,
-      followingName: following.name,
+      followingName,
       source: following.sourceLabel,
       sourceUrl: displayUrl,
       title: `【新版本】${following.sourceLabel} ${item.title}`,
@@ -56,14 +59,14 @@ function buildPushPayload(following: Following, item: FeedItem, now: Date, displ
       time: iso(now),
     }
   }
-  const body = `${following.name} 有新内容：${item.title}`
+  const body = `${followingName} 有新内容：${item.title}`
     + (item.summary ? `\n${item.summary}` : "")
     + `\n链接：${item.url}`
   return {
     event: "following.new",
     type: following.type,
     followingId: following.id,
-    followingName: following.name,
+    followingName,
     source: following.sourceLabel,
     sourceUrl: displayUrl,
     title: `【更新】${item.title}`,

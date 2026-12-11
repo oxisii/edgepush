@@ -12,6 +12,7 @@ import { FeedError } from "@/lib/following/feeds"
 import { computeFollowingSource, fetchInitialItems } from "@/lib/following/source"
 import { readRsshubConfig } from "@/lib/following/rsshub-config"
 import { recordInitialItems } from "@/lib/following/run"
+import { stripPlatformSuffix } from "@/lib/following/name"
 
 const createSchema = z.object({
   type: z.enum(FOLLOWING_TYPES),
@@ -60,11 +61,15 @@ export async function POST(request: NextRequest) {
     const initial = await fetchInitialItems(address, parsed.type)
 
     const now = new Date().toISOString()
+    // 没填名字时用订阅标题派生：RSSHub 标题带「 - Telegram Channel」这类平台标记，
+    // 类型列已经显示平台，派生时先去掉（与展示、推送文案同一套处理）
     const name =
       parsed.name?.trim() ||
       (parsed.type === "github"
         ? address.sourceLabel
-        : initial.feedTitle || safeHostname(address.fetchUrl ?? address.sourceUrl) || address.sourceLabel)
+        : stripPlatformSuffix(initial.feedTitle) ||
+          safeHostname(address.fetchUrl ?? address.sourceUrl) ||
+          address.sourceLabel)
 
     const row = {
       id: generateId(),

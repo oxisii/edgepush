@@ -150,7 +150,7 @@ export function ChannelTable({ channels }: ChannelTableProps) {
         <EmptyScreen
           icon={<LayoutGrid className="h-5 w-5" />}
           headline="还没有通知渠道"
-          description="先添加一个推送通知渠道，之后就可以为它创建接口"
+          description="先添加一个推送通知渠道，之后就可以为它创建推送接口"
         />
       ) : (
       <TablePanel minWidthClass="lg:min-w-[32rem]">

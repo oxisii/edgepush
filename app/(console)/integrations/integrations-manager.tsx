@@ -231,7 +231,7 @@ export function IntegrationsManager({
           <DialogHeader>
             <DialogTitle>{editing ? "编辑集成" : "新建集成"}</DialogTitle>
             <DialogDescription>
-              事件会归一化成 body 推送到目标（模板占位符 ${"${body.title}"}、${"${body.body}"}、${"${body.event}"} 等）。留空消息模板时按目标接口自身规则渲染。
+              事件会归一化成 body 推送到目标（模板占位符 ${"${body.title}"}、${"${body.body}"}、${"${body.event}"} 等）。留空消息模板时按目标推送接口自身规则渲染。
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">
@@ -256,8 +256,8 @@ export function IntegrationsManager({
                 <Select value={form.targetType} onValueChange={(v) => setForm({ ...form, targetType: v, targetId: "" })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="endpoint">接口</SelectItem>
-                    <SelectItem value="group">接口组</SelectItem>
+                    <SelectItem value="endpoint">推送接口</SelectItem>
+                    <SelectItem value="group">推送接口组</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -280,7 +280,7 @@ export function IntegrationsManager({
                 className="font-mono text-xs"
                 value={form.rule}
                 onChange={(e) => setForm({ ...form, rule: e.target.value })}
-                placeholder={'留空则按目标接口规则渲染；例如 {"text":"${body.title}\n${body.body}"}（钉钉/企微/飞书 text 模板）'}
+                placeholder={'留空则按目标推送接口规则渲染；例如 {"text":"${body.title}\n${body.body}"}（钉钉/企微/飞书 text 模板）'}
               />
             </div>
             {error ? <p className="text-sm text-destructive">{error}</p> : null}

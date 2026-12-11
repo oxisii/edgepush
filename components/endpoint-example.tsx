@@ -39,9 +39,9 @@ export function EndpointExample({ endpoint, open, onOpenChange }: EndpointExampl
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>接口示例</DialogTitle>
+          <DialogTitle>推送接口示例</DialogTitle>
           <DialogDescription>
-            查看接口调用示例和依赖的变量
+            查看推送接口调用示例和依赖的变量
           </DialogDescription>
         </DialogHeader>
 

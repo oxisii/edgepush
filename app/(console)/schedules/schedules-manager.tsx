@@ -214,8 +214,8 @@ export function SchedulesManager({
                 <Select value={form.targetType || "none"} onValueChange={(v) => setForm({ ...form, targetType: v === "none" ? "" : v, targetId: "" })}>
                   <SelectTrigger><SelectValue placeholder="选择类型" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="endpoint">接口</SelectItem>
-                    <SelectItem value="group">接口组</SelectItem>
+                    <SelectItem value="endpoint">推送接口</SelectItem>
+                    <SelectItem value="group">推送接口组</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -80,7 +80,7 @@ export function EndpointTable({
       console.error('加载接口失败:', error)
       toast({
         variant: "destructive",
-        description: error instanceof Error ? error.message : "加载接口失败"
+        description: error instanceof Error ? error.message : "加载推送接口失败"
       })
     }
   }
@@ -105,7 +105,7 @@ export function EndpointTable({
       setIsDeleting(true)
       await deleteEndpoint(endpointToDelete.id)
       await loadEndpoints()
-      toast({ description: "接口已删除" })
+      toast({ description: "推送接口已删除" })
       setDeleteDialogOpen(false)
     } catch (error) {
       console.error('Error deleting endpoint:', error)
@@ -162,7 +162,7 @@ export function EndpointTable({
     <div className="space-y-4">
       <div className="kumo-toolbar">
         <SearchInput
-          placeholder="搜索接口..."
+          placeholder="搜索推送接口..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -177,7 +177,7 @@ export function EndpointTable({
       {filteredEndpoints.length === 0 && !searchQuery ? (
         <EmptyScreen
           icon={<KeyRound className="h-5 w-5" />}
-          headline="还没有接口"
+          headline="还没有推送接口"
           description="先创建一个推送接口，配好通知渠道和消息模板后就能发请求"
         />
       ) : (
@@ -194,7 +194,7 @@ export function EndpointTable({
             {filteredEndpoints.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  未找到匹配的接口
+                  未找到匹配的推送接口
                 </TableCell>
               </TableRow>
             ) : (
@@ -274,7 +274,7 @@ export function EndpointTable({
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除接口 {endpointToDelete?.name} 吗？此操作无法撤销
+              确定要删除推送接口 {endpointToDelete?.name} 吗？此操作无法撤销
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -151,10 +151,10 @@ export async function sendToEndpoint(
 ): Promise<DetailedPushResult> {
   const channelList = await resolveEndpointChannels(db, endpoint)
   if (channelList.length === 0) {
-    return { ok: false, status: 404, message: "接口不存在", total: 0, successCount: 0, failedCount: 0, details: [] }
+    return { ok: false, status: 404, message: "推送接口不存在", total: 0, successCount: 0, failedCount: 0, details: [] }
   }
   if (endpoint.status !== "active") {
-    return { ok: false, status: 403, message: "接口已禁用", total: 0, successCount: 0, failedCount: 0, details: [] }
+    return { ok: false, status: 403, message: "推送接口已禁用", total: 0, successCount: 0, failedCount: 0, details: [] }
   }
 
   const rule = ruleOverride ?? endpoint.rule
@@ -174,7 +174,7 @@ export async function pushToEndpointId(
     where: eq(endpoints.id, endpointId),
   })
   if (!endpoint) {
-    return { ok: false, status: 404, message: "接口不存在" }
+    return { ok: false, status: 404, message: "推送接口不存在" }
   }
   try {
     return await sendToEndpoint(db, endpoint, payload, ruleOverride)

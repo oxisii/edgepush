@@ -97,10 +97,10 @@ export function EndpointDialog({
       setIsPending(true)
       if (mode === "edit" && endpoint) {
         await updateEndpoint(endpoint.id, data)
-        toast({ description: "接口已更新" })
+        toast({ description: "推送接口已更新" })
       } else {
         await createEndpoint(data)
-        toast({ description: "接口已创建" })
+        toast({ description: "推送接口已创建" })
       }
       setOpen(false)
       form.reset()
@@ -154,7 +154,7 @@ export function EndpointDialog({
       <DialogContent className="sm:max-h-[calc(100dvh-1rem)] sm:max-w-[860px]">
         <DialogHeader>
           <DialogTitle>
-            {mode === "edit" ? "接口设置" : "新建推送接口"}
+            {mode === "edit" ? "推送接口设置" : "新建推送接口"}
           </DialogTitle>
           <DialogDescription>
             {mode === "edit" ? "名称、通知渠道、消息模版等配置都在这里" : "添加一个新的推送接口"}
@@ -172,7 +172,7 @@ export function EndpointDialog({
                     <span className="text-kumo-text-danger ml-1">*</span>
                   </FormLabel>
                   <FormControl>
-                    <Input placeholder="请输入接口名称" {...field} />
+                    <Input placeholder="请输入推送接口名称" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

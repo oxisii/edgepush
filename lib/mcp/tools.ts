@@ -297,9 +297,9 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "send_push",
     {
-      description: "向指定接口发送推送消息（与 POST /api/push/:id 相同的发送路径），返回各渠道成功/失败结果",
+      description: "向指定推送接口发送推送消息（与 POST /api/push/:id 相同的发送路径），返回各渠道成功/失败结果",
       inputSchema: {
-        endpoint: z.string().describe("接口 id 或接口名称"),
+        endpoint: z.string().describe("推送接口 id 或推送接口名称"),
         title: z.string().describe("消息标题"),
         text: z.string().describe("消息正文"),
       },
@@ -313,7 +313,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
           ),
           with: { channel: true },
         })
-        if (!ep) return fail("接口不存在")
+        if (!ep) return fail("推送接口不存在")
         const result = await sendToEndpoint(db, ep as any, { title, text })
         return ok({
           endpoint: { id: ep.id, name: ep.name },
@@ -411,15 +411,15 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "get_endpoint",
     {
-      description: "查询单个接口的详情（含渠道类型，渠道凭据不返回）",
-      inputSchema: { id: z.string().describe("接口 id") },
+      description: "查询单个推送接口的详情（含渠道类型，渠道凭据不返回）",
+      inputSchema: { id: z.string().describe("推送接口 id") },
     },
     async ({ id }) => {
       const ep = await db.query.endpoints.findFirst({
         where: and(eq(endpoints.id, id), eq(endpoints.userId, ownerId)),
         with: { channel: true },
       })
-      if (!ep) return fail("接口不存在")
+      if (!ep) return fail("推送接口不存在")
       const { channel, ...rest } = ep
       return ok({ ...rest, channel: channel ? sanitizeChannel(channel as Channel) : null })
     },
@@ -452,7 +452,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     {
       description: "更新推送接口（name / channelId / rule / status 可选）",
       inputSchema: {
-        id: z.string().describe("接口 id"),
+        id: z.string().describe("推送接口 id"),
         name: z.string().min(1).max(50).optional(),
         channelId: z.string().min(1).optional(),
         rule: z.string().min(1).optional(),
@@ -463,7 +463,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const ep = await db.query.endpoints.findFirst({
         where: and(eq(endpoints.id, id), eq(endpoints.userId, ownerId)),
       })
-      if (!ep) return fail("接口不存在")
+      if (!ep) return fail("推送接口不存在")
       const [row] = await db.update(endpoints).set(rest as any).where(eq(endpoints.id, id)).returning()
       return ok(row)
     },
@@ -473,13 +473,13 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "delete_endpoint",
     {
       description: "删除推送接口",
-      inputSchema: { id: z.string().describe("接口 id") },
+      inputSchema: { id: z.string().describe("推送接口 id") },
     },
     async ({ id }) => {
       const ep = await db.query.endpoints.findFirst({
         where: and(eq(endpoints.id, id), eq(endpoints.userId, ownerId)),
       })
-      if (!ep) return fail("接口不存在")
+      if (!ep) return fail("推送接口不存在")
       await db.delete(endpoints).where(eq(endpoints.id, id))
       return ok({ ok: true })
     },
@@ -489,13 +489,13 @@ export function registerTools(server: McpServer, ctx: McpContext) {
     "toggle_endpoint",
     {
       description: "启用/停用推送接口",
-      inputSchema: { id: z.string().describe("接口 id") },
+      inputSchema: { id: z.string().describe("推送接口 id") },
     },
     async ({ id }) => {
       const ep = await db.query.endpoints.findFirst({
         where: and(eq(endpoints.id, id), eq(endpoints.userId, ownerId)),
       })
-      if (!ep) return fail("接口不存在")
+      if (!ep) return fail("推送接口不存在")
       const [row] = await db
         .update(endpoints)
         .set({ status: ep.status === "active" ? "inactive" : "active" })
@@ -508,7 +508,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "list_endpoint_groups",
     {
-      description: "列出接口分组及组内接口",
+      description: "列出推送接口分组及组内推送接口",
       inputSchema: {},
     },
     async () => {
@@ -538,17 +538,17 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "create_endpoint_group",
     {
-      description: "创建接口分组",
+      description: "创建推送接口分组",
       inputSchema: {
         name: z.string().min(1, "名称不能为空"),
-        endpointIds: z.array(z.string()).min(1, "至少选择一个接口"),
+        endpointIds: z.array(z.string()).min(1, "至少选择一个推送接口"),
       },
     },
     async ({ name, endpointIds }) => {
       const valid = await db.query.endpoints.findMany({
         where: and(eq(endpoints.userId, ownerId), inArray(endpoints.id, endpointIds)),
       })
-      if (valid.length !== endpointIds.length) return fail("部分接口不存在或无权访问")
+      if (valid.length !== endpointIds.length) return fail("部分推送接口不存在或无权访问")
       const groupId = generateId()
       const now = new Date()
       await db.insert(endpointGroups).values({
@@ -567,7 +567,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "update_endpoint_group",
     {
-      description: "更新接口分组（name 和/或 endpointIds，endpointIds 会整体替换组内接口）",
+      description: "更新推送接口分组（name 和/或 endpointIds，endpointIds 会整体替换组内推送接口）",
       inputSchema: {
         id: z.string().describe("分组 id"),
         name: z.string().min(1).optional(),
@@ -578,7 +578,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
       const group = await db.query.endpointGroups.findFirst({
         where: and(eq(endpointGroups.id, id), eq(endpointGroups.userId, ownerId)),
       })
-      if (!group) return fail("接口组不存在或无权访问")
+      if (!group) return fail("推送接口组不存在或无权访问")
       if (name !== undefined) {
         await db.update(endpointGroups).set({ name, updatedAt: new Date() }).where(eq(endpointGroups.id, id))
       }
@@ -586,7 +586,7 @@ export function registerTools(server: McpServer, ctx: McpContext) {
         const valid = await db.query.endpoints.findMany({
           where: and(eq(endpoints.userId, ownerId), inArray(endpoints.id, endpointIds)),
         })
-        if (valid.length !== endpointIds.length) return fail("部分接口不存在或无权访问")
+        if (valid.length !== endpointIds.length) return fail("部分推送接口不存在或无权访问")
         await db.delete(endpointToGroup).where(eq(endpointToGroup.groupId, id))
         await db.insert(endpointToGroup).values(endpointIds.map((endpointId: string) => ({ endpointId, groupId: id })))
       }
@@ -597,14 +597,14 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "delete_endpoint_group",
     {
-      description: "删除接口分组",
+      description: "删除推送接口分组",
       inputSchema: { id: z.string().describe("分组 id") },
     },
     async ({ id }) => {
       const group = await db.query.endpointGroups.findFirst({
         where: and(eq(endpointGroups.id, id), eq(endpointGroups.userId, ownerId)),
       })
-      if (!group) return fail("接口组不存在或无权访问")
+      if (!group) return fail("推送接口组不存在或无权访问")
       await db.delete(endpointToGroup).where(eq(endpointToGroup.groupId, id))
       await db.delete(endpointGroups).where(eq(endpointGroups.id, id))
       return ok({ ok: true })
@@ -614,14 +614,14 @@ export function registerTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "toggle_endpoint_group",
     {
-      description: "启用/停用接口分组",
+      description: "启用/停用推送接口分组",
       inputSchema: { id: z.string().describe("分组 id") },
     },
     async ({ id }) => {
       const group = await db.query.endpointGroups.findFirst({
         where: and(eq(endpointGroups.id, id), eq(endpointGroups.userId, ownerId)),
       })
-      if (!group) return fail("接口组不存在或无权访问")
+      if (!group) return fail("推送接口组不存在或无权访问")
       const [row] = await db
         .update(endpointGroups)
         .set({ status: group.status === "active" ? "inactive" : "active", updatedAt: new Date() })

@@ -25,7 +25,7 @@ export async function POST(
 
     if (!group) {
       return NextResponse.json(
-        { error: "接口组不存在或无权访问" },
+        { error: "推送接口组不存在或无权访问" },
         { status: 404 }
       )
     }

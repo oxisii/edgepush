@@ -204,8 +204,8 @@ export function HeartbeatsManager({
                   <SelectTrigger><SelectValue placeholder="不推送" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">不推送</SelectItem>
-                    <SelectItem value="endpoint">接口</SelectItem>
-                    <SelectItem value="group">接口组</SelectItem>
+                    <SelectItem value="endpoint">推送接口</SelectItem>
+                    <SelectItem value="group">推送接口组</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -27,15 +27,51 @@ export interface PushHistoryChannelResult {
   message: string
 }
 
+const BODY_KEYS = ["text", "body", "markdown", "content"]
+
+function collectText(value: unknown, out: string[] = []): string[] {
+  if (typeof value === "string") {
+    if (value.trim()) out.push(value)
+    return out
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectText(item, out)
+    return out
+  }
+  if (value !== null && typeof value === "object") {
+    for (const item of Object.values(value as Record<string, unknown>)) collectText(item, out)
+  }
+  return out
+}
+
+function collapseText(value: string): string {
+  return value.replace(/\s+/g, " ").trim()
+}
+
+function bodyLines(messageObj: Record<string, any>): string[] {
+  for (const key of BODY_KEYS) {
+    const parts = collectText(messageObj?.[key])
+    if (parts.length > 0) return parts.join("\n").split("\n")
+  }
+  return []
+}
+
 export function extractPushContent(messageObj: Record<string, any>): {
   title: string | null
   summary: string
 } {
-  const rawTitle = typeof messageObj?.title === "string" ? messageObj.title.trim() : ""
-  const body = [messageObj?.text, messageObj?.body, messageObj?.content]
-    .find((v): v is string => typeof v === "string" && v.length > 0) ?? ""
-  const summary = body.replace(/\s+/g, " ").trim().slice(0, SUMMARY_LENGTH)
-  return { title: rawTitle || null, summary }
+  const rawTitle = typeof messageObj?.title === "string" ? collapseText(messageObj.title) : ""
+  const lines = bodyLines(messageObj ?? {})
+  const firstIndex = lines.findIndex((line) => line.trim())
+  const firstContent =
+    firstIndex >= 0 ? collapseText(lines[firstIndex]).slice(0, SUMMARY_LENGTH) : ""
+  const rest = firstIndex >= 0 ? collapseText(lines.slice(firstIndex + 1).join("\n")) : ""
+  const body = collapseText(lines.join("\n"))
+
+  const title = rawTitle || firstContent
+  const summary = (rawTitle ? body : rest || body).slice(0, SUMMARY_LENGTH)
+
+  return { title: title || null, summary }
 }
 
 export async function recordPushHistory(

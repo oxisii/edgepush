@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   cleanupExpiredPushHistory,
   extractPushContent,
@@ -10,6 +10,7 @@ import {
   SUMMARY_LENGTH,
   DEFAULT_RETENTION_DAYS,
 } from "@/lib/push-history"
+import { sendToEndpoint } from "@/lib/push"
 
 function insertStub(capture: { values?: any }, fail = false) {
   return {
@@ -29,7 +30,7 @@ function insertStub(capture: { values?: any }, fail = false) {
 }
 
 describe("extractPushContent", () => {
-  it("标题完整保留，正文截断到前 100 字", () => {
+  it("有标题时取标题，正文截断到前 100 字", () => {
     const longBody = "字".repeat(300)
     const { title, summary } = extractPushContent({ title: "完整标题", text: longBody })
     expect(title).toBe("完整标题")
@@ -37,16 +38,65 @@ describe("extractPushContent", () => {
     expect(summary).toBe("字".repeat(100))
   })
 
-  it("正文空白折叠后再截断，无标题时 title 为 null", () => {
+  it("有标题时摘要保留完整正文，不与标题重复判断", () => {
+    expect(extractPushContent({ title: "推送标题", text: "首行\n次行" })).toEqual({
+      title: "推送标题",
+      summary: "首行 次行",
+    })
+    expect(extractPushContent({ title: "新短信", text: "验证码 1234" })).toEqual({
+      title: "新短信",
+      summary: "验证码 1234",
+    })
+  })
+
+  it("只有标题没有正文时摘要为空串", () => {
+    expect(extractPushContent({ title: "仅标题" })).toEqual({ title: "仅标题", summary: "" })
+  })
+
+  it("无标题时取正文首行，摘要接首行之后的内容", () => {
     const { title, summary } = extractPushContent({
       body: "  第一段\n\n  第二段  ",
     })
-    expect(title).toBeNull()
-    expect(summary).toBe("第一段 第二段")
+    expect(title).toBe("第一段")
+    expect(summary).toBe("第二段")
   })
 
-  it("text 缺失时回落 body/content", () => {
-    expect(extractPushContent({ content: "内容体" }).summary).toBe("内容体")
+  it("无标题且正文只有一行时摘要退回整行", () => {
+    expect(extractPushContent({ content: "内容体" })).toEqual({ title: "内容体", summary: "内容体" })
+  })
+
+  it("无标题时首行超过 100 字按 100 字截断", () => {
+    const { title } = extractPushContent({ text: "行首".concat("字".repeat(300)) })
+    expect(title).toHaveLength(SUMMARY_LENGTH)
+    expect(title).toBe("行首".concat("字".repeat(98)))
+  })
+
+  it("CloudMail 渲染形态：msg_type/content 嵌套对象取 content.text 首行", () => {
+    const message = {
+      msg_type: "text",
+      content: {
+        text: "【新邮件】季度对账单\n发件：财务 <bill@example.com>\n收件：you@example.com",
+      },
+    }
+    expect(extractPushContent(message)).toEqual({
+      title: "【新邮件】季度对账单",
+      summary: "发件：财务 <bill@example.com> 收件：you@example.com",
+    })
+  })
+
+  it("markdown 形态：markdown 里第一段文本作标题", () => {
+    const message = {
+      msgtype: "markdown",
+      markdown: { title: "构建完成", text: "**耗时** 3 分钟" },
+    }
+    expect(extractPushContent(message)).toEqual({ title: "构建完成", summary: "**耗时** 3 分钟" })
+  })
+
+  it("真空时标题为 null、摘要为空串", () => {
+    expect(extractPushContent({})).toEqual({ title: null, summary: "" })
+    expect(extractPushContent({ msg_type: "text" })).toEqual({ title: null, summary: "" })
+    expect(extractPushContent({ msg_type: "text", content: {} })).toEqual({ title: null, summary: "" })
+    expect(extractPushContent({ title: "   ", text: "\n \n" })).toEqual({ title: null, summary: "" })
   })
 })
 
@@ -92,6 +142,110 @@ describe("recordPushHistory", () => {
       ok: true,
     })
     expect(capture.values).toBeUndefined()
+  })
+})
+
+describe("sendToEndpoint 记录历史标题", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("ok", { status: 200 })))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function endpointDb(capture: { values?: any }) {
+    const channel = {
+      id: "c-echo",
+      name: "echo",
+      type: "webhook",
+      webhook: "http://127.0.0.1:1/echo",
+      config: null,
+    }
+    return {
+      ...insertStub(capture),
+      query: {
+        endpointChannels: {
+          findMany: async () => [{ endpointId: "e1", channelId: "c-echo", channel }],
+        },
+        channels: { findFirst: async () => null },
+        appSettings: { findFirst: async () => null },
+      },
+    } as any
+  }
+
+  it("CloudMail 形态：msg_type/content 渲染消息取 content 首行为标题", async () => {
+    const capture: { values?: any } = {}
+    const endpoint = {
+      id: "e1",
+      name: "CloudMail 通知",
+      status: "active",
+      userId: "u1",
+      channelId: "c-echo",
+      rule: JSON.stringify({
+        msg_type: "text",
+        content: { text: "【新邮件】${body.subject}\n发件：${body.sendName} <${body.sendEmail}>" },
+      }),
+    }
+    await sendToEndpoint(
+      endpointDb(capture),
+      endpoint as any,
+      {
+        subject: "月度账单",
+        sendName: "财务",
+        sendEmail: "bill@example.com",
+        text: "本月账单见附件",
+      },
+      null,
+      { type: "endpoint" },
+    )
+    expect(capture.values.title).toBe("【新邮件】月度账单")
+    expect(capture.values.summary).toBe("发件：财务 <bill@example.com>")
+  })
+
+  it("CloudMail 简版形态：text/msgtype 渲染消息取 text 首行", async () => {
+    const capture: { values?: any } = {}
+    const endpoint = {
+      id: "e3",
+      name: "CloudMail 通知",
+      status: "active",
+      userId: "u1",
+      channelId: "c-echo",
+      rule: JSON.stringify({ text: "${body.subject}\n${body.text}", msgtype: "text" }),
+    }
+    await sendToEndpoint(
+      endpointDb(capture),
+      endpoint as any,
+      { subject: "月度账单", text: "本月账单见附件" },
+      null,
+      { type: "endpoint" },
+    )
+    expect(capture.values.title).toBe("月度账单")
+    expect(capture.values.summary).toBe("本月账单见附件")
+  })
+
+  it("追踪形态：title/text 渲染消息标题原样保留", async () => {
+    const capture: { values?: any } = {}
+    const endpoint = {
+      id: "e2",
+      name: "SMSinBox",
+      status: "active",
+      userId: "u1",
+      channelId: "c-echo",
+      rule: JSON.stringify({ title: "${body.title}", text: "${body.text}" }),
+    }
+    await sendToEndpoint(
+      endpointDb(capture),
+      endpoint as any,
+      {
+        title: "新短信",
+        text: "验证码 1234",
+      },
+      null,
+      { type: "endpoint" },
+    )
+    expect(capture.values.title).toBe("新短信")
+    expect(capture.values.summary).toBe("验证码 1234")
   })
 })
 

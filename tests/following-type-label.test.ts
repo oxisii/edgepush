@@ -113,3 +113,29 @@ describe("detectRsshubRouteTarget：路由识别", () => {
     expect(detectRsshubRouteTarget("not a url")).toBeNull()
   })
 })
+
+describe("followingTypeLabel：三类 RSSHub 来源显示来源名", () => {
+  it("type=rsshub 按 rsshubTarget 显示各来源名", () => {
+    const cases: Array<[RssHubTarget, string, string]> = [
+      ["appstore", rsshubRoute("appstore", "id310633997 us"), "App Store"],
+      ["apkpure", rsshubRoute("apkpure", "com.tencent.mm"), "APKPure"],
+      ["firefox", rsshubRoute("firefox", "desktop"), "Firefox"],
+      ["ipsw", rsshubRoute("ipsw", "ipsws iPhone11,8"), "IPSW.me"],
+      ["miui", rsshubRoute("miui", "aries"), "MIUI"],
+      ["androidsdk", rsshubRoute("androidsdk", ""), "Android SDK Platform Tools"],
+      ["hko", rsshubRoute("hko", ""), "香港天文台"],
+      ["jma", rsshubRoute("jma", "daily"), "日本气象厅"],
+      ["tqyb", rsshubRoute("tqyb", ""), "广东天气"],
+      ["typhoon121", rsshubRoute("typhoon121", ""), "深圳台风网"],
+      ["outagereport", rsshubRoute("outagereport", "verizon-wireless"), "Outage.Report"],
+      ["bbc", rsshubRoute("bbc", "world-asia"), "BBC"],
+      ["reuters", rsshubRoute("reuters", "world"), "路透"],
+      ["engadget", rsshubRoute("engadget", ""), "Engadget"],
+      ["9to5", rsshubRoute("9to5", "mac"), "9To5"],
+      ["nhk", rsshubRoute("nhk", "en"), "NHK"],
+    ]
+    for (const [target, route, label] of cases) {
+      expect(followingTypeLabel(item("rsshub", route, target))).toBe(label)
+    }
+  })
+})

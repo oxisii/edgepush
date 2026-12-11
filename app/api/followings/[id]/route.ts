@@ -29,7 +29,7 @@ const patchSchema = z.object({
   resume: z.boolean().optional(),
   /** 源字段：改源时按创建逻辑校验并重置已见记录（只记不推） */
   type: z.enum(FOLLOWING_TYPES).optional(),
-  source: z.string().min(1).optional(),
+  source: z.string().optional(),
   rsshubTarget: z.enum(RSSHUB_TARGETS).optional(),
 })
 

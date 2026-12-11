@@ -2,9 +2,26 @@
 
 import type { Following, RssHubTarget } from "@/lib/db/schema/followings"
 
+/** 类型列显示的来源名（rsshubTarget → 展示名） */
 const PLATFORM_LABELS: Record<RssHubTarget, string> = {
   telegram: "Telegram",
   youtube: "YouTube",
+  appstore: "App Store",
+  apkpure: "APKPure",
+  firefox: "Firefox",
+  ipsw: "IPSW.me",
+  miui: "MIUI",
+  androidsdk: "Android SDK Platform Tools",
+  hko: "香港天文台",
+  jma: "日本气象厅",
+  tqyb: "广东天气",
+  typhoon121: "深圳台风网",
+  outagereport: "Outage.Report",
+  bbc: "BBC",
+  reuters: "路透",
+  engadget: "Engadget",
+  "9to5": "9To5",
+  nhk: "NHK",
 }
 
 function pathSegments(sourceUrl: string): string[] {

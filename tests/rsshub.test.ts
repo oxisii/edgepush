@@ -88,3 +88,84 @@ describe("normalizeRsshubBaseUrl", () => {
     expect(() => normalizeRsshubBaseUrl("ftp://x.com")).toThrow(/http\/https/)
   })
 })
+
+describe("三类来源路由拼接", () => {
+  it("App Store：手动国家 + App ID，纯数字 ID 补 id 前缀", () => {
+    expect(rsshubRoute("appstore", "id310633997 us")).toBe("/apple/apps/update/us/id310633997")
+    expect(rsshubRoute("appstore", "310633997 cn")).toBe("/apple/apps/update/cn/id310633997")
+    expect(rsshubRoute("appstore", "id310633997")).toBe("/apple/apps/update/cn/id310633997")
+  })
+  it("App Store：粘贴应用链接自动解析国家 + ID，手动国家可覆盖", () => {
+    expect(rsshubRoute("appstore", "https://apps.apple.com/us/app/whatsapp-messenger/id310633997")).toBe(
+      "/apple/apps/update/us/id310633997",
+    )
+    expect(
+      rsshubRoute("appstore", "https://apps.apple.com/us/app/id310633997 hk"),
+    ).toBe("/apple/apps/update/hk/id310633997")
+    expect(() => rsshubRoute("appstore", "https://example.com/app/id123")).toThrow(/App Store 链接/)
+    expect(() => rsshubRoute("appstore", "abc us")).toThrow(/App ID/)
+    expect(() => rsshubRoute("appstore", "id123 usa")).toThrow(/国家\/地区/)
+  })
+  it("APKPure：包名 + 地区默认 en", () => {
+    expect(rsshubRoute("apkpure", "com.tencent.mm")).toBe("/apkpure/versions/com.tencent.mm/en")
+    expect(rsshubRoute("apkpure", "com.tencent.mm jp")).toBe("/apkpure/versions/com.tencent.mm/jp")
+    expect(() => rsshubRoute("apkpure", "")).toThrow(/包名/)
+    expect(() => rsshubRoute("apkpure", "bad.pkg!")).toThrow(/包名/)
+  })
+  it("Firefox：平台默认 desktop，非法平台报错", () => {
+    expect(rsshubRoute("firefox", "")).toBe("/firefox/release/desktop")
+    expect(rsshubRoute("firefox", "android")).toBe("/firefox/release/android")
+    expect(() => rsshubRoute("firefox", "ios")).toThrow(/平台/)
+  })
+  it("IPSW.me：固件类型 + 设备型号", () => {
+    expect(rsshubRoute("ipsw", "ipsws iPhone11,8")).toBe("/ipsw/index/ipsws/iPhone11,8")
+    expect(rsshubRoute("ipsw", "otas iPad8,11")).toBe("/ipsw/index/otas/iPad8,11")
+    expect(() => rsshubRoute("ipsw", "xxx iPhone11,8")).toThrow(/固件类型/)
+    expect(() => rsshubRoute("ipsw", "ipsws")).toThrow(/设备型号/)
+  })
+  it("MIUI：设备代号 + 版本类型 + 地区默认 release/cn", () => {
+    expect(rsshubRoute("miui", "aries")).toBe("/miui/firmware/aries/release/cn")
+    expect(rsshubRoute("miui", "aries dev global")).toBe("/miui/firmware/aries/dev/global")
+    expect(() => rsshubRoute("miui", "")).toThrow(/设备代号/)
+  })
+  it("无字段来源：固定路由", () => {
+    expect(rsshubRoute("androidsdk", "")).toBe("/android/platform-tools-releases")
+    expect(rsshubRoute("hko", "")).toBe("/hko/earthquake")
+    expect(rsshubRoute("tqyb", "")).toBe("/tqyb/sncsyjxh")
+    expect(rsshubRoute("typhoon121", "")).toBe("/121/weatherLive")
+    expect(rsshubRoute("engadget", "")).toBe("/engadget")
+  })
+  it("日本气象厅：daily / monthly，默认 daily", () => {
+    expect(rsshubRoute("jma", "")).toBe("/jma/wxchart/daily")
+    expect(rsshubRoute("jma", "monthly")).toBe("/jma/wxchart/monthly")
+    expect(() => rsshubRoute("jma", "yearly")).toThrow(/天气图/)
+  })
+  it("Outage.Report：服务名 + 可选阈值", () => {
+    expect(rsshubRoute("outagereport", "verizon-wireless")).toBe("/outagereport/verizon-wireless")
+    expect(rsshubRoute("outagereport", "verizon-wireless 5")).toBe("/outagereport/verizon-wireless/5")
+    expect(() => rsshubRoute("outagereport", "bad_name!")).toThrow(/服务名/)
+    expect(() => rsshubRoute("outagereport", "verizon-wireless abc")).toThrow(/阈值/)
+  })
+  it("BBC：栏目，top 还原为空走 /bbc", () => {
+    expect(rsshubRoute("bbc", "top")).toBe("/bbc")
+    expect(rsshubRoute("bbc", "")).toBe("/bbc")
+    expect(rsshubRoute("bbc", "world-asia")).toBe("/bbc/world-asia")
+    expect(() => rsshubRoute("bbc", "bad_site!")).toThrow(/栏目/)
+  })
+  it("路透：分类必填 + 子专题可选", () => {
+    expect(rsshubRoute("reuters", "world")).toBe("/reuters/world")
+    expect(rsshubRoute("reuters", "business aerospace-defense")).toBe("/reuters/business/aerospace-defense")
+    expect(() => rsshubRoute("reuters", "")).toThrow(/分类/)
+    expect(() => rsshubRoute("reuters", "sports")).toThrow(/分类/)
+  })
+  it("9To5：子站必填 + 标签可选", () => {
+    expect(rsshubRoute("9to5", "mac")).toBe("/9to5/mac")
+    expect(rsshubRoute("9to5", "toys aapl")).toBe("/9to5/toys/aapl")
+    expect(() => rsshubRoute("9to5", "windows")).toThrow(/子站/)
+  })
+  it("NHK：语言默认 en", () => {
+    expect(rsshubRoute("nhk", "")).toBe("/nhk/news/en")
+    expect(rsshubRoute("nhk", "zh")).toBe("/nhk/news/zh")
+    expect(() => rsshubRoute("nhk", "xx")).toThrow(/语言/)
+  })
+})

@@ -35,6 +35,16 @@ import { CHANNEL_LABELS } from "@/lib/channels"
 import { stripPlatformSuffix } from "@/lib/following/name"
 import { channelNamesPreview, splitChannelPreview } from "@/lib/following/channel-preview"
 import { followingTypeLabel } from "@/lib/following/type-label"
+import {
+  RSSHUB_SOURCE_CATEGORIES,
+  joinSourceFields,
+  rsshubCategoryOf,
+  rsshubSourceDef,
+  rsshubSourcesOfCategory,
+  splitSourceFields,
+  type RsshubSourceCategory,
+} from "@/lib/following/rsshub-sources"
+import { RSSHUB_TARGETS, type RssHubTarget } from "@/lib/db/schema/followings"
 import type { FollowingWithChannels, FollowingChannelSummary } from "@/lib/db/schema/followings"
 
 interface ChannelOption {
@@ -49,7 +59,25 @@ interface RsshubStatus {
 }
 
 /** 新建/编辑表单里的 RSSHub 目标（提交时映射为 type=rsshub + rsshubTarget） */
-const RSSHUB_FORM_TYPES = ["telegram", "youtube"] as const
+const RSSHUB_FORM_TYPES = RSSHUB_TARGETS
+
+/** 表单类型值：三类来源在表单里先显示为 `cat:<分类>`，再选具体来源 */
+const CATEGORY_FORM_PREFIX = "cat:"
+
+function isRsshubFormType(type: string): boolean {
+  return (RSSHUB_FORM_TYPES as readonly string[]).includes(type)
+}
+
+function formTypeValue(type: string): string {
+  const category = rsshubCategoryOf(type as RssHubTarget)
+  return category ? `${CATEGORY_FORM_PREFIX}${category}` : type
+}
+
+/** 新来源各字段的默认值（下拉字段取第一个常用项） */
+function defaultFieldValues(target: RssHubTarget): string[] {
+  const def = rsshubSourceDef(target)
+  return (def?.fields ?? []).map((f) => f.options?.[0]?.value ?? "")
+}
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   active: { label: "追踪中", cls: "kumo-badge kumo-badge-success" },
@@ -140,6 +168,10 @@ export function FollowingManager({
     notify: true,
     includePrerelease: false,
   })
+  /** 三类来源的分类（app-update / weather / news）；空串表示未选分类 */
+  const [category, setCategory] = useState<RsshubSourceCategory | "">("")
+  /** 三类来源各字段值（与来源定义里的 fields 按位对应） */
+  const [fieldValues, setFieldValues] = useState<string[]>([])
   /** 面板打开时显示的名字（已去平台后缀）：名字没被改过就不提交 name，绝不顺手改写库里的存值 */
   const [nameSeed, setNameSeed] = useState("")
   const [rsshub, setRsshub] = useState<RsshubStatus>(initialRsshub)
@@ -157,6 +189,8 @@ export function FollowingManager({
     setEditing(null)
     setNameSeed("")
     setForm({ name: "", type: "github", source: "", channelIds: [], notify: true, includePrerelease: false })
+    setCategory("")
+    setFieldValues([])
     setError("")
     setOpen(true)
   }
@@ -166,14 +200,18 @@ export function FollowingManager({
     setEditing(f)
     const displayName = stripPlatformSuffix(f.name)
     setNameSeed(displayName)
+    const target = f.type === "rsshub" ? (f.rsshubTarget ?? "telegram") : null
+    const def = target ? rsshubSourceDef(target as RssHubTarget) : undefined
     setForm({
       name: displayName,
-      type: f.type === "rsshub" ? (f.rsshubTarget ?? "telegram") : f.type,
+      type: target ?? f.type,
       source: f.sourceLabel,
       channelIds: (f.channels ?? []).map((c) => c.id),
       notify: f.notify,
       includePrerelease: f.includePrerelease,
     })
+    setCategory(def ? def.category : "")
+    setFieldValues(def ? splitSourceFields(def, f.sourceLabel) : [])
     setError("")
     setOpen(true)
   }
@@ -200,15 +238,39 @@ export function FollowingManager({
   }
 
   function requestBody() {
-    const isRsshub = (RSSHUB_FORM_TYPES as readonly string[]).includes(form.type)
+    const isRsshub = isRsshubFormType(form.type)
+    const def = isRsshub ? rsshubSourceDef(form.type as RssHubTarget) : undefined
     return {
       type: isRsshub ? "rsshub" : form.type,
       rsshubTarget: isRsshub ? form.type : undefined,
-      source: form.source,
+      source: def ? joinSourceFields(def, fieldValues) : form.source,
       channelIds: form.channelIds,
       notify: form.notify,
       includePrerelease: form.type === "github" ? form.includePrerelease : false,
     }
+  }
+
+  function selectFormType(value: string) {
+    if (value.startsWith(CATEGORY_FORM_PREFIX)) {
+      const cat = value.slice(CATEGORY_FORM_PREFIX.length) as RsshubSourceCategory
+      const first = rsshubSourcesOfCategory(cat)[0]
+      setCategory(cat)
+      setForm({ ...form, type: first.target, source: "", includePrerelease: false })
+      setFieldValues(defaultFieldValues(first.target))
+    } else {
+      setCategory("")
+      setFieldValues([])
+      setForm({ ...form, type: value, source: "", includePrerelease: false })
+    }
+  }
+
+  function selectSource(target: string) {
+    setForm({ ...form, type: target, source: "", includePrerelease: false })
+    setFieldValues(defaultFieldValues(target as RssHubTarget))
+  }
+
+  function setFieldValue(index: number, value: string) {
+    setFieldValues((prev) => prev.map((v, i) => (i === index ? value : v)))
   }
 
   async function submit() {
@@ -281,7 +343,11 @@ export function FollowingManager({
     await refresh()
   }
 
-  const canSubmit = !busy && form.channelIds.length > 0 && !!form.source
+  const activeSourceDef = isRsshubFormType(form.type) ? rsshubSourceDef(form.type as RssHubTarget) : undefined
+  const sourceFilled = activeSourceDef
+    ? activeSourceDef.fields.every((f, i) => !f.required || (fieldValues[i] ?? "").trim() !== "")
+    : !!form.source
+  const canSubmit = !busy && form.channelIds.length > 0 && sourceFilled
 
   return (
     <div>
@@ -302,7 +368,7 @@ export function FollowingManager({
           {rsshubMsg ||
             (rsshub.configured
               ? "实例由部署注入（仓库机密 RSSHUB_BASE_URL / RSSHUB_ACCESS_KEY）"
-              : "未配置实例：在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署后，可追踪 Telegram / X / YouTube")}
+              : "未配置实例：在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署后，可追踪 Telegram / YouTube 与 RSSHub 来源（应用更新、天气预警、新闻）")}
         </span>
       </div>
 
@@ -402,32 +468,78 @@ export function FollowingManager({
             </div>
             <div className="grid gap-1.5">
               <Label>类型</Label>
-              <Select
-                value={form.type}
-                onValueChange={(v) => setForm({ ...form, type: v, source: "", includePrerelease: false })}
-              >
+              <Select value={formTypeValue(form.type)} onValueChange={selectFormType}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="github">GitHub 新版本</SelectItem>
                   <SelectItem value="rss">RSS/Atom 订阅</SelectItem>
                   <SelectItem value="telegram" disabled={!rsshub.configured}>Telegram 频道</SelectItem>
                   <SelectItem value="youtube" disabled={!rsshub.configured}>YouTube 频道</SelectItem>
+                  {RSSHUB_SOURCE_CATEGORIES.map((c) => (
+                    <SelectItem key={c.key} value={`${CATEGORY_FORM_PREFIX}${c.key}`} disabled={!rsshub.configured}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               {!rsshub.configured ? (
                 <p className="text-xs text-muted-foreground">
-                  未配置 RSSHub 实例，以上两个目标不可选；请在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署
+                  未配置 RSSHub 实例，RSSHub 类目标不可选；请在 GitHub 仓库机密里添加 RSSHUB_BASE_URL（可选 RSSHUB_ACCESS_KEY）并部署
                 </p>
               ) : null}
             </div>
-            <div className="grid gap-1.5">
-              <Label>{(RSSHUB_FORM_TYPES as readonly string[]).includes(form.type) ? "名字或 ID" : "源地址"}</Label>
-              <Input
-                value={form.source}
-                onChange={(e) => setForm({ ...form, source: e.target.value })}
-                placeholder={SOURCE_PLACEHOLDER[form.type]}
-              />
-            </div>
+            {category ? (
+              <div className="grid gap-1.5">
+                <Label>来源</Label>
+                <Select value={form.type} onValueChange={selectSource} disabled={!rsshub.configured}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {rsshubSourcesOfCategory(category).map((s) => (
+                      <SelectItem key={s.target} value={s.target}>
+                        {s.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+            {activeSourceDef ? (
+              activeSourceDef.fields.map((field, i) => (
+                <div className="grid gap-1.5" key={field.key}>
+                  <Label>
+                    {field.label}
+                    {field.required ? <span className="text-kumo-text-danger ml-1">*</span> : null}
+                  </Label>
+                  {field.options ? (
+                    <Select value={fieldValues[i] ?? ""} onValueChange={(v) => setFieldValue(i, v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {field.options.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            {o.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      value={fieldValues[i] ?? ""}
+                      onChange={(e) => setFieldValue(i, e.target.value)}
+                      placeholder={field.placeholder}
+                    />
+                  )}
+                </div>
+              ))
+            ) : (
+              <div className="grid gap-1.5">
+                <Label>{isRsshubFormType(form.type) ? "名字或 ID" : "源地址"}</Label>
+                <Input
+                  value={form.source}
+                  onChange={(e) => setForm({ ...form, source: e.target.value })}
+                  placeholder={SOURCE_PLACEHOLDER[form.type]}
+                />
+              </div>
+            )}
             <div className="grid gap-1.5">
               <Label>
                 推送通道

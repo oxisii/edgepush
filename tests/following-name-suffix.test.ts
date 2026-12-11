@@ -181,3 +181,21 @@ describe("checkFollowing：推送文案里的名字已去平台后缀", () => {
     expect(following.name).toBe("蓝点网订阅频道 - Telegram Channel")
   })
 })
+
+describe("stripPlatformSuffix：路透等来源的平台标记", () => {
+  it("路透：`{分类} | Reuters`", () => {
+    expect(stripPlatformSuffix("world | Reuters")).toBe("world")
+    expect(stripPlatformSuffix("business | Reuters")).toBe("business")
+    expect(stripPlatformSuffix("world - Reuters")).toBe("world")
+  })
+  it("不含平台标记的标题不动", () => {
+    expect(stripPlatformSuffix("广东省内城市预警信号")).toBe("广东省内城市预警信号")
+    expect(stripPlatformSuffix("我的频道 | 副标题")).toBe("我的频道 | 副标题")
+  })
+})
+
+describe("stripPlatformSuffix：App Store 标题后缀", () => {
+  it("`{应用名} - Apple App Store` 去掉平台后缀", () => {
+    expect(stripPlatformSuffix("WhatsApp - Apple App Store")).toBe("WhatsApp")
+  })
+})

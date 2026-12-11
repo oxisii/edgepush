@@ -8,7 +8,8 @@ OnPush 是自托管的多渠道推送服务，跑在你自己的 Cloudflare 账�
 
 - 多种推送渠道与可配置消息模板（占位符 `${body.xxx}`、内置函数如 `${truncate(...)}`）
 - 推送接口：`POST /api/push/:endpointId`
-- Opush 兼容地址：`POST /api/opush/:key`、`GET /:key/:title/:body`。Opush 兼容地址是指兼容 opu.sh 的推送 URL 格式，本项目与 All Right LLC 的 Opush 无关。
+- Opush 兼容地址：`POST /api/opush/:key`、`GET /:key/:title/:body`。Opush 兼容地址是指兼容 opu.sh 的推送 URL 格式，本项目与 All Right LLC 的 Opush 无关
+- Bark 兼容地址：`GET /bark/:endpointId/:title/:body`、`GET /bark/:endpointId/:body`、`POST /bark/push`（JSON 里 `device_key` 填推送接口 id），`group`、`sound`、`icon`、`url`、`level`、`badge` 等 Bark 参数会透传进模板变量 `${body.xxx}`，另有 `GET /bark/ping`、`GET /bark/healthz` 供 Bark 客户端探活。Bark 客户端的服务器地址填 `https://<你的域名>/bark`，device_key 填推送接口 id，响应为 Bark 信封 `{code, message, timestamp}`，推送历史来源显示为 Bark
 - 渠道列表支持 **测试推送**，校验配置是否可用
 - GitHub OAuth 登录；数据存储在 Cloudflare D1
 

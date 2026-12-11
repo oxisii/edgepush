@@ -3,6 +3,7 @@ import { text, integer, index, sqliteTable } from "drizzle-orm/sqlite-core"
 
 export const PUSH_SOURCE_TYPES = [
   "endpoint",
+  "bark",
   "mcp",
   "following",
   "monitor",

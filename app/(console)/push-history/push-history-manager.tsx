@@ -44,6 +44,7 @@ import {
 
 const SOURCE_LABELS: Record<PushSourceType, string> = {
   endpoint: "接口",
+  bark: "Bark",
   mcp: "MCP",
   following: "追踪",
   monitor: "监控",

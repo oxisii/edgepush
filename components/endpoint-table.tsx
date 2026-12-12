@@ -224,7 +224,7 @@ export function EndpointTable({
                           ) : (
                             <Zap className="mr-2 h-4 w-4" />
                           )}
-                          测试推送
+                          测试
                         </DropdownMenuItem>
                         <EndpointDialog 
                           mode="edit"

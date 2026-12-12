@@ -161,7 +161,7 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
 
   return (
     <>
-      <div className="flex items-center gap-1 text-sm font-medium">
+      <div className="flex items-center gap-1 kumo-title-group">
         中国移动新消息 ClawBot
         <span className="font-normal text-muted-foreground">每个通道用自己的 CMCC_API_KEY 和独立连接</span>
         <InfoHint label="说明">接收人、入站消息也按通道各自保存，互不影响</InfoHint>

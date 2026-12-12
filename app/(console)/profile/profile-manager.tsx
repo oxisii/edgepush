@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/components/ui/use-toast"
 import { PageHeader } from "@/components/shell/page-header"
-import { SettingsRow, SettingsSection } from "@/components/shell/settings-section"
+import { SettingsGrid, SettingsRow, SettingsSection } from "@/components/shell/settings-section"
 import { formatDate } from "@/lib/utils"
 import { AVATAR_MAX_CHARS } from "@/lib/avatar"
 
@@ -275,7 +275,7 @@ export function ProfileManager({
   return (
     <div>
       <PageHeader title="个人设置" />
-      <div className="mx-auto max-w-3xl space-y-4">
+      <SettingsGrid>
         <SettingsSection title="个人资料">
           <SettingsRow label="头像">
             <Avatar className="h-12 w-12">
@@ -319,7 +319,7 @@ export function ProfileManager({
           <SettingsRow label="显示名" htmlFor="profile-name">
             <Input
               id="profile-name"
-              className="h-9 w-56"
+              className="h-9 w-full sm:w-56"
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={profileBusy}
@@ -332,7 +332,7 @@ export function ProfileManager({
           >
             <Input
               id="profile-username"
-              className="h-9 w-56"
+              className="h-9 w-full sm:w-56"
               value={username}
               placeholder={profile.username ? undefined : "设置后可用密码登录"}
               onChange={(e) => setUsername(e.target.value)}
@@ -352,8 +352,52 @@ export function ProfileManager({
             </Button>
           </div>
         </SettingsSection>
+        <SettingsSection title="密码">
+          {profile.hasPassword ? (
+            <SettingsRow label="当前密码" htmlFor="current-password">
+              <Input
+                id="current-password"
+                type="password"
+                autoComplete="current-password"
+                className="h-9 w-full sm:w-56"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                disabled={passwordBusy}
+              />
+            </SettingsRow>
+          ) : null}
+          <SettingsRow label="新密码" htmlFor="new-password" hint={<p>至少 8 位</p>}>
+            <Input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              className="h-9 w-full sm:w-56"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              disabled={passwordBusy}
+            />
+          </SettingsRow>
+          <SettingsRow label="确认新密码" htmlFor="confirm-password">
+            <Input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              className="h-9 w-full sm:w-56"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              disabled={passwordBusy}
+            />
+          </SettingsRow>
+          <div className="flex justify-end">
+            <Button type="button" size="sm" disabled={passwordBusy} onClick={savePassword}>
+              {profile.hasPassword ? "修改密码" : "设置密码"}
+            </Button>
+          </div>
+        </SettingsSection>
         <SettingsSection
           title="登录方式"
+          className="lg:col-span-2"
+          columns={2}
           hint={<p>解绑前需保留至少一种可用的登录方式，密码登录需先设置用户名和密码</p>}
         >
           <SettingsRow label="密码登录">
@@ -399,50 +443,9 @@ export function ProfileManager({
             ) : null}
           </SettingsRow>
         </SettingsSection>
-        <SettingsSection title="密码">
-          {profile.hasPassword ? (
-            <SettingsRow label="当前密码" htmlFor="current-password">
-              <Input
-                id="current-password"
-                type="password"
-                autoComplete="current-password"
-                className="h-9 w-56"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                disabled={passwordBusy}
-              />
-            </SettingsRow>
-          ) : null}
-          <SettingsRow label="新密码" htmlFor="new-password" hint={<p>至少 8 位</p>}>
-            <Input
-              id="new-password"
-              type="password"
-              autoComplete="new-password"
-              className="h-9 w-56"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              disabled={passwordBusy}
-            />
-          </SettingsRow>
-          <SettingsRow label="确认新密码" htmlFor="confirm-password">
-            <Input
-              id="confirm-password"
-              type="password"
-              autoComplete="new-password"
-              className="h-9 w-56"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              disabled={passwordBusy}
-            />
-          </SettingsRow>
-          <div className="flex justify-end">
-            <Button type="button" size="sm" disabled={passwordBusy} onClick={savePassword}>
-              {profile.hasPassword ? "修改密码" : "设置密码"}
-            </Button>
-          </div>
-        </SettingsSection>
         <SettingsSection
           title="活跃会话"
+          className="lg:col-span-2"
           hint={<p>撤销后对应设备需要重新登录</p>}
         >
           {initialSessions.length === 0 ? (
@@ -495,7 +498,7 @@ export function ProfileManager({
             </div>
           ) : null}
         </SettingsSection>
-      </div>
+      </SettingsGrid>
     </div>
   )
 }

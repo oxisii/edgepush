@@ -103,7 +103,10 @@ describe("指令解析", () => {
 
   it("指令展示名与帮助文案", () => {
     expect(commandDisplayName("mute")).toBe("静默")
+    expect(commandDisplayName("test")).toBe("测试")
+    expect(parseCommand("测试")?.name).toBe("test")
     expect(helpText()).toContain("静默")
+    expect(helpText()).toContain("测试：向本通道发一条测试推送")
     expect(helpText().endsWith("。")).toBe(false)
   })
 })

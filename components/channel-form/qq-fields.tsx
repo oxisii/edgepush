@@ -227,7 +227,7 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
 
   return (
     <>
-      <div className="flex items-center gap-1 text-sm font-medium">
+      <div className="flex items-center gap-1 kumo-title-group">
         QQ 官方机器人（q.qq.com 创建）
         <InfoHint label="说明">
           走 QQ 官方机器人 API（api.bot.qq.com），不是个人号协议。在 q.qq.com 建机器人时「开发设置 → IP 白名单」请留空，否则 Worker 出口 IP 会被拦截。接收人、入站消息按通道各自保存，互不影响。用户私聊机器人发来的消息由系统短连收取：按「系统设置 → 系统任务频率 → QQ 短连」的间隔，默认每 5 分钟短连网关一次，取完积压入站、执行指令后断开，失败按次数退避

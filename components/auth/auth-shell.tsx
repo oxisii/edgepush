@@ -15,7 +15,7 @@ export function AuthShell({
     <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-8">
       <div className="w-full max-w-[400px] rounded-xl border border-kumo-hairline bg-card px-5 py-8 shadow-kumo-sm sm:px-8">
         <Logo />
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="kumo-title-page mt-4">{title}</h1>
         {description ? (
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
         ) : null}

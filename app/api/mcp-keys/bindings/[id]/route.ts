@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db"
 import { requireUser } from "@/lib/api-auth"
 import { channels } from "@/lib/db/schema/channels"
 import { channelKeyBindings } from "@/lib/db/schema/channel-key-bindings"
+import { resetTelegramChatMenu } from "@/lib/telegram/menu"
 
 export async function DELETE(
   _request: Request,
@@ -22,5 +23,8 @@ export async function DELETE(
   })
   if (!channel) return NextResponse.json({ error: "无权操作" }, { status: 403 })
   await db.delete(channelKeyBindings).where(eq(channelKeyBindings.id, id))
+  if (channel.type === "telegram") {
+    await resetTelegramChatMenu(String(channel.botToken || ""), binding.senderId)
+  }
   return NextResponse.json({ ok: true })
 }

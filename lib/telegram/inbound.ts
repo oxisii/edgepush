@@ -3,6 +3,7 @@ import { processInboundText, type InboundOutcome } from "@/lib/commands/engine"
 import { flushMutedStash } from "@/lib/commands/reply"
 import type { PushDb } from "@/lib/push"
 import { sendTelegramText } from "./api"
+import { syncTelegramChatMenu } from "./menu"
 
 type ChannelRow = typeof channels.$inferSelect
 
@@ -48,6 +49,7 @@ export async function handleTelegramUpdate(
   if (!inbound) return null
   const botToken = String(channel.botToken || "").trim()
   if (!botToken) return null
+  const boundRecipientId = String(channel.chatId || "").trim()
 
   const outcome = await processInboundText({
     db,
@@ -55,11 +57,19 @@ export async function handleTelegramUpdate(
     channel: { id: channel.id, name: channel.name, type: channel.type },
     userId: channel.userId,
     senderId: inbound.chatId,
-    boundRecipientId: String(channel.chatId || "").trim(),
+    boundRecipientId,
     text: inbound.text,
     reply: (text) => sendTelegramText(botToken, inbound.chatId, text),
     now,
   })
+  if (boundRecipientId) {
+    await syncTelegramChatMenu(db, {
+      botToken,
+      channelId: channel.id,
+      chatId: inbound.chatId,
+      access: outcome.handled ? (outcome.access ?? "owner") : "unbound",
+    })
+  }
   if (outcome.handled && outcome.flushStash) {
     await flushMutedStash(db, env)
   }

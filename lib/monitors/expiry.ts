@@ -6,7 +6,6 @@ import { iso, notify } from "./notify"
 const EXPIRY_CHECK_INTERVAL_MS = 24 * 60 * 60_000
 const EXPIRY_WARN_DAYS = 30
 
-/** 证书/域名到期：每天最多查一次 */
 export async function checkMonitorExpiry(db: PushDb, monitor: Monitor, now: Date) {
   const lastExpiryCheck = monitor.expiryCheckedAt ? new Date(monitor.expiryCheckedAt).getTime() : 0
   if (

@@ -49,7 +49,6 @@ function lookupMonitorTransition(status: Monitor["status"], result: "ok" | "fail
   return transition
 }
 
-/** 记录一次检查并按转移表处理 pending/down/up 状态迁移与通知 */
 export async function recordCheck(
   db: PushDb,
   monitor: Monitor,

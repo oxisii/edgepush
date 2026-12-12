@@ -53,7 +53,6 @@ export async function listEndpointsForUser(
 
 type ChannelRow = typeof channels.$inferSelect
 
-/** 按用户归属加载通道，不存在时返回 404 响应 */
 export async function loadOwnedChannel(
   db: PushDb,
   channelId: string,

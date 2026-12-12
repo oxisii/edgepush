@@ -217,6 +217,13 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
         )}
       </FormSection>
 
+    </>
+  )
+}
+
+export function CmccAdvancedFields({ form }: CmccFieldsProps) {
+  return (
+    <FormSection title="高级" collapsible>
       <TextField
         form={form}
         name="chatId"
@@ -226,6 +233,6 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
         hintLabel="接收人"
         hint="填「默认接收人」显示的发送方标识（一串字符，不是手机号）；留空则发给最近一次给该 ClawBot 发消息的发送方"
       />
-    </>
+    </FormSection>
   )
 }

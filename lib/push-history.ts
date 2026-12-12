@@ -11,6 +11,7 @@ import { generateId } from "@/lib/utils"
 const PUSH_HISTORY_RETENTION_KEY = "push_history_retention_days"
 export const DEFAULT_RETENTION_DAYS = 30
 export const SUMMARY_LENGTH = 100
+const LAST_PUSH_SCAN_LIMIT = 300
 
 export interface PushSourceMeta {
   type: PushSourceType
@@ -183,6 +184,30 @@ export async function listPushHistory(
     return true
   })
   return filtered.slice(0, limit)
+}
+
+export async function getLastPushMap(db: PushDb, userId: string): Promise<Record<string, string>> {
+  const rows = await db.query.pushHistory.findMany({
+    where: eq(pushHistory.userId, userId),
+    orderBy: [desc(pushHistory.createdAt)],
+    limit: LAST_PUSH_SCAN_LIMIT,
+  })
+  const map: Record<string, string> = {}
+  for (const row of rows) {
+    if (!row.ok) continue
+    let details: PushHistoryChannelResult[] = []
+    try {
+      details = JSON.parse(row.channels || "[]") as PushHistoryChannelResult[]
+    } catch {
+      continue
+    }
+    for (const detail of details) {
+      if (!detail?.channelId || detail.ok === false) continue
+      if (map[detail.channelId]) continue
+      map[detail.channelId] = row.createdAt
+    }
+  }
+  return map
 }
 
 export async function clearPushHistory(db: PushDb, userId: string): Promise<void> {

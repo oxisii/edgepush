@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   BIDIRECTIONAL_CHANNEL_TYPES,
   buildChannelStatus,
+  channelAuthorizedCount,
   isBidirectionalChannel,
   type ChannelStatusChip,
 } from "@/lib/channel-status"
@@ -57,31 +58,27 @@ function settingsDbStub(rows: Record<string, string>) {
 }
 
 describe("渠道列表状态：双向通道适用项", () => {
-  it("四个双向类型被识别，其余类型只显示推送", () => {
+  it("四个双向类型被识别，其余类型不给连接状态", () => {
     expect(BIDIRECTIONAL_CHANNEL_TYPES).toEqual(["telegram", "weixin", "qq", "cmcc"])
     expect(isBidirectionalChannel("telegram")).toBe(true)
     expect(isBidirectionalChannel("bark")).toBe(false)
 
     const status = buildChannelStatus({ type: "bark" }, { timezone: TIMEZONE, now: NOW })
     expect(status.bidirectional).toBe(false)
-    expect(labels(status.chips)).toEqual(["仅推送"])
+    expect(labels(status.chips)).toEqual([])
   })
 
-  it("Telegram 已设置 webhook 即已连接，接收人与授权齐全", () => {
+  it("Telegram 已设置 webhook 即已连接，接收人与授权合并成一条", () => {
     const status = buildChannelStatus(
       { type: "telegram", botToken: "123:abc", secret: "secret_value", chatId: "555" },
       { timezone: TIMEZONE, now: NOW, lastInboundAt: "2026-12-12T13:30:00.000Z" },
     )
     expect(status.bidirectional).toBe(true)
-    expect(labels(status.chips)).toEqual([
-      "已连接",
-      "已绑接收人",
-      "授权 1 人",
-      "入站 21:30",
-    ])
+    expect(labels(status.chips)).toEqual(["已连接", "授权 1 人", "最近入站"])
     expect(chipOf(status.chips, "connection")?.tone).toBe("success")
-    expect(chipOf(status.chips, "recipient")?.detail).toContain("555")
-    expect(status.detail.split("\n")).toHaveLength(4)
+    expect(chipOf(status.chips, "authorized")?.detail).toContain("555")
+    expect(chipOf(status.chips, "inbound")?.detail).toBe("最近一条入站消息 12-12 21:30")
+    expect(status.detail.split("\n")).toHaveLength(3)
   })
 
   it("Telegram 未写入 webhook 密钥时是待设置，不是已连接", () => {
@@ -90,7 +87,7 @@ describe("渠道列表状态：双向通道适用项", () => {
       { timezone: TIMEZONE, now: NOW },
     )
     expect(chipOf(status.chips, "connection")).toMatchObject({ label: "待设置菜单", tone: "pending" })
-    expect(chipOf(status.chips, "inbound")?.label).toBe("无入站")
+    expect(chipOf(status.chips, "inbound")).toBeUndefined()
   })
 
   it("Telegram 缺 Bot Token 时未连接", () => {
@@ -126,7 +123,7 @@ describe("渠道列表状态：双向通道适用项", () => {
       { type: "qq", botToken: "app", secret: "sec", chatId: "openid" },
       { timezone: TIMEZONE, now: NOW },
     )
-    expect(labels(qqReady.chips)).toEqual(["已配置", "已绑接收人", "授权 1 人", "无入站"])
+    expect(labels(qqReady.chips)).toEqual(["已配置", "授权 1 人"])
 
     const cmccMissing = buildChannelStatus({ type: "cmcc", chatId: "openid" }, { timezone: TIMEZONE, now: NOW })
     expect(chipOf(cmccMissing.chips, "connection")).toMatchObject({ label: "未配置", tone: "idle" })
@@ -138,10 +135,27 @@ describe("渠道列表状态：双向通道适用项", () => {
     expect(chipOf(cmccReady.chips, "connection")?.label).toBe("已配置")
   })
 
-  it("没有接收人时接收人与授权都标出来", () => {
+  it("没有接收人时不显示授权人数", () => {
     const status = buildChannelStatus({ type: "telegram", botToken: "t" }, { timezone: TIMEZONE, now: NOW })
-    expect(chipOf(status.chips, "recipient")).toMatchObject({ label: "未绑接收人", tone: "pending" })
-    expect(chipOf(status.chips, "authorized")?.label).toBe("授权 0 人")
+    expect(chipOf(status.chips, "authorized")).toBeUndefined()
+    expect(labels(status.chips)).toEqual(["待设置菜单"])
+    expect(channelAuthorizedCount({ type: "telegram", chatId: " 555 " })).toBe(1)
+    expect(channelAuthorizedCount({ type: "telegram", chatId: "  " })).toBe(0)
+  })
+
+  it("停用只在停用时出现，排在最前不被裁掉", () => {
+    const status = buildChannelStatus(
+      { type: "telegram", status: "inactive", botToken: "t", secret: "s", chatId: "1" },
+      { timezone: TIMEZONE, now: NOW },
+    )
+    expect(labels(status.chips)).toEqual(["已停用", "已连接", "授权 1 人"])
+    expect(chipOf(status.chips, "disabled")?.detail).toContain("不再推送")
+
+    const active = buildChannelStatus(
+      { type: "telegram", status: "active", botToken: "t", secret: "s", chatId: "1" },
+      { timezone: TIMEZONE, now: NOW },
+    )
+    expect(chipOf(active.chips, "disabled")).toBeUndefined()
   })
 
   it("静默只看当前生效的指令静默与静默时段", () => {
@@ -155,7 +169,8 @@ describe("渠道列表状态：双向通道适用项", () => {
       { type: "telegram", botToken: "t", chatId: "1", commandMutedUntil: NOW.getTime() + 30 * 60_000 },
       { timezone: TIMEZONE, now: NOW },
     )
-    expect(chipOf(commandMuted.chips, "silent")?.label).toBe("静默至 22:38")
+    expect(chipOf(commandMuted.chips, "silent")?.label).toBe("静默中")
+    expect(chipOf(commandMuted.chips, "silent")?.detail).toContain("22:38")
 
     const windowActive = buildChannelStatus(
       {
@@ -167,23 +182,36 @@ describe("渠道列表状态：双向通道适用项", () => {
       },
       { timezone: TIMEZONE, now: NOW },
     )
-    expect(chipOf(windowActive.chips, "silent")?.label).toBe("静默至 08:00")
-    expect(labels(windowActive.chips)).toEqual(["仅推送", "静默至 08:00"])
+    expect(chipOf(windowActive.chips, "silent")?.label).toBe("静默中")
+    expect(chipOf(windowActive.chips, "silent")?.detail).toContain("08:00")
+    expect(labels(windowActive.chips)).toEqual(["静默中"])
   })
 
-  it("入站时间按设置时区显示，坏数据当作无入站", () => {
+  it("入站时间按设置时区显示，坏数据与无入站都不出标签", () => {
     const status = buildChannelStatus(
       { type: "cmcc", secret: "k", chatId: "1" },
       { timezone: TIMEZONE, now: NOW, lastInboundAt: "not-a-date" },
     )
-    expect(chipOf(status.chips, "inbound")?.label).toBe("无入站")
+    expect(chipOf(status.chips, "inbound")).toBeUndefined()
 
     const berlin = buildChannelStatus(
       { type: "cmcc", secret: "k", chatId: "1" },
       { timezone: "Europe/Berlin", now: NOW, lastInboundAt: "2026-12-12T23:05:00.000Z" },
     )
-    expect(chipOf(berlin.chips, "inbound")?.label).toBe("入站 12-13")
+    expect(chipOf(berlin.chips, "inbound")?.label).toBe("最近入站")
     expect(chipOf(berlin.chips, "inbound")?.detail).toBe("最近一条入站消息 12-13 00:05")
+  })
+
+  it("不再出现正常、仅推送、无入站、已绑接收人这些旧标签", () => {
+    const status = buildChannelStatus(
+      { type: "bark", status: "active" },
+      { timezone: TIMEZONE, now: NOW },
+    )
+    const all = labels(status.chips).join(" ")
+    expect(all).not.toContain("正常")
+    expect(all).not.toContain("仅推送")
+    expect(all).not.toContain("无入站")
+    expect(all).not.toContain("已绑接收人")
   })
 })
 

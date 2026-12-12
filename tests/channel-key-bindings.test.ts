@@ -223,7 +223,7 @@ describe("绑定流程", () => {
     expect(out2.handled).toBe(true)
     expect(second.replies[0]).toContain("绑定成功")
     expect(second.replies[0]).toContain("推送档")
-    expect(second.replies.join("\n")).toContain("测试推送")
+    expect(second.replies.join("\n")).toContain("/test - send a test push to this channel")
     expect(bindings).toHaveLength(1)
     expect(bindings[0].mcpKeyId).toBe("k-push")
   })

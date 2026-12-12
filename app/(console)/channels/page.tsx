@@ -8,6 +8,7 @@ import type { Channel } from "@/lib/channels"
 import { PageHeader } from "@/components/shell/page-header"
 import { buildChannelStatus, type ChannelStatus } from "@/lib/channel-status"
 import { getChannelMutes, getLastInboundMap, lastInboundAtOf } from "@/lib/commands/store"
+import { getLastPushMap } from "@/lib/push-history"
 import { getTimezone } from "@/lib/timezone"
 
 export const dynamic = "force-dynamic"
@@ -25,11 +26,12 @@ export default async function ChannelsPage() {
   if (!session?.user?.id) redirect("/login")
   const db = await getDb()
 
-  const [channelList, timezone, mutes, inbound] = await Promise.all([
+  const [channelList, timezone, mutes, inbound, lastPush] = await Promise.all([
     getChannels(session.user.id),
     getTimezone(db),
     getChannelMutes(db),
     getLastInboundMap(db),
+    getLastPushMap(db, session.user.id),
   ])
 
   const now = new Date()
@@ -39,6 +41,7 @@ export default async function ChannelsPage() {
     statuses[channel.id] = buildChannelStatus(
       {
         type: channel.type,
+        status: channel.status,
         botToken: channel.botToken,
         secret: channel.secret,
         webhook: channel.webhook,
@@ -53,10 +56,20 @@ export default async function ChannelsPage() {
     )
   }
 
+  const lastPushAt: Record<string, string | null> = {}
+  for (const channel of channelList) {
+    lastPushAt[channel.id] = lastPush[channel.id] ?? null
+  }
+
   return (
     <div>
       <PageHeader title="通知渠道" />
-      <ChannelTable channels={channelList as Channel[]} statuses={statuses} />
+      <ChannelTable
+        channels={channelList as Channel[]}
+        statuses={statuses}
+        lastPushAt={lastPushAt}
+        timezone={timezone}
+      />
     </div>
   )
 }

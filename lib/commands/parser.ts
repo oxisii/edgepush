@@ -25,7 +25,7 @@ const HELP_WORDS = ["帮助", "帮助一下", "help", "h", "?", "？"]
 const STATUS_WORDS = ["状态", "status"]
 const MONITOR_WORDS = ["监控", "监控列表", "monitor", "monitors"]
 const TRACK_WORDS = ["追踪", "追踪列表", "track", "following", "followings"]
-const CONFIRM_WORDS = ["最近", "最近告警", "确认", "确认告警", "confirm", "ack"]
+const CONFIRM_WORDS = ["最近", "最近告警", "确认", "确认告警", "confirm", "ack", "recent"]
 const TEST_WORDS = ["测试", "测试推送", "测试推送一下", "test", "testpush", "test push"]
 const RESUME_WORDS = ["恢复", "解除静默", "取消静默", "resume"]
 const MUTE_WORDS = ["静默", "mute"]
@@ -99,11 +99,18 @@ function capMinutes(minutes: number): number | null {
   return rounded >= 1 ? Math.min(rounded, MAX_MUTE_MINUTES) : null
 }
 
+function stripScopeWords(text: string): string {
+  let rest = text
+  for (const word of CHANNEL_SCOPE_WORDS) rest = rest.split(word).join(" ")
+  return rest.replace(/\s+/g, " ").trim()
+}
+
 export function parseMuteMinutes(text: string): number | null {
   const lower = normalize(text)
   if (!MUTE_WORDS.some((w) => lower.startsWith(w))) return null
+  const duration = stripScopeWords(lower)
 
-  const hourAndHalf = lower.match(
+  const hourAndHalf = duration.match(
     new RegExp(`(${NUMBER_TOKEN})\\s*(?:个)?\\s*半\\s*(?:小时|钟头|hour|hours)`),
   )
   if (hourAndHalf) {
@@ -111,19 +118,19 @@ export function parseMuteMinutes(text: string): number | null {
     return base === null ? null : capMinutes((base + 0.5) * 60)
   }
 
-  const halfHour = lower.match(/半\s*(?:个)?\s*(?:小时|钟头|hour|hours)/)
+  const halfHour = duration.match(/半\s*(?:个)?\s*(?:小时|钟头|hour|hours)/)
   if (halfHour) return 30
 
-  const halfDay = lower.match(/半\s*(?:个)?\s*(?:天|日|day|days)/)
+  const halfDay = duration.match(/半\s*(?:个)?\s*(?:天|日|day|days)/)
   if (halfDay) return capMinutes(720)
 
-  const dayMatch = lower.match(new RegExp(`(${NUMBER_TOKEN})\\s*(天|日|day|days)`))
+  const dayMatch = duration.match(new RegExp(`(${NUMBER_TOKEN})\\s*(天|日|day|days)`))
   if (dayMatch) {
     const value = parseNumberToken(dayMatch[1])
     return value === null ? null : capMinutes(value * 1440)
   }
 
-  const hourMatch = lower.match(
+  const hourMatch = duration.match(
     new RegExp(`(${NUMBER_TOKEN})\\s*(小时|钟头|点钟|hour|hours|hr|hrs|h)`),
   )
   if (hourMatch) {
@@ -131,7 +138,7 @@ export function parseMuteMinutes(text: string): number | null {
     return value === null ? null : capMinutes(value * 60)
   }
 
-  const minuteMatch = lower.match(
+  const minuteMatch = duration.match(
     new RegExp(`(${NUMBER_TOKEN})\\s*(分钟|分|min|mins|minute|minutes|m)`),
   )
   if (minuteMatch) {
@@ -139,7 +146,7 @@ export function parseMuteMinutes(text: string): number | null {
     return value === null ? null : capMinutes(value)
   }
 
-  const bareMatch = lower.match(new RegExp(`(${NUMBER_TOKEN})\\s*$`))
+  const bareMatch = duration.match(new RegExp(`(${NUMBER_TOKEN})\\s*$`))
   if (bareMatch) {
     const value = parseNumberToken(bareMatch[1])
     return value === null ? null : capMinutes(value)
@@ -186,15 +193,18 @@ export function commandDisplayName(name: CommandName): string {
 
 export function helpText(): string {
   return [
-    "可用指令：",
-    "帮助：查看本列表",
-    "状态：监控与追踪概览",
-    "监控：监控列表与状态",
-    "追踪：追踪列表与最近更新",
-    "最近：查看最近告警并确认最近未确认一条",
-    "静默 X：全局静默 X 分钟或小时，如「静默 30 分钟」「静默半小时」，到时自动恢复",
-    "静默此通道 X：只静默当前通道，如「静默此通道十分钟」，到时自动恢复",
-    "恢复：提前解除静默",
-    "测试：向本通道发一条测试推送",
+    "OnPush commands",
+    "/status - monitors and trackers overview",
+    "/monitors - monitor list and status",
+    "/following - trackers and latest updates",
+    "/recent - latest alerts, acknowledge the newest",
+    "/ack - same as /recent",
+    "/test - send a test push to this channel",
+    "/mute 30 - mute 30 minutes, /mute 2h also works",
+    "/resume - end mute early",
+    "/bind <key> - bind an MCP key",
+    "/help - this list",
+    "中文别名：状态 监控 追踪 最近 确认 测试 静默 恢复 绑定 帮助",
+    "静默示例：静默 30 分钟、静默此通道十分钟",
   ].join("\n")
 }

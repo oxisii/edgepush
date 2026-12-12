@@ -211,7 +211,7 @@ describe("QQ 短连指令与回复", () => {
     })
     expect(bound.handled).toBe(true)
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toContain("可用指令")
+    expect(sent[0]).toContain("OnPush commands")
 
     const stranger = await processInboundText({
       db,

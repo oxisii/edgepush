@@ -16,14 +16,14 @@ interface TierMenuEntry extends TelegramCommandEntry {
 }
 
 const FULL_MENU: TierMenuEntry[] = [
-  { name: "help", command: "help", description: "查看全部指令" },
-  { name: "status", command: "status", description: "监控与追踪概览" },
-  { name: "monitor", command: "monitors", description: "监控列表与状态" },
-  { name: "track", command: "following", description: "追踪列表与最近更新" },
-  { name: "confirm", command: "ack", description: "最近告警" },
-  { name: "mute", command: "mute", description: "静默一段时间，如 /mute 30" },
-  { name: "resume", command: "resume", description: "提前解除静默" },
-  { name: "test", command: "test", description: "发一条测试推送" },
+  { name: "status", command: "status", description: "Monitors and trackers overview" },
+  { name: "monitor", command: "monitors", description: "Monitor list and status" },
+  { name: "track", command: "following", description: "Trackers and latest updates" },
+  { name: "confirm", command: "recent", description: "Latest alerts, acknowledge the newest" },
+  { name: "test", command: "test", description: "Send a test push to this channel" },
+  { name: "mute", command: "mute", description: "Mute for a while, e.g. /mute 30" },
+  { name: "resume", command: "resume", description: "End mute early" },
+  { name: "help", command: "help", description: "Show all commands" },
 ]
 
 function toEntry(entry: TierMenuEntry): TelegramCommandEntry {
@@ -33,8 +33,8 @@ function toEntry(entry: TierMenuEntry): TelegramCommandEntry {
 export const TELEGRAM_COMMAND_MENU: TelegramCommandEntry[] = FULL_MENU.map(toEntry)
 
 export const UNBOUND_TELEGRAM_MENU: TelegramCommandEntry[] = [
-  { command: "bind", description: "绑定 MCP 密钥" },
-  { command: "help", description: "查看全部指令" },
+  { command: "bind", description: "Bind an MCP key" },
+  { command: "help", description: "Show all commands" },
 ]
 
 type TelegramMenuAccess = "owner" | "unbound" | McpKeyTier

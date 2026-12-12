@@ -13,7 +13,7 @@ export const BIDIRECTIONAL_CHANNEL_TYPES: string[] = [
 
 type ChannelStatusTone = "success" | "pending" | "idle"
 
-type ChannelStatusKey = "connection" | "recipient" | "authorized" | "silent" | "inbound"
+type ChannelStatusKey = "connection" | "authorized" | "silent" | "inbound" | "disabled"
 
 export interface ChannelStatusChip {
   key: ChannelStatusKey
@@ -24,6 +24,7 @@ export interface ChannelStatusChip {
 
 export interface ChannelStatusInput {
   type: string
+  status?: string | null
   botToken?: string | null
   secret?: string | null
   webhook?: string | null
@@ -67,7 +68,11 @@ function stampText(timezone: string, at: Date): string {
   return `${month}-${day} ${clockText(timezone, at)}`
 }
 
-function connectionChip(channel: ChannelStatusInput): ChannelStatusChip {
+export function channelAuthorizedCount(channel: ChannelStatusInput): number {
+  return trimmed(channel.chatId) ? 1 : 0
+}
+
+function connectionChip(channel: ChannelStatusInput): ChannelStatusChip | null {
   const botToken = trimmed(channel.botToken)
   const secret = trimmed(channel.secret)
 
@@ -130,34 +135,17 @@ function connectionChip(channel: ChannelStatusInput): ChannelStatusChip {
     }
   }
 
-  return { key: "connection", label: "仅推送", tone: "idle", detail: "本类型只做单向下发，不收指令" }
+  return null
 }
 
-function recipientChip(channel: ChannelStatusInput): ChannelStatusChip {
-  const chatId = trimmed(channel.chatId)
-  if (!chatId) {
-    return {
-      key: "recipient",
-      label: "未绑接收人",
-      tone: "pending",
-      detail: "还没绑定接收人，指令与推送都发不出去",
-    }
-  }
-  return {
-    key: "recipient",
-    label: "已绑接收人",
-    tone: "success",
-    detail: `绑定的接收人 ${chatId}`,
-  }
-}
-
-function authorizedChip(channel: ChannelStatusInput): ChannelStatusChip {
-  const bound = trimmed(channel.chatId) !== ""
+function authorizedChip(channel: ChannelStatusInput): ChannelStatusChip | null {
+  const count = channelAuthorizedCount(channel)
+  if (count <= 0) return null
   return {
     key: "authorized",
-    label: bound ? "授权 1 人" : "授权 0 人",
-    tone: bound ? "success" : "idle",
-    detail: bound ? "指令只认绑定的接收人，别人发消息不执行" : "没有绑定接收人，谁发指令都不执行",
+    label: `授权 ${count} 人`,
+    tone: "success",
+    detail: `绑定的接收人 ${trimmed(channel.chatId)}，指令只认这个接收人`,
   }
 }
 
@@ -170,9 +158,9 @@ function silentChip(
   if (Number.isFinite(mutedUntil) && mutedUntil > now.getTime()) {
     return {
       key: "silent",
-      label: `静默至 ${clockText(timezone, new Date(mutedUntil))}`,
+      label: "静默中",
       tone: "idle",
-      detail: "指令静默中，到点自动恢复",
+      detail: `指令静默中，${clockText(timezone, new Date(mutedUntil))} 自动恢复`,
     }
   }
   const silent = isInSilentPeriod(timezone, now, {
@@ -183,30 +171,26 @@ function silentChip(
   if (!silent) return null
   return {
     key: "silent",
-    label: `静默至 ${trimmed(channel.silentEnd) || "08:00"}`,
+    label: "静默中",
     tone: "idle",
-    detail: "静默时段内的推送先暂存，时段结束后合并补发",
+    detail: `静默时段内的推送先暂存，${trimmed(channel.silentEnd) || "08:00"} 时段结束后合并补发`,
   }
 }
 
-function inboundChip(context: ChannelStatusContext): ChannelStatusChip {
+function inboundChip(context: ChannelStatusContext): ChannelStatusChip | null {
   const raw = trimmed(context.lastInboundAt)
   const at = raw ? new Date(raw) : null
-  if (!at || !Number.isFinite(at.getTime())) {
-    return { key: "inbound", label: "无入站", tone: "idle", detail: "还没收到过这个通道的入站消息" }
-  }
-  const now = context.now ?? new Date()
-  const nowParts = zoneParts(context.timezone, now)
-  const atParts = zoneParts(context.timezone, at)
-  const sameDay =
-    nowParts.year === atParts.year && nowParts.month === atParts.month && nowParts.day === atParts.day
-  const stamp = stampText(context.timezone, at)
+  if (!at || !Number.isFinite(at.getTime())) return null
   return {
     key: "inbound",
-    label: sameDay ? `入站 ${clockText(context.timezone, at)}` : `入站 ${stamp.slice(0, 5)}`,
+    label: "最近入站",
     tone: "idle",
-    detail: `最近一条入站消息 ${stamp}`,
+    detail: `最近一条入站消息 ${stampText(context.timezone, at)}`,
   }
+}
+
+function disabledChip(): ChannelStatusChip {
+  return { key: "disabled", label: "已停用", tone: "idle", detail: "停用后本通道不再推送" }
 }
 
 export function buildChannelStatus(
@@ -215,17 +199,21 @@ export function buildChannelStatus(
 ): ChannelStatus {
   const now = context.now ?? new Date()
   const bidirectional = isBidirectionalChannel(channel.type)
-  const chips: ChannelStatusChip[] = [connectionChip(channel)]
+  const chips: ChannelStatusChip[] = []
 
-  if (bidirectional) {
-    chips.push(recipientChip(channel))
-    chips.push(authorizedChip(channel))
-  }
+  if (channel.status === "inactive") chips.push(disabledChip())
+
+  const connection = connectionChip(channel)
+  if (connection) chips.push(connection)
+
+  const authorized = bidirectional ? authorizedChip(channel) : null
+  if (authorized) chips.push(authorized)
 
   const silent = silentChip(channel, context.timezone, now)
   if (silent) chips.push(silent)
 
-  if (bidirectional) chips.push(inboundChip(context))
+  const inbound = bidirectional ? inboundChip(context) : null
+  if (inbound) chips.push(inbound)
 
   return {
     bidirectional,

@@ -11,6 +11,7 @@ import { errorText } from "@/lib/utils"
 import { NextResponse } from "next/server"
 import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin/poll"
 import { recordPushHistory } from "@/lib/push-history"
+import { getTimezone } from "@/lib/timezone"
 
 export async function POST(
   _request: Request,
@@ -30,7 +31,7 @@ export async function POST(
     }
 
     const type = channel.type as ChannelType
-    const message = buildChannelTestMessage(type, channel.name)
+    const message = buildChannelTestMessage(type, channel.name, await getTimezone(db))
     let channelConfig = channel.config
 
     if (type === CHANNEL_TYPES.WEIXIN) {

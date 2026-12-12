@@ -1,14 +1,12 @@
 import { CHANNEL_TYPES, type ChannelType } from "./index"
+import { DEFAULT_TIMEZONE, formatZoneDateTime } from "@/lib/timezone"
 
 const TEST_LINK = "https://push.outtw.com"
 const TEST_TITLE = "OnPush 测试：通知渠道连通性"
 const TEST_MEDIA_IMAGE_URL = "https://push.outtw.com/onpush-logo.png"
 
-function formatTestTime(): string {
-  return new Date().toLocaleString("zh-CN", {
-    timeZone: "Asia/Singapore",
-    hour12: false,
-  })
+function formatTestTime(timeZone: string): string {
+  return formatZoneDateTime(new Date(), timeZone)
 }
 
 function escapeHtml(value: string): string {
@@ -18,13 +16,13 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
 }
 
-export function formatChannelTestText(channelName: string): string {
-  const time = formatTestTime()
+export function formatChannelTestText(channelName: string, timeZone = DEFAULT_TIMEZONE): string {
+  const time = formatTestTime(timeZone)
   return `${TEST_TITLE}\n通道：${channelName}\n时间：${time}`
 }
 
-function formatTestMarkdown(channelName: string): string {
-  const time = formatTestTime()
+function formatTestMarkdown(channelName: string, timeZone: string): string {
+  const time = formatTestTime(timeZone)
   return [
     `### ${TEST_TITLE}`,
     `**通道**：${channelName}`,
@@ -33,8 +31,8 @@ function formatTestMarkdown(channelName: string): string {
   ].join("\n\n")
 }
 
-function formatTestHtml(channelName: string): string {
-  const time = formatTestTime()
+function formatTestHtml(channelName: string, timeZone: string): string {
+  const time = formatTestTime(timeZone)
   return [
     `<b>${TEST_TITLE}</b>`,
     `通道：<b>${escapeHtml(channelName)}</b>`,
@@ -43,8 +41,8 @@ function formatTestHtml(channelName: string): string {
   ].join("\n")
 }
 
-function formatTestFeishuPost(channelName: string) {
-  const time = formatTestTime()
+function formatTestFeishuPost(channelName: string, timeZone: string) {
+  const time = formatTestTime(timeZone)
   return {
     msg_type: "post",
     content: {
@@ -65,34 +63,35 @@ function formatTestFeishuPost(channelName: string) {
 export function buildChannelTestMessage(
   type: ChannelType,
   channelName: string,
+  timeZone = DEFAULT_TIMEZONE,
 ): Record<string, unknown> {
-  const text = formatChannelTestText(channelName)
+  const text = formatChannelTestText(channelName, timeZone)
 
   switch (type) {
     case CHANNEL_TYPES.DINGTALK:
       return {
         msgtype: "markdown",
-        markdown: { title: TEST_TITLE, text: formatTestMarkdown(channelName) },
+        markdown: { title: TEST_TITLE, text: formatTestMarkdown(channelName, timeZone) },
       }
     case CHANNEL_TYPES.WECOM:
       return {
         msgtype: "markdown",
-        markdown: { content: formatTestMarkdown(channelName) },
+        markdown: { content: formatTestMarkdown(channelName, timeZone) },
       }
     case CHANNEL_TYPES.WECOM_APP:
       return {
         msgtype: "markdown",
-        markdown: { content: formatTestMarkdown(channelName) },
+        markdown: { content: formatTestMarkdown(channelName, timeZone) },
         touser: "@all",
       }
     case CHANNEL_TYPES.TELEGRAM:
       return {
-        text: formatTestHtml(channelName),
+        text: formatTestHtml(channelName, timeZone),
         parse_mode: "HTML",
         disable_notification: false,
       }
     case CHANNEL_TYPES.FEISHU:
-      return formatTestFeishuPost(channelName)
+      return formatTestFeishuPost(channelName, timeZone)
     case CHANNEL_TYPES.DISCORD:
       return { content: text }
     case CHANNEL_TYPES.BARK:

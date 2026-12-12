@@ -15,6 +15,7 @@ import {
   setWeeklyReportConfig,
 } from "@/lib/weekly-report"
 import { isAiCommandEnabled, setAiCommandEnabled } from "@/lib/commands/store"
+import { isValidTimezone, getTimezone, setTimezone } from "@/lib/timezone"
 import {
   getTaskIntervals,
   getTickIntervalMinutes,
@@ -52,6 +53,7 @@ const updateSchema = z.object({
   digestTime: timeSchema.optional(),
   weeklyReport: weeklyReportSchema.optional(),
   aiCommandEnabled: z.boolean().optional(),
+  timezone: z.string().optional(),
 })
 
 export async function GET() {
@@ -66,6 +68,7 @@ export async function GET() {
     digestTime: await getDigestTime(db),
     weeklyReport: await getWeeklyReportConfig(db),
     aiCommandEnabled: await isAiCommandEnabled(db),
+    timezone: await getTimezone(db),
   })
 }
 
@@ -76,13 +79,24 @@ export async function POST(request: NextRequest) {
     const parsed = updateSchema.parse(await request.json())
     const hasRetention = parsed.pushHistoryRetentionDays !== undefined
     const hasAiToggle = parsed.aiCommandEnabled !== undefined
+    const hasTimezone = parsed.timezone !== undefined && parsed.timezone.trim() !== ""
     const taskEntries = Object.entries(parsed.taskIntervals ?? {}).filter(
       (e): e is [ScheduledTaskKey, number] => typeof e[1] === "number",
     )
     const weekly = parsed.weeklyReport
     const weeklyChannelIds = weekly?.channelIds
-    if (!hasRetention && !hasAiToggle && taskEntries.length === 0 && parsed.digestTime === undefined && !weekly) {
+    if (
+      !hasRetention &&
+      !hasAiToggle &&
+      !hasTimezone &&
+      taskEntries.length === 0 &&
+      parsed.digestTime === undefined &&
+      !weekly
+    ) {
       return NextResponse.json({ error: "没有可保存的设置" }, { status: 400 })
+    }
+    if (hasTimezone && !isValidTimezone(parsed.timezone!)) {
+      return NextResponse.json({ error: "时区格式非法" }, { status: 400 })
     }
     const tickIntervalMinutes = getTickIntervalMinutes()
     for (const [, minutes] of taskEntries) {
@@ -109,6 +123,9 @@ export async function POST(request: NextRequest) {
     if (hasAiToggle) {
       await setAiCommandEnabled(db, parsed.aiCommandEnabled!)
     }
+    if (hasTimezone) {
+      await setTimezone(db, parsed.timezone!)
+    }
     for (const [task, minutes] of taskEntries) {
       await setTaskInterval(db, task, minutes)
     }
@@ -131,6 +148,7 @@ export async function POST(request: NextRequest) {
       digestTime: await getDigestTime(db),
       weeklyReport: await getWeeklyReportConfig(db),
       aiCommandEnabled: await isAiCommandEnabled(db),
+      timezone: await getTimezone(db),
     })
   } catch (error) {
     if (error instanceof z.ZodError) return zodErrorResponse(error)

@@ -15,6 +15,7 @@ import type { ChannelFormData } from "@/lib/db/schema/channels"
 import { useCallback, useEffect, useState } from "react"
 import { useToast } from "@/components/ui/use-toast"
 import { InfoHint } from "@/components/shell/info-hint"
+import { formatZoneDateTime } from "@/lib/timezone"
 
 interface CmccFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -134,7 +135,7 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
   }
 
   const formatTime = (ts: number | null) =>
-    ts ? new Date(ts).toLocaleString("zh-CN", { hour12: false }) : "无"
+    ts ? formatZoneDateTime(new Date(ts)) : "无"
 
   const connectedText = !keyFilled
     ? "未填写本通道的 CMCC_API_KEY"

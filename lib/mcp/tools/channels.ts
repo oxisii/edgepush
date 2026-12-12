@@ -4,6 +4,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { channels, insertChannelSchema, type Channel } from "@/lib/db/schema/channels"
 import { CHANNEL_TYPES, sendChannelMessage, type ChannelType } from "@/lib/channels"
 import { buildChannelTestMessage } from "@/lib/channels/test-payload"
+import { getTimezone } from "@/lib/timezone"
 import { generateId } from "@/lib/utils"
 import type { McpContext } from "../context"
 import { ok, fail, zodFail } from "../tool-result"
@@ -134,7 +135,7 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
       if (!ch) return fail("渠道不存在")
       if (ch.status !== "active") return fail("渠道已停用")
       try {
-        const message = buildChannelTestMessage(ch.type as ChannelType, ch.name)
+        const message = buildChannelTestMessage(ch.type as ChannelType, ch.name, await getTimezone(db))
         const res = await sendChannelMessage(ch.type as ChannelType, message, {
           webhook: ch.webhook,
           secret: ch.secret,

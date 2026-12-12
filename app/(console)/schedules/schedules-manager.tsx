@@ -33,6 +33,8 @@ import { TablePanel } from "@/components/shell/table-panel"
 import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
 import { formatDate } from "@/lib/utils"
+import { useAppTimezone } from "@/components/providers/timezone-provider"
+import { formatWallInput, zonedDateTimeToUtc } from "@/lib/timezone"
 import type { ScheduledPush } from "@/lib/db/schema/schedules"
 
 interface Target {
@@ -48,18 +50,15 @@ interface FormState {
   repeat: string
 }
 
-function defaultFireAt() {
-  const d = new Date(Date.now() + 60_000)
-  d.setSeconds(0, 0)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+function defaultFireAt(timezone: string) {
+  return formatWallInput(timezone, new Date(Date.now() + 60_000))
 }
 
 const emptyForm: FormState = {
   title: "",
   content: "",
   targetId: "",
-  fireAt: defaultFireAt(),
+  fireAt: "",
   repeat: "none",
 }
 
@@ -77,9 +76,10 @@ export function SchedulesManager({
   endpoints: Target[]
 }) {
   const router = useRouter()
+  const timezone = useAppTimezone()
   const [list, setList] = useState<ScheduledPush[]>(initial)
   const [open, setOpen] = useState(false)
-  const [form, setForm] = useState<FormState>({ ...emptyForm })
+  const [form, setForm] = useState<FormState>({ ...emptyForm, fireAt: defaultFireAt(timezone) })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
@@ -88,6 +88,8 @@ export function SchedulesManager({
     setError("")
     try {
       if (!form.targetId) throw new Error("请选择推送目标")
+      const fireAt = zonedDateTimeToUtc(timezone, form.fireAt)
+      if (!fireAt) throw new Error("触发时间格式非法")
       const res = await fetch("/api/schedules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -96,7 +98,7 @@ export function SchedulesManager({
           content: form.content,
           targetType: "endpoint",
           targetId: form.targetId,
-          fireAt: new Date(form.fireAt).toISOString(),
+          fireAt: fireAt.toISOString(),
           repeat: form.repeat,
         }),
       })
@@ -105,7 +107,7 @@ export function SchedulesManager({
         throw new Error(data.error || "创建失败")
       }
       setOpen(false)
-      setForm({ ...emptyForm, fireAt: defaultFireAt() })
+      setForm({ ...emptyForm, fireAt: defaultFireAt(timezone) })
       router.refresh()
       setList(await fetch("/api/schedules").then((r) => r.json() as Promise<any>))
     } catch (e) {
@@ -137,7 +139,7 @@ export function SchedulesManager({
       <PageToolbar
         actions={
           <ToolbarButton
-            onClick={() => { setForm({ ...emptyForm, fireAt: defaultFireAt() }); setError(""); setOpen(true) }}
+            onClick={() => { setForm({ ...emptyForm, fireAt: defaultFireAt(timezone) }); setError(""); setOpen(true) }}
           >
             新建定时推送
           </ToolbarButton>

@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db"
 import { endpoints, endpointChannels } from "@/lib/db/schema/endpoints"
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
+import { allChannelsOwnedByUser } from "@/lib/target-ownership"
 
 
 export async function PATCH(
@@ -47,6 +48,9 @@ export async function PATCH(
       newChannelIds = [channelId]
     }
     if (newChannelIds) {
+      if (!(await allChannelsOwnedByUser(db, session.user.id!, newChannelIds))) {
+        return new NextResponse("所选渠道不存在或不属于当前用户", { status: 400 })
+      }
       updates.channelId = newChannelIds[0]
     }
 

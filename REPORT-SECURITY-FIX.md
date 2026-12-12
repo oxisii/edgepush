@@ -27,6 +27,11 @@
 - F20 跳过：esbuild@0.19.12 仅来自 drizzle-kit/vite 构建链、仓库未调用其 serve API，升级需重装硬链接克隆的 node_modules，留主 checkout 批次处理
 - F21 部分修复：GitHub 绑定回调与 TG webhook origin 支持 AUTH_URL 固定可信 origin（未配置时回退现状行为），会话 Cookie 属性显式化（HttpOnly/SameSite=Lax/Path=/、state 与 PKCE 显式 15 分钟、会话 30 天显式 maxAge）；生产注入 AUTH_URL 值与边缘转发头覆盖范围需 Roye 拍板，未动
 
+- R01 已修复：端点至渠道关联校验渠道归属，发送、列表与旧关注回退按所有者过滤，禁用渠道不发送
+- R02 已修复：静默摘要持久化租户与原定收件范围，按原范围分组补发并重验归属/启用/订阅，原子认领与长度上限保留
+- R03 已修复：bark/discord/feishu/wecom/dingtalk/微信 transport/RSSHub 探活统一接入出站策略，固定平台渠道主机允许名单，IPv4 映射 IPv6 标准化补全，TCP 监控校验解析后的实际地址
+- R04 已修复：跨 origin 重定向剥离凭据头，307/308 跨 origin 带请求体拒绝，每跳重验出站策略
+
 ## 回归测试
 
 - 第一批：tests/security-owner.test.ts、tests/security-sessions.test.ts、tests/password-hash.test.ts、tests/outbound-policy.test.ts、tests/tg-group-identity.test.ts
@@ -35,6 +40,9 @@
 
 - 第三批：tests/security-sentry-token.test.ts（F16）、tests/security-headers.test.ts（F17）、tests/security-bind-hardening.test.ts（F18）、tests/security-no-store.test.ts（F19）、tests/security-oauth-config.test.ts（F21）
 - 同步更新绑定相关既有测试桩（channel-key-bindings、tg-commands 补 update 桩与原子计数桩）
+
+- 复审高危批：tests/security-endpoint-tenant.test.ts（R01）、tests/security-muted-stash.test.ts（R02）、tests/security-outbound-channels.test.ts（R03）、tests/security-redirect-credentials.test.ts（R04）
+- 同步更新受影响的既有测试桩（claw-commands-sim、endpoint-merge、push-history）
 
 ## 验收
 
@@ -49,6 +57,8 @@
 - drizzle/0025 迁移在本地 D1 应用成功，未触碰生产 D1
 
 - 第三批验收：tsc --noEmit 0 错误；pnpm build 通过；vitest 57 文件 672 用例全部通过
+- 复审高危批验收：tsc --noEmit 0 错误；pnpm build 通过；vitest 61 文件 712 用例全部通过
+- 复审高危批本地实测（真实本地 HTTP 链路）：跨账号关联拒绝（创建/换绑 400）、静默补发只达原范围租户渠道、各渠道私网与非允许名单主机拒绝、跨 origin 重定向不带 Authorization/Cookie/自定义头且 307 带体拒绝
 - 本地实测（本地 D1 + opennextjs preview workerd）：
   - 安全头：/status、/login 及控制台重定向均带 CSP（每请求独立 nonce）、X-Frame-Options DENY、Referrer-Policy、nosniff，页面正常渲染且全部 Next 与内联主题脚本带同 nonce
   - Sentry 回调：URL token 与 x-onpush-token 头两方式均通过校验进入推送，错误 token 401 且不回显
@@ -65,3 +75,4 @@
 BATCH1 DONE
 BATCH2 DONE
 BATCH3 DONE
+REAUDIT-HIGH DONE

@@ -65,7 +65,7 @@ export async function pollQqChannels(env: CloudflareEnv) {
             reply: (t) => replyViaChannel(env, channel, t),
           })
           if (outcome.handled && outcome.flushStash) {
-            await flushMutedStash(db, env)
+            await flushMutedStash(db)
           }
         } catch (error) {
           console.warn(`[qq_poll] command failed channel=${channel.id}`, error)

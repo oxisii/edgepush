@@ -161,6 +161,8 @@ describe("sendToEndpoint 记录历史标题", () => {
       type: "webhook",
       webhook: "http://127.0.0.1:1/echo",
       config: null,
+      status: "active",
+      userId: "u1",
     }
     return {
       ...insertStub(capture),

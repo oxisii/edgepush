@@ -6,6 +6,7 @@ import {
   insertEndpointSchema,
 } from "@/lib/db/schema/endpoints"
 import { listEndpointsForUser } from "@/lib/db/queries"
+import { allChannelsOwnedByUser } from "@/lib/target-ownership"
 import { generateId } from "@/lib/utils"
 import { NextResponse } from "next/server"
 import { z } from "zod"
@@ -40,6 +41,10 @@ export async function POST(req: Request) {
     const rawChannelIds = Array.isArray(json?.channelIds) && json.channelIds.length > 0
       ? [...new Set(json.channelIds as string[])]
       : (json?.channelId ? [json.channelId] : [])
+
+    if (!(await allChannelsOwnedByUser(db, session.user.id!, rawChannelIds))) {
+      return new NextResponse("所选渠道不存在或不属于当前用户", { status: 400 })
+    }
 
     const body = insertEndpointSchema.parse({
       ...json,

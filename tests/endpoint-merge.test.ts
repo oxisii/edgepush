@@ -142,6 +142,8 @@ describe("sendToEndpoint 多渠道降级与失败隔离", () => {
       type: "webhook",
       webhook: echoUrl,
       config: null,
+      status: "active",
+      userId: "u1",
     }
     const badChannel = {
       id: "c-bad",
@@ -149,6 +151,8 @@ describe("sendToEndpoint 多渠道降级与失败隔离", () => {
       type: "webhook",
       webhook: "http://127.0.0.1:1/bad",
       config: null,
+      status: "active",
+      userId: "u1",
     }
     const db = {
       query: {

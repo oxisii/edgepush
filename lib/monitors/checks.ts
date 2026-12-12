@@ -1,6 +1,6 @@
 import { getNestedValue } from "@/lib/utils"
 import type { Monitor } from "@/lib/db/schema/monitors"
-import { outboundFetch, OutboundError, validateOutboundTarget } from "@/lib/outbound"
+import { outboundFetch, OutboundError, validateOutboundTarget, isLiteralIpAddress, isPrivateOutboundAddress } from "@/lib/outbound"
 import { readBodyLimited, HttpBodyLimitError, CHECK_BODY_LIMIT_BYTES } from "@/lib/http-body"
 
 export interface CheckResult {
@@ -137,9 +137,24 @@ async function checkTcp(config: any): Promise<CheckResult> {
   const started = Date.now()
   // TCP 用 node:net：Workers 需 nodejs_compat（wrangler 已开），本地 Node 直接可用；cloudflare:sockets 会让 OpenNext 打包 esbuild 无法解析
   const net = await import(/* webpackIgnore: true */ "node:net")
+  const dns = await import(/* webpackIgnore: true */ "node:dns")
   let socket: any = null
   try {
-    socket = net.connect({ host, port })
+    let connectHost = String(host)
+    if (!isLiteralIpAddress(connectHost)) {
+      let addresses: Array<{ address: string }>
+      try {
+        addresses = await dns.promises.lookup(String(host), { all: true })
+      } catch {
+        throw new OutboundError("目标主机解析失败")
+      }
+      if (addresses.length === 0) throw new OutboundError("目标主机解析失败")
+      for (const item of addresses) {
+        if (isPrivateOutboundAddress(item.address)) throw new OutboundError("目标地址不允许")
+      }
+      connectHost = addresses[0].address
+    }
+    socket = net.connect({ host: connectHost, port })
     socket.on("error", () => {})
     await Promise.race([
       new Promise<void>((resolve, reject) => {

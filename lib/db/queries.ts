@@ -35,7 +35,7 @@ export async function listEndpointsForUser(
 
   return endpointList.map((endpoint) => {
     const rels = relations.filter(
-      (r) => r.endpointId === endpoint.id && r.channel,
+      (r) => r.endpointId === endpoint.id && channelById.has(r.channel?.id ?? ""),
     )
     let channelSummaries = rels.map((r) => ({
       id: r.channel!.id,
@@ -80,7 +80,7 @@ export async function resolveFollowingChannels(
   if (list.length > 0) return list
   if (!following.targetId) return []
   const endpoint = await db.query.endpoints.findFirst({
-    where: eq(endpoints.id, following.targetId),
+    where: and(eq(endpoints.id, following.targetId), eq(endpoints.userId, following.userId)),
   })
   if (!endpoint) return []
   return resolveEndpointChannels(db, endpoint)

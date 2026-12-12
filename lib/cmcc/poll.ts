@@ -62,7 +62,7 @@ export async function pollCmccChannels(env: CloudflareEnv) {
             reply: (t) => replyViaChannel(env, channel, t),
           })
           if (outcome.handled && outcome.flushStash) {
-            await flushMutedStash(db, env)
+            await flushMutedStash(db)
           }
         } catch (error) {
           console.warn(`[cmcc_poll] command failed channel=${channel.id}`, error)

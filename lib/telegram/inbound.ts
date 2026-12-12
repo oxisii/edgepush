@@ -81,7 +81,7 @@ export async function handleTelegramUpdate(
     })
   }
   if (outcome.handled && outcome.flushStash) {
-    await flushMutedStash(db, env)
+    await flushMutedStash(db)
   }
   return outcome
 }

@@ -1,3 +1,5 @@
+import { outboundFetch } from "@/lib/outbound"
+
 const MAX_RESPONSE_BYTES = 32 * 1024
 
 export type WeixinRuntimeEnv = {
@@ -58,7 +60,7 @@ export async function fetchWithTimeout(url: string | URL, init: RequestInit, tim
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    return await outboundFetch(String(url), { ...init, signal: controller.signal })
   } catch (error) {
     const name = error instanceof Error ? error.name : ""
     if (name === "AbortError" || name === "TimeoutError") {

@@ -5,6 +5,7 @@
  */
 
 import type { RssHubTarget } from "@/lib/db/schema/followings"
+import { outboundFetch } from "@/lib/outbound"
 import { rsshubSourceDef, splitSourceFields } from "./rsshub-sources"
 
 const TELEGRAM_USERNAME_RE = /^[A-Za-z0-9_]{5,32}$/
@@ -323,7 +324,7 @@ export async function testRsshubInstance(baseUrl: string, accessKey?: string | n
   const healthz = buildRsshubUrl(base, "/healthz", accessKey)
   let response: Response
   try {
-    response = await fetch(healthz, {
+    response = await outboundFetch(healthz, {
       headers: { "user-agent": "OnPush-Following/1.0 (+https://push.outtw.com)" },
       signal: AbortSignal.timeout(HEALTHZ_TIMEOUT_MS),
     })

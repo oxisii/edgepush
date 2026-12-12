@@ -1,5 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { requireWebhook } from "./shared"
+import { outboundFetch } from "@/lib/outbound"
 
 interface BarkMessage {
   title?: string
@@ -244,7 +245,7 @@ export class BarkChannel extends BaseChannel {
     if (message.action && message.action !== "default") postData.action = message.action
 
     try {
-      const response = await fetch(webhook, {
+      const response = await outboundFetch(webhook, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

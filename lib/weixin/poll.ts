@@ -156,7 +156,7 @@ export async function pollWeixinChannels(env: CloudflareEnv) {
               },
             })
             if (outcome.handled && outcome.flushStash) {
-              await flushMutedStash(db, env)
+              await flushMutedStash(db)
             }
           } catch (error) {
             console.warn("weixin_command_failed", channel.id, error)

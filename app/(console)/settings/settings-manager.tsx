@@ -8,8 +8,8 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
-import { InfoHint } from "@/components/shell/info-hint"
 import { PageHeader } from "@/components/shell/page-header"
+import { SettingsRow, SettingsSection } from "./settings-layout"
 import {
   formatIntervalMinutes,
   SCHEDULED_TASKS,
@@ -104,12 +104,16 @@ export function SettingsManager({
           </Button>
         }
       />
-      <div className="space-y-4">
-        <div className="kumo-panel max-w-md p-4">
-          <div className="space-y-2">
-            <Label>时区</Label>
+      <div className="mx-auto max-w-3xl space-y-4">
+        <SettingsSection title="通用">
+          <SettingsRow
+            label="时区"
+            hint={
+              <p>全站时间显示与每日/每周时刻按此时区解释，跨夏令时按 IANA 规则换算，数据存储与系统运行保持 UTC，修改时区不影响已有数据</p>
+            }
+          >
             <Select value={timezone} onValueChange={setTimezone}>
-              <SelectTrigger className="h-9 w-full">
+              <SelectTrigger className="h-9 w-56">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="max-h-72">
@@ -120,36 +124,35 @@ export function SettingsManager({
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
-              全站时间显示与每日/每周时刻按此时区解释，跨夏令时按 IANA 规则换算，数据存储与系统运行保持 UTC，修改时区不影响已有数据
-            </p>
-          </div>
-        </div>
-        <div className="kumo-panel max-w-md p-4">
-          <div className="space-y-2">
-            <Label htmlFor="retention-days">推送历史保留天数</Label>
-            <div className="flex items-center gap-2">
-              <Input
-                id="retention-days"
-                type="number"
-                min={1}
-                className="h-9 w-32"
-                value={days}
-                onChange={(e) => setDays(e.target.value)}
-              />
-              <span className="text-sm text-muted-foreground">天，过期记录由定时任务自动清理</span>
-            </div>
-          </div>
-        </div>
-        <div className="kumo-panel max-w-md p-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="digest-time">每日摘要时间</Label>
-              <InfoHint>
+          </SettingsRow>
+          <SettingsRow
+            label="AI 识别自然语言指令"
+            htmlFor="ai-command"
+            hint={
+              <>
+                <p>开启后渠道消息里的自然语言也能识别为指令</p>
+                <p>关闭后只有精确指令（帮助/状态/监控/追踪/确认/静默/恢复）生效，无法识别的消息只回复帮助提示</p>
+              </>
+            }
+          >
+            <Switch
+              id="ai-command"
+              checked={aiCommandEnabled}
+              onCheckedChange={setAiCommandEnabled}
+            />
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection title="摘要与报告">
+          <SettingsRow
+            label="每日摘要时间"
+            htmlFor="digest-time"
+            hint={
+              <>
                 <p>开启「每日摘要」的追踪把新条目攒到该时间，每条追踪合成一条推送</p>
                 <p>按设置时区判断，无新条目不推送</p>
-              </InfoHint>
-            </div>
+              </>
+            }
+          >
             <Input
               id="digest-time"
               type="time"
@@ -157,119 +160,120 @@ export function SettingsManager({
               value={digestTime}
               onChange={(e) => setDigestTime(e.target.value)}
             />
-          </div>
-        </div>
-        <div className="kumo-panel max-w-md p-4">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="weekly-report"
-                checked={weekly.enabled}
-                onCheckedChange={(v) => setWeekly((prev) => ({ ...prev, enabled: v }))}
-              />
-              <Label htmlFor="weekly-report">每周报告</Label>
-              <InfoHint>
+          </SettingsRow>
+          <SettingsRow
+            label="每周报告"
+            htmlFor="weekly-report"
+            hint={
+              <>
                 <p>到点把本周推送成败、追踪新条目、监控故障恢复与心跳超时汇总成一条</p>
                 <p>按设置时区判断，数据全空不推送</p>
-              </InfoHint>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label className="w-14 shrink-0">时间</Label>
+              </>
+            }
+          >
+            <Switch
+              id="weekly-report"
+              checked={weekly.enabled}
+              onCheckedChange={(v) => setWeekly((prev) => ({ ...prev, enabled: v }))}
+            />
+          </SettingsRow>
+          <SettingsRow label="发送星期">
+            <Select
+              value={String(weekly.weekday)}
+              onValueChange={(v) =>
+                setWeekly((prev) => ({ ...prev, weekday: Number.parseInt(v, 10) }))
+              }
+            >
+              <SelectTrigger className="h-9 w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WEEKDAY_LABELS.map((label, i) => (
+                  <SelectItem key={label} value={String(i)}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </SettingsRow>
+          <SettingsRow label="发送时间">
+            <Input
+              type="time"
+              className="h-9 w-28"
+              value={weekly.time}
+              onChange={(e) => setWeekly((prev) => ({ ...prev, time: e.target.value }))}
+            />
+          </SettingsRow>
+          <SettingsRow label="目标通道">
+            {channels.length === 0 ? (
+              <p className="text-xs text-muted-foreground">还没有通知通道，请先在「通道」页创建</p>
+            ) : (
+              <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+                {channels.map((c) => (
+                  <label
+                    key={c.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
+                  >
+                    <Checkbox
+                      checked={weekly.channelIds.includes(c.id)}
+                      onCheckedChange={(checked) => toggleWeeklyChannel(c.id, checked === true)}
+                    />
+                    <span className="min-w-0 truncate text-sm">{c.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection
+          title="任务频率"
+          hint={
+            <>
+              <p>系统每 {tickIntervalMinutes} 分钟触发一次，任务间隔下限 {tickIntervalMinutes} 分钟</p>
+              <p>修改触发频率需调整仓库机密 CRON_INTERVAL_MINUTES 并重新部署</p>
+            </>
+          }
+        >
+          {SCHEDULED_TASKS.map((t) => (
+            <SettingsRow key={t.key} label={t.label}>
               <Select
-                value={String(weekly.weekday)}
+                value={String(intervals[t.key])}
                 onValueChange={(v) =>
-                  setWeekly((prev) => ({ ...prev, weekday: Number.parseInt(v, 10) }))
+                  setIntervals((prev) => ({ ...prev, [t.key]: Number.parseInt(v, 10) } as TaskIntervals))
                 }
               >
-                <SelectTrigger className="h-9 w-28">
+                <SelectTrigger className="h-9 w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {WEEKDAY_LABELS.map((label, i) => (
-                    <SelectItem key={label} value={String(i)}>
-                      {label}
+                  {options.map((m) => (
+                    <SelectItem key={m} value={String(m)}>
+                      {formatIntervalMinutes(m)}
+                      {m === tickIntervalMinutes ? "（下限）" : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Input
-                type="time"
-                className="h-9 w-28"
-                value={weekly.time}
-                onChange={(e) => setWeekly((prev) => ({ ...prev, time: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>目标通道</Label>
-              {channels.length === 0 ? (
-                <p className="text-xs text-muted-foreground">还没有通知通道，请先在「通道」页创建</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {channels.map((c) => (
-                    <label
-                      key={c.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
-                    >
-                      <Checkbox
-                        checked={weekly.channelIds.includes(c.id)}
-                        onCheckedChange={(checked) => toggleWeeklyChannel(c.id, checked === true)}
-                      />
-                      <span className="min-w-0 truncate text-sm">{c.name}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="kumo-panel max-w-md p-4">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="ai-command"
-                checked={aiCommandEnabled}
-                onCheckedChange={setAiCommandEnabled}
-              />
-              <Label htmlFor="ai-command">AI 识别渠道自然语言指令</Label>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              关闭后只有精确指令（帮助/状态/监控/追踪/确认/静默/恢复）生效，无法识别的消息只回复帮助提示
-            </p>
-          </div>
-        </div>
-        <div className="kumo-panel max-w-md p-4">
-          <div className="space-y-3">
-            <div>
-              <Label>系统任务频率</Label>
-              <p className="text-xs text-muted-foreground">
-                系统每 {tickIntervalMinutes} 分钟触发一次，任务间隔下限 {tickIntervalMinutes} 分钟；修改触发频率需调整仓库机密 CRON_INTERVAL_MINUTES 并重新部署
-              </p>
-            </div>
-            {SCHEDULED_TASKS.map((t) => (
-              <div key={t.key} className="flex items-center gap-2">
-                <Label className="w-32 shrink-0">{t.label}</Label>
-                <Select
-                  value={String(intervals[t.key])}
-                  onValueChange={(v) =>
-                    setIntervals((prev) => ({ ...prev, [t.key]: Number.parseInt(v, 10) } as TaskIntervals))
-                  }
-                >
-                  <SelectTrigger className="h-9 w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {options.map((m) => (
-                      <SelectItem key={m} value={String(m)}>
-                        {formatIntervalMinutes(m)}
-                        {m === tickIntervalMinutes ? "（下限）" : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ))}
-          </div>
-        </div>
+            </SettingsRow>
+          ))}
+        </SettingsSection>
+        <SettingsSection title="数据保留">
+          <SettingsRow
+            label="推送历史保留天数"
+            htmlFor="retention-days"
+            hint={<p>过期记录由定时任务自动清理</p>}
+          >
+            <Input
+              id="retention-days"
+              type="number"
+              min={1}
+              className="h-9 w-28"
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+            />
+            <span className="text-sm text-muted-foreground">天</span>
+          </SettingsRow>
+        </SettingsSection>
         {message ? <p className="text-xs text-muted-foreground">{message}</p> : null}
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,10 +14,13 @@ import {
   formatIntervalMinutes,
   SCHEDULED_TASKS,
   taskIntervalOptions,
+  type ScheduledTaskKey,
   type TaskIntervals,
 } from "@/lib/task-schedule"
 import { WEEKDAY_LABELS, type WeeklyReportConfig } from "@/lib/weekly-report"
 import { setActiveTimezone, timezoneChoices } from "@/lib/timezone"
+
+const CHANNEL_KEEPALIVE_TASK_KEYS: ScheduledTaskKey[] = ["weixin_poll", "cmcc_poll", "qq_poll"]
 
 export function SettingsManager({
   initialRetentionDays,
@@ -234,27 +237,34 @@ export function SettingsManager({
             </>
           }
         >
-          {SCHEDULED_TASKS.map((t) => (
-            <SettingsRow key={t.key} label={t.label}>
-              <Select
-                value={String(intervals[t.key])}
-                onValueChange={(v) =>
-                  setIntervals((prev) => ({ ...prev, [t.key]: Number.parseInt(v, 10) } as TaskIntervals))
-                }
-              >
-                <SelectTrigger className="h-9 w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {options.map((m) => (
-                    <SelectItem key={m} value={String(m)}>
-                      {formatIntervalMinutes(m)}
-                      {m === tickIntervalMinutes ? "（下限）" : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </SettingsRow>
+          {SCHEDULED_TASKS.map((t, i) => (
+            <Fragment key={t.key}>
+              {i === 0 || t.key === CHANNEL_KEEPALIVE_TASK_KEYS[0] ? (
+                <h3 className="text-sm font-semibold text-foreground">
+                  {CHANNEL_KEEPALIVE_TASK_KEYS.includes(t.key) ? "通道保活" : "系统任务"}
+                </h3>
+              ) : null}
+              <SettingsRow label={t.label}>
+                <Select
+                  value={String(intervals[t.key])}
+                  onValueChange={(v) =>
+                    setIntervals((prev) => ({ ...prev, [t.key]: Number.parseInt(v, 10) } as TaskIntervals))
+                  }
+                >
+                  <SelectTrigger className="h-9 w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {options.map((m) => (
+                      <SelectItem key={m} value={String(m)}>
+                        {formatIntervalMinutes(m)}
+                        {m === tickIntervalMinutes ? "（下限）" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </SettingsRow>
+            </Fragment>
           ))}
         </SettingsSection>
         <SettingsSection title="数据保留">

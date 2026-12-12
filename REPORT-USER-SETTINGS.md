@@ -66,6 +66,14 @@
 - 390px 视口 `scrollWidth === clientWidth === 390`，无横向溢出；深浅色由 `onpush-mode` 切换均正常渲染
 - 控制台仅一条 `data-sidebar` 水合属性告警，为基线已有的 localStorage 引导脚本行为（所有控制台页一致），与本次改动无关
 
+## 追加：系统设置任务频率分组（2026-12-12）
+
+- 范围：系统设置页「任务频率」区内按标题分组展示——微信轮询、CMCC 短连、QQ 短连归「通道保活」，其余七项（追踪检查、监控检查、心跳到期扫描、定时推送巡检、推送历史清理、每日摘要与暂存投递、每周报告投递）归「系统任务」。
+- 实现：只改 `settings-manager.tsx` 渲染层——`SCHEDULED_TASKS` 仍单列驱动行渲染，分组标题为节内 `h3`，样式与分节标题规格一致（`text-sm font-semibold text-foreground`）；任务语义、默认值与保存逻辑未动。
+- 验证：`tsc --noEmit` 0 错误；`pnpm build` 通过；`vitest run` 32 文件 414 例全过。
+- 真浏览器（headless Chromium + CDP）：登录后确认「任务频率」节内恰有两个分组标题且归属正确（系统任务 7 项、通道保活 3 项）；桌面 1280 与 390px 视口深浅色（`onpush-mode` light/dark，断言 `data-mode` 与背景色）截图存 /tmp/shots-uicheck/；390px 深浅色 `scrollWidth === clientWidth === 390`，无横向溢出。
+- 本地运行取舍：浏览器验证走 `pnpm dev`（middleware 在 Node 环境可读 .env 会正常放行）；`opennextjs-cloudflare preview` 下 middleware 在 workerd 内缺 AUTH_SECRET 会把已登录请求弹回登录页（曾加本地 `.dev.vars` 注入验证，该文件在 .gitignore 内未提交），故预览路径未用于验收。
+
 ## 备注
 
 - 未做开放注册、未做多用户管理；`/register` 行为未改（是否在已有用户后关闭注册属独立议题）

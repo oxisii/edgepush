@@ -1,4 +1,5 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
+import { redirect } from "next/navigation"
 import { getDb } from "@/lib/db"
 import { monitors } from "@/lib/db/schema/monitors"
 import { endpoints } from "@/lib/db/schema/endpoints"
@@ -9,8 +10,9 @@ import { MonitorsManager } from "./monitors-manager"
 export const dynamic = "force-dynamic"
 
 export default async function MonitorsPage() {
-  const session = await auth()
-  const userId = session!.user!.id!
+  const session = await getValidSession()
+  if (!session?.user?.id) redirect("/login")
+  const userId = session.user.id
   const db = getDb()
   const [monitorList, endpointList] = await Promise.all([
     db.query.monitors.findMany({

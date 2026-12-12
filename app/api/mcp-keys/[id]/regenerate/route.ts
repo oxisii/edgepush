@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
-import { requireUser } from "@/lib/api-auth"
+import { requireOwner } from "@/lib/api-auth"
 import { mcpKeys } from "@/lib/db/schema/mcp-keys"
 import { regenerateMcpKey } from "@/lib/mcp/keys"
 
@@ -9,7 +9,7 @@ export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUser()
+  const userId = await requireOwner()
   if (userId instanceof NextResponse) return userId
   const { id } = await params
   const db = getDb()

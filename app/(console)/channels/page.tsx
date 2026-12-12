@@ -1,4 +1,5 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
+import { redirect } from "next/navigation"
 import { ChannelTable } from "@/components/channel-table"
 import { getDb } from "@/lib/db"
 import { channels } from "@/lib/db/schema/channels"
@@ -20,11 +21,12 @@ async function getChannels(userId: string) {
 }
 
 export default async function ChannelsPage() {
-  const session = await auth()
+  const session = await getValidSession()
+  if (!session?.user?.id) redirect("/login")
   const db = await getDb()
 
   const [channelList, timezone, mutes, inbound] = await Promise.all([
-    getChannels(session!.user!.id!),
+    getChannels(session.user.id),
     getTimezone(db),
     getChannelMutes(db),
     getLastInboundMap(db),

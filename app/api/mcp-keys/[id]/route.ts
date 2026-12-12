@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
-import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { requireOwner, zodErrorResponse } from "@/lib/api-auth"
 import { mcpKeys, MCP_KEY_TIERS } from "@/lib/db/schema/mcp-keys"
 import { z } from "zod"
 
@@ -20,7 +20,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUser()
+  const userId = await requireOwner()
   if (userId instanceof NextResponse) return userId
   const { id } = await params
   const existing = await ownedKey(id)
@@ -49,7 +49,7 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUser()
+  const userId = await requireOwner()
   if (userId instanceof NextResponse) return userId
   const { id } = await params
   const existing = await ownedKey(id)

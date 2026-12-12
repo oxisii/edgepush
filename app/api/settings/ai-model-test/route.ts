@@ -1,11 +1,11 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { NextResponse } from "next/server"
-import { requireUser } from "@/lib/api-auth"
+import { requireOwner } from "@/lib/api-auth"
 import { probeAiModel, type AiLike } from "@/lib/commands/ai"
 import { isValidAiModelName, MAX_AI_MODEL_NAME } from "@/lib/commands/model"
 
 export async function POST(request: Request) {
-  const userId = await requireUser()
+  const userId = await requireOwner()
   if (userId instanceof NextResponse) return userId
 
   const body = (await request.json().catch(() => ({}))) as { model?: string }

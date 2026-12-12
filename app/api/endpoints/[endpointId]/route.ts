@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
 import { getDb } from "@/lib/db"
 import { endpoints, endpointChannels } from "@/lib/db/schema/endpoints"
 import { and, eq } from "drizzle-orm"
@@ -11,7 +11,7 @@ export async function PATCH(
 ) {
   try {
     const db = await getDb()
-    const session = await auth()
+    const session = await getValidSession()
     if (!session?.user) {
       return new NextResponse("Unauthorized", { status: 401 })
     }
@@ -79,7 +79,7 @@ export async function DELETE(
 ) {
   try {
     const db = await getDb()
-    const session = await auth()
+    const session = await getValidSession()
     if (!session?.user) {
       return new NextResponse("Unauthorized", { status: 401 })
     }

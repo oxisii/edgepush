@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { desc } from "drizzle-orm"
 import { getDb } from "@/lib/db"
-import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { requireOwner, zodErrorResponse } from "@/lib/api-auth"
 import { mcpKeys, MCP_KEY_TIERS, type McpKeyTier } from "@/lib/db/schema/mcp-keys"
 import { createMcpKey } from "@/lib/mcp/keys"
 import { z } from "zod"
@@ -12,7 +12,7 @@ const createSchema = z.object({
 })
 
 export async function GET() {
-  const userId = await requireUser()
+  const userId = await requireOwner()
   if (userId instanceof NextResponse) return userId
   const db = getDb()
   const list = await db.query.mcpKeys.findMany({
@@ -31,7 +31,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const userId = await requireUser()
+  const userId = await requireOwner()
   if (userId instanceof NextResponse) return userId
   try {
     const parsed = createSchema.parse(await request.json())

@@ -2,6 +2,7 @@ import { getDb } from "@/lib/db"
 import { users } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { getValidSession } from "@/lib/auth-guard"
+import { isOwnerUser } from "@/lib/owner"
 import { saveGithubBinding } from "@/lib/profile-service"
 import {
   GH_BIND_STATE_COOKIE,
@@ -17,7 +18,11 @@ import {
 
 export async function startGithubBind(request: Request): Promise<Response> {
   const session = await getValidSession()
-  if (!session?.user?.id) return Response.json({ error: "未授权访问" }, { status: 401 })
+  const userId = session?.user?.id
+  if (!userId) return Response.json({ error: "未授权访问" }, { status: 401 })
+  if (!(await isOwnerUser(getDb(), userId))) {
+    return Response.json({ error: "仅实例所有者可操作" }, { status: 403 })
+  }
   const config = githubOAuthConfig()
   if (!config) {
     return new Response(null, {
@@ -59,6 +64,7 @@ export async function finishGithubBind(request: Request): Promise<Response> {
   const session = await getValidSession()
   const userId = session?.user?.id
   if (!userId) return fail()
+  if (!(await isOwnerUser(getDb(), userId))) return fail()
 
   const config = githubOAuthConfig()
   if (!config) return fail()

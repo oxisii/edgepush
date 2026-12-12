@@ -1,5 +1,7 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
+import { redirect } from "next/navigation"
 import { getDb } from "@/lib/db"
+import { isOwnerUser } from "@/lib/owner"
 import { getRetentionDays } from "@/lib/push-history"
 import { getTaskIntervals, getTickIntervalMinutes } from "@/lib/task-schedule"
 import { getDailyReportConfig, type DailyReportConfig } from "@/lib/daily-report"
@@ -14,14 +16,16 @@ import { SettingsManager } from "./settings-manager"
 export const dynamic = "force-dynamic"
 
 export default async function SettingsPage() {
-  const session = await auth()
+  const session = await getValidSession()
+  if (!session?.user?.id) redirect("/login")
   const db = getDb()
+  if (!(await isOwnerUser(db, session.user.id))) redirect("/endpoints")
   const retentionDays = await getRetentionDays(db)
   const tickIntervalMinutes = getTickIntervalMinutes()
   const taskIntervals = await getTaskIntervals(db, tickIntervalMinutes)
   const dailyReport: DailyReportConfig = await getDailyReportConfig(db)
   const weeklyReport: WeeklyReportConfig = await getWeeklyReportConfig(db)
-  const channelList = session?.user?.id
+  const channelList = session.user.id
     ? await db.query.channels.findMany({
         where: eq(channels.userId, session.user.id),
         columns: { id: true, name: true, type: true },

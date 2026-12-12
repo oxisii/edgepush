@@ -79,7 +79,10 @@ function chatStub() {
 }
 
 function update(text: string, chatId = 880011): TelegramUpdate {
-  return { update_id: 1, message: { message_id: 1, text, chat: { id: chatId, type: "private" } } }
+  return {
+    update_id: 1,
+    message: { message_id: 1, text, chat: { id: chatId, type: "private" }, from: { id: chatId } },
+  }
 }
 
 describe("本地模拟：Telegram webhook 入站", () => {
@@ -196,19 +199,29 @@ describe("本地模拟：Telegram webhook 入站", () => {
     }
   })
 
-  it("群聊里 @机器人 的斜杠指令也能识别，非绑定群忽略", async () => {
+  it("群聊成员不共享所有者，只有绑定的私聊有所有者指令", async () => {
     const chat = chatStub()
     try {
       const db = settingsDbStub({ ai_command_enabled: "0" })
       const channel = telegramChannel(generateWebhookSecret())
-      const bound = await handleTelegramUpdate(
+      const groupMember = await handleTelegramUpdate(
         db,
         {} as CloudflareEnv,
         channel,
-        { message: { text: "/mute@onpush_bot 20", chat: { id: 880011, type: "group" } } },
+        { message: { text: "/mute@onpush_bot 20", chat: { id: 880011, type: "group" }, from: { id: 424242 } } },
         NOW,
       )
-      expect(bound?.handled && bound.command).toBe("mute")
+      expect(groupMember).toEqual({ handled: false, reason: "not_bound" })
+      expect(chat.sent).toHaveLength(0)
+
+      const owner = await handleTelegramUpdate(
+        db,
+        {} as CloudflareEnv,
+        channel,
+        { message: { text: "/mute@onpush_bot 20", chat: { id: 880011, type: "private" }, from: { id: 880011 } } },
+        NOW,
+      )
+      expect(owner?.handled && owner.command).toBe("mute")
       expect(chat.sent[0].text).toContain("已全局静默 20 分钟")
 
       chat.sent.length = 0
@@ -216,7 +229,7 @@ describe("本地模拟：Telegram webhook 入站", () => {
         db,
         {} as CloudflareEnv,
         channel,
-        { message: { text: "帮助", chat: { id: 111222, type: "group" } } },
+        { message: { text: "帮助", chat: { id: 111222, type: "group" }, from: { id: 424243 } } },
         NOW,
       )
       expect(stranger?.handled).toBe(false)

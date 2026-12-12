@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
 import { getDb } from "@/lib/db"
 import { channels, insertChannelSchema } from "@/lib/db/schema/channels"
 import { generateId } from "@/lib/utils"
@@ -10,7 +10,7 @@ import { z } from "zod"
 export async function GET() {
   try {
     const db = await getDb()
-    const session = await auth()
+    const session = await getValidSession()
     if (!session?.user) {
       return new NextResponse("Unauthorized", { status: 401 })
     }
@@ -31,7 +31,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const db = await getDb()
-    const session = await auth()
+    const session = await getValidSession()
     if (!session?.user) {
       return new NextResponse("Unauthorized", { status: 401 })
     }

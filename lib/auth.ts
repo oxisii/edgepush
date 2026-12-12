@@ -6,13 +6,13 @@ import { getDb } from "@/lib/db";
 import { eq } from "drizzle-orm";
 import { users, accounts } from "@/lib/db/schema";
 import { authSchema } from "./validation";
-import { comparePassword } from "./utils";
 import { generateAvatarUrl } from "./avatar";
 import {
     findGithubBinding,
     hasAnyUser,
     resolveGithubSigninDecision,
     setGithubLogin,
+    verifyCredentialsAndUpgrade,
 } from "./profile-service";
 
 export const {
@@ -65,7 +65,7 @@ export const {
                         throw new Error("用户名或密码错误")
                     }
 
-                    const isValid = await comparePassword(password as string, user.password as string)
+                    const isValid = await verifyCredentialsAndUpgrade(db, user, password as string)
                     if (!isValid) {
                         throw new Error("用户名或密码错误")
                     }

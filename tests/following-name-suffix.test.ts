@@ -3,6 +3,8 @@ import { createServer, type Server } from "node:http"
 import { stripPlatformSuffix } from "@/lib/following/name"
 import { checkFollowing } from "@/lib/following/run"
 
+process.env.OUTBOUND_ALLOW_PRIVATE = "true"
+
 describe("stripPlatformSuffix：去掉名字末尾的平台标记", () => {
   it("Telegram：标题形态 `{频道名} - Telegram Channel`", () => {
     expect(stripPlatformSuffix("蓝点网订阅频道 - Telegram Channel")).toBe("蓝点网订阅频道")

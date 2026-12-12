@@ -1,4 +1,5 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
+import { redirect } from "next/navigation"
 import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { getDb } from "@/lib/db"
 import { channels } from "@/lib/db/schema/channels"
@@ -11,8 +12,9 @@ import { FollowingManager } from "./following-manager"
 export const dynamic = "force-dynamic"
 
 export default async function FollowingPage() {
-  const session = await auth()
-  const userId = session!.user!.id!
+  const session = await getValidSession()
+  if (!session?.user?.id) redirect("/login")
+  const userId = session.user.id
   const db = getDb()
   const [followingList, channelList] = await Promise.all([
     listFollowingsForUser(db, userId),

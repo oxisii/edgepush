@@ -4,10 +4,11 @@ import { users } from "@/lib/db/schema";
 import { authSchema } from "@/lib/validation";
 import { eq } from "drizzle-orm";
 import { hashPassword } from "@/lib/utils";
-
+import { hasAnyUser } from "@/lib/profile-service";
 
 export async function POST(request: Request) {
-  if (process.env.DISABLE_REGISTER === "true") {
+  const db = getDb();
+  if (process.env.DISABLE_REGISTER === "true" || (await hasAnyUser(db))) {
     return NextResponse.json(
       { message: "注册已关闭" },
       { status: 403 }
@@ -17,7 +18,6 @@ export async function POST(request: Request) {
     const json = await request.json();
     const { username, password } = authSchema.parse(json);
 
-    const db = getDb();
     const existingUser = await db.query.users.findFirst({
       where: eq(users.username, username),
     });
@@ -48,4 +48,4 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-} 
+}

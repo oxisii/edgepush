@@ -3,7 +3,7 @@ import { accounts, users } from "@/lib/db/schema"
 import { appSettings } from "@/lib/db/schema/push-history"
 import type { PushDb } from "@/lib/push"
 import { authSchema } from "@/lib/validation"
-import { comparePassword, hashPassword } from "@/lib/utils"
+import { comparePassword, hashPassword, isLegacyPasswordHash } from "@/lib/utils"
 import { revokeOtherSessions } from "@/lib/session-store"
 
 export const GITHUB_PROVIDER = "github"
@@ -98,6 +98,22 @@ export async function updateProfile(
   return { ok: true }
 }
 
+export async function verifyCredentialsAndUpgrade(
+  db: PushDb,
+  user: ProfileUser,
+  password: string,
+): Promise<boolean> {
+  const stored = user.password
+  if (!stored) return false
+  const valid = await comparePassword(password, stored)
+  if (!valid) return false
+  if (isLegacyPasswordHash(stored)) {
+    const hashed = await hashPassword(password)
+    await db.update(users).set({ password: hashed }).where(eq(users.id, user.id))
+  }
+  return true
+}
+
 export async function updatePassword(
   db: PushDb,
   user: ProfileUser,
@@ -123,8 +139,10 @@ export async function updatePassword(
   return { ok: true }
 }
 
-export async function unbindGithub(db: PushDb): Promise<void> {
-  await db.delete(accounts).where(eq(accounts.provider, GITHUB_PROVIDER))
+export async function unbindGithub(db: PushDb, userId: string): Promise<void> {
+  await db
+    .delete(accounts)
+    .where(and(eq(accounts.provider, GITHUB_PROVIDER), eq(accounts.userId, userId)))
   await clearGithubLogin(db)
 }
 
@@ -141,7 +159,9 @@ export async function saveGithubBinding(
   user: ProfileUser,
   identity: GithubIdentity,
 ): Promise<void> {
-  await db.delete(accounts).where(eq(accounts.provider, GITHUB_PROVIDER))
+  await db
+    .delete(accounts)
+    .where(and(eq(accounts.provider, GITHUB_PROVIDER), eq(accounts.userId, user.id)))
   await db.insert(accounts).values({
     userId: user.id,
     type: "oauth",

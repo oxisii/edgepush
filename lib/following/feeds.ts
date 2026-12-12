@@ -3,6 +3,8 @@
  * 零依赖手写解析，只拉取用户提供的 feed 地址，支持条件请求（ETag/Last-Modified）。
  */
 
+import { outboundFetch, OutboundError } from "@/lib/outbound"
+
 export interface FeedItem {
   /** 条目唯一标识：GitHub 取 release entry id（含 tag），RSS 取 guid/link */
   id: string
@@ -250,6 +252,8 @@ export interface FetchFeedOptions {
   lastModified?: string | null
 }
 
+
+
 export interface FetchFeedResult {
   /** 200 = 有内容；304 = 未变更（条件请求生效） */
   notModified: boolean
@@ -268,12 +272,14 @@ export async function fetchFeed(url: string, options: FetchFeedOptions = {}): Pr
 
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await outboundFetch(url, {
       headers,
-      redirect: "follow",
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
   } catch (error) {
+    if (error instanceof OutboundError) {
+      throw new FeedError("fetch-failed", `拉取订阅失败：${error.message}`)
+    }
     const message = error instanceof Error ? error.message : String(error)
     throw new FeedError("fetch-failed", `拉取订阅失败：${message}`)
   }

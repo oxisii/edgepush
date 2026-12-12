@@ -1,5 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { requireWebhook } from "./shared"
+import { outboundFetch, validateOutboundUrl } from "@/lib/outbound"
 
 interface WebhookMessage {
   method?: string
@@ -54,6 +55,8 @@ export class WebhookChannel extends BaseChannel {
 
     console.log('sendWebhookMessage message:', message)
 
+    validateOutboundUrl(webhook)
+
     const method = message.method === 'GET' ? 'GET' : 'POST'
     const headers = message.method === 'GET' ? message.headers : {
       'Content-Type': 'application/json',
@@ -81,7 +84,7 @@ export class WebhookChannel extends BaseChannel {
         fetchOptions.body = message.body
       }
 
-      const response = await fetch(url, fetchOptions)
+      const response = await outboundFetch(url, fetchOptions)
 
       if (!response.ok) {
         const text = await response.text()

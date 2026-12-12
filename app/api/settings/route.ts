@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
-import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { requireOwner, zodErrorResponse } from "@/lib/api-auth"
 import { getDb } from "@/lib/db"
 import { getRetentionDays, setRetentionDays } from "@/lib/push-history"
 import { channels } from "@/lib/db/schema/channels"
@@ -81,7 +81,7 @@ const updateSchema = z.object({
 })
 
 export async function GET() {
-  const userId = await requireUser()
+  const userId = await requireOwner()
   if (userId instanceof NextResponse) return userId
   const db = getDb()
   const tickIntervalMinutes = getTickIntervalMinutes()
@@ -99,7 +99,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const userId = await requireUser()
+  const userId = await requireOwner()
   if (userId instanceof NextResponse) return userId
   try {
     const parsed = updateSchema.parse(await request.json())

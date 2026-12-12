@@ -1,4 +1,5 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
+import { redirect } from "next/navigation"
 import { getDb } from "@/lib/db"
 import { scheduledPushes } from "@/lib/db/schema/schedules"
 import { endpoints } from "@/lib/db/schema/endpoints"
@@ -9,8 +10,9 @@ import { SchedulesManager } from "./schedules-manager"
 export const dynamic = "force-dynamic"
 
 export default async function SchedulesPage() {
-  const session = await auth()
-  const userId = session!.user!.id!
+  const session = await getValidSession()
+  if (!session?.user?.id) redirect("/login")
+  const userId = session.user.id
   const db = getDb()
   const [list, endpointList] = await Promise.all([
     db.query.scheduledPushes.findMany({

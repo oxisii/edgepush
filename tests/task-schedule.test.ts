@@ -97,7 +97,11 @@ describe("任务到期判断", () => {
 })
 
 describe("任务间隔读写", () => {
+<<<<<<< HEAD
   it("默认值全部 5 分钟且覆盖七类任务", () => {
+=======
+  it("默认值全部 5 分钟且覆盖全部任务类型", () => {
+>>>>>>> 05332bc (feat: Claw 渠道指令体系（帮助/状态/监控/追踪/确认/静默/恢复）+ AI 意图识别 + QQ webhook 回调 + CMCC 短连轮询)
     const intervals = emptyTaskIntervals()
     expect(SCHEDULED_TASK_KEYS).toEqual([
       "following",
@@ -105,8 +109,13 @@ describe("任务间隔读写", () => {
       "heartbeat",
       "scheduled_push",
       "history_cleanup",
+<<<<<<< HEAD
       "digest_delivery",
       "weekly_report",
+=======
+      "weixin_poll",
+      "cmcc_poll",
+>>>>>>> 05332bc (feat: Claw 渠道指令体系（帮助/状态/监控/追踪/确认/静默/恢复）+ AI 意图识别 + QQ webhook 回调 + CMCC 短连轮询)
     ])
     for (const key of SCHEDULED_TASK_KEYS) {
       expect(intervals[key]).toBe(DEFAULT_TASK_INTERVAL_MINUTES)

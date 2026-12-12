@@ -218,7 +218,7 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
       <div className="flex items-center gap-1 text-sm font-medium">
         QQ 官方机器人（q.qq.com 创建）
         <InfoHint label="说明">
-          走 QQ 官方机器人 API（api.bot.qq.com），不是个人号协议。在 q.qq.com 建机器人时「开发设置 → IP 白名单」请留空，否则 Worker 出口 IP 会被拦截。接收人、入站消息按通道各自保存，互不影响
+          走 QQ 官方机器人 API（api.bot.qq.com），不是个人号协议。在 q.qq.com 建机器人时「开发设置 → IP 白名单」请留空，否则 Worker 出口 IP 会被拦截。接收人、入站消息按通道各自保存，互不影响。回调入站：在 q.qq.com 机器人「开发设置 → 事件订阅 → 回调地址」填 https://你的OnPush域名/api/qq/webhook 并开启「单聊消息」事件，填好后用户从 QQ 私聊机器人即可回指令；未配置回调时仍走 WebSocket 网关绑定
         </InfoHint>
       </div>
 

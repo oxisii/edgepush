@@ -26,6 +26,9 @@ type WranglerConfig = {
   triggers?: {
     crons?: string[];
   };
+  ai?: {
+    binding: string;
+  };
 };
 
 const wrangler = 'pnpm exec wrangler';

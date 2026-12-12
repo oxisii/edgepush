@@ -11,7 +11,9 @@ import {
   type QqLastInbound,
   type QqRecipient,
 } from "./protocol"
+import { handleWebhookC2c } from "./inbound"
 import { requireRecipient, resolveRecipient } from "./recipients"
+import { INBOX_KEY } from "../shared"
 import { queueSnapshot, sendWithRetryQueue } from "../send-queue"
 import { inboxResponse, pushOutcomeResponse, routeError, routeNotFound } from "../shared"
 import { randomId } from "../cmcc/message-format"
@@ -58,6 +60,20 @@ export async function handleFetch(host: QqHost, request: Request): Promise<Respo
     }
     if (path === "/api/inbox") {
       return await inboxResponse(host, url.searchParams.get("limit"))
+    }
+    if (path === "/api/inbox/drain" && request.method === "POST") {
+      const inbox = (await host.storage.get<unknown[]>(INBOX_KEY)) || []
+      await host.storage.delete(INBOX_KEY)
+      return host.json({ ok: true, count: inbox.length, messages: inbox })
+    }
+    if (path === "/api/inbound/webhook" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
+      await handleWebhookC2c(host.connection, {
+        msgId: String(body.msgId ?? ""),
+        from: String(body.from ?? ""),
+        content: String(body.content ?? ""),
+      })
+      return host.json({ ok: true, timestamp: Date.now() })
     }
     if (path === "/push" && request.method === "POST") {
       const body = (await request.json().catch(() => ({}))) as Record<string, unknown>

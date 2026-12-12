@@ -1,0 +1,229 @@
+import { describe, expect, it } from "vitest"
+import { processInboundText } from "@/lib/commands/engine"
+import { flushMutedStash, stashIfMuted } from "@/lib/commands/reply"
+import { parseC2cEvent, verifyQqWebhookSignature } from "@/lib/qq/webhook"
+import { handleFetch } from "@/workers/do/cmcc/router"
+import { INBOX_KEY } from "@/workers/do/shared"
+import { SHORT_CONNECT_STATE_KEY } from "@/workers/do/cmcc/short-connect"
+import { extractWeixinText } from "@/lib/weixin/poll"
+
+function bytesToHex(bytes: Uint8Array): string {
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+function settingsDbStub(rows: Record<string, string>, channelRows: any[] = []) {
+  const extractKey = (where: any): string => {
+    const param = (where?.queryChunks ?? []).find((c: any) => c?.constructor?.name === "Param")
+    return param?.value ?? ""
+  }
+  return {
+    query: {
+      appSettings: {
+        findFirst: async ({ where }: any) => {
+          const key = extractKey(where)
+          return rows[key] !== undefined ? { key, value: rows[key] } : undefined
+        },
+        findMany: async () =>
+          Object.entries(rows)
+            .filter(([k]) => k.startsWith("task_interval_min."))
+            .map(([key, value]) => ({ key, value })),
+      },
+      channels: {
+        findMany: async () => channelRows,
+      },
+      monitors: { findMany: async () => [] },
+      followings: { findMany: async () => [] },
+      incidents: { findMany: async () => [] },
+    },
+    insert: () => ({
+      values: (v: any) => ({
+        onConflictDoUpdate: async ({ set }: any) => {
+          rows[v.key] = set.value
+        },
+      }),
+    }),
+    delete: () => ({
+      where: async (where: any) => {
+        delete rows[extractKey(where)]
+      },
+    }),
+  } as any
+}
+
+function memoryStorage(seed: Record<string, unknown> = {}) {
+  const map = new Map<string, unknown>(Object.entries(seed))
+  return {
+    get: async (k: string) => map.get(k),
+    put: async (k: string, v: unknown) => void map.set(k, v),
+    delete: async (k: string) => void map.delete(k),
+    _map: map,
+  }
+}
+
+describe("本地模拟：三渠道入站指令与回复", () => {
+  it("微信：轮询消息提取文本 -> 指令执行 -> 原渠道回复", async () => {
+    const db = settingsDbStub({})
+    const replies: string[] = []
+    const msg = { from_user_id: "wx_user", item_list: [{ type: 1, text_item: { text: "状态" } }] }
+    const text = extractWeixinText(msg as any)
+    const outcome = await processInboundText({
+      db,
+      env: {} as CloudflareEnv,
+      channel: { id: "wx1", name: "个人微信", type: "weixin" },
+      userId: "u1",
+      senderId: "wx_user",
+      boundRecipientId: "wx_user",
+      text,
+      reply: async (t) => void replies.push(t),
+    })
+    expect(outcome.handled).toBe(true)
+    expect(replies[0]).toContain("监控")
+  })
+
+  it("QQ：webhook 验签 -> C2C 解析 -> 指令执行 -> 被动回复", async () => {
+    const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair
+    const secretHex = bytesToHex(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)))
+    const timestamp = "1765000000"
+    const body = JSON.stringify({
+      op: 0,
+      t: "C2C_MESSAGE_CREATE",
+      d: { id: "m100", content: "帮助", author: { user_openid: "qq_openid_1" } },
+    })
+    const sig = bytesToHex(new Uint8Array(await crypto.subtle.sign("Ed25519", pair.privateKey, new TextEncoder().encode(timestamp + body))))
+    expect(await verifyQqWebhookSignature(secretHex, timestamp, body, sig)).toBe(true)
+    const forged = bytesToHex(new Uint8Array(await crypto.subtle.sign("Ed25519", pair.privateKey, new TextEncoder().encode(timestamp + body + "x"))))
+    expect(await verifyQqWebhookSignature(secretHex, timestamp, body, forged)).toBe(false)
+
+    const c2c = parseC2cEvent(JSON.parse(body))
+    expect(c2c).toEqual({ msgId: "m100", from: "qq_openid_1", content: "帮助" })
+
+    const db = settingsDbStub({})
+    const replies: string[] = []
+    const outcome = await processInboundText({
+      db,
+      env: {} as CloudflareEnv,
+      channel: { id: "qq1", name: "QQ 机器人", type: "qq" },
+      userId: "u1",
+      senderId: c2c!.from,
+      boundRecipientId: "qq_openid_1",
+      text: c2c!.content,
+      reply: async (t) => void replies.push(t),
+    })
+    expect(outcome.handled && outcome.command).toBe("help")
+    expect(replies[0]).toContain("可用指令")
+
+    const stranger = await processInboundText({
+      db,
+      env: {} as CloudflareEnv,
+      channel: { id: "qq1", name: "QQ 机器人", type: "qq" },
+      userId: "u1",
+      senderId: "qq_stranger",
+      boundRecipientId: "qq_openid_1",
+      text: "帮助",
+      reply: async (t) => void replies.push(t),
+    })
+    expect(stranger.handled).toBe(false)
+    expect(replies.length).toBe(1)
+  })
+
+  it("CMCC：短连取积压指令处理后断开，失败退避停损", async () => {
+    const storage = memoryStorage({
+      [INBOX_KEY]: [
+        { id: "m1", from: "cmcc_phone", content: "监控", timestamp: Date.now(), receivedAt: Date.now() },
+        { id: "m2", from: "other", content: "帮助", timestamp: Date.now(), receivedAt: Date.now() },
+      ],
+    })
+    let closed = false
+    let connectAttempts = 0
+    const connection = {
+      lastError: null as string | null,
+      setApiKey: async () => {},
+      ensureConnected: async () => {
+        connectAttempts += 1
+        if (connectAttempts === 1) throw new Error("handshake failed")
+      },
+      isOpen: () => false,
+      close: () => {
+        closed = true
+      },
+    }
+    const host: any = {
+      env: {} as CloudflareEnv,
+      storage: storage as unknown as DurableObjectStorage,
+      waitUntil: (p: Promise<unknown>) => void p,
+      connection,
+      serviceName: () => "cmcc-message-gateway",
+      json: (data: unknown, status = 200) => new Response(JSON.stringify(data), { status }),
+      errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
+    }
+    const req = () => new Request("https://cmcc-gateway.internal/short-connect", { method: "POST", headers: { "x-cmcc-api-key": "k" } })
+
+    const failRes = await handleFetch(host, req())
+    expect(failRes.status).toBe(502)
+    const failData = (await failRes.json()) as any
+    expect(failData.ok).toBe(false)
+    expect(failData.failures).toBe(1)
+    expect(failData.pausedUntil).toBeGreaterThan(Date.now())
+
+    const pausedRes = await handleFetch(host, req())
+    const pausedData = (await pausedRes.json()) as any
+    expect(pausedData.ok).toBe(false)
+    expect(pausedData.paused).toBe(true)
+    expect(connectAttempts).toBe(1)
+
+    await storage.delete(SHORT_CONNECT_STATE_KEY)
+    connection.ensureConnected = async () => {}
+    connection.isOpen = () => true
+    const okRes = await handleFetch(host, req())
+    const okData = (await okRes.json()) as any
+    expect(okData.ok).toBe(true)
+    expect(okData.messages.length).toBe(2)
+    expect(await storage.get(INBOX_KEY)).toBeUndefined()
+    expect(closed).toBe(true)
+    const state = (await storage.get(SHORT_CONNECT_STATE_KEY)) as any
+    expect(state.failures).toBe(0)
+
+    const db = settingsDbStub({})
+    const replies: string[] = []
+    for (const m of okData.messages) {
+      await processInboundText({
+        db,
+        env: {} as CloudflareEnv,
+        channel: { id: "cmcc1", name: "CMCC", type: "cmcc" },
+        userId: "u1",
+        senderId: m.from,
+        boundRecipientId: "cmcc_phone",
+        text: m.content,
+        reply: async (t) => void replies.push(t),
+      })
+    }
+    expect(replies.length).toBe(1)
+    expect(replies[0]).toContain("监控")
+  })
+
+  it("静默暂存与恢复合并补发", async () => {
+    const sentTo: string[] = []
+    const qqChannel = { id: "qq1", name: "QQ 机器人", type: "qq", status: "active", botToken: "appid", secret: "secret", chatId: "", userId: "u1" }
+    const db = settingsDbStub({ command_mute_until: new Date(Date.now() + 3600_000).toISOString() }, [qqChannel] as any)
+    const muted = await stashIfMuted(db, { title: "告警", text: "服务挂了" }, "监控A")
+    expect(muted).toBe(true)
+
+    const env: any = {
+      QQ_GATEWAY: {
+        idFromName: () => "id",
+        get: () => ({
+          fetch: async (_url: string, init?: RequestInit) => {
+            const body = JSON.parse(String(init?.body ?? "{}"))
+            sentTo.push(body.body)
+            return new Response(JSON.stringify({ ok: true, data: { messageId: "m" } }), { status: 200 })
+          },
+        }),
+      },
+    }
+    await flushMutedStash(db, env)
+    expect(sentTo.length).toBe(1)
+    expect(sentTo[0]).toContain("暂存了 1 条推送")
+    expect(sentTo[0]).toContain("告警")
+    expect(await stashIfMuted(db, { title: "x" }, "t")).toBe(false)
+  })
+})

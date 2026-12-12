@@ -2,8 +2,15 @@ import type { CmccHost } from "./connection"
 import { inferMediaType, randomId } from "./message-format"
 import { sendMedia, sendText, uploadMedia } from "./outbound"
 import { requireRecipient, resolveRecipient } from "./recipients"
+import {
+  SHORT_CONNECT_DRAIN_WAIT_MS,
+  getShortConnectState,
+  isShortConnectPaused,
+  nextShortConnectState,
+  saveShortConnectState,
+} from "./short-connect"
 import { queueSnapshot, sendWithRetryQueue } from "../send-queue"
-import { inboxResponse, pushOutcomeResponse, routeError, routeNotFound } from "../shared"
+import { INBOX_KEY, inboxResponse, pushOutcomeResponse, routeError, routeNotFound } from "../shared"
 
 export async function handleFetch(host: CmccHost, request: Request): Promise<Response> {
   const url = new URL(request.url)
@@ -33,6 +40,14 @@ export async function handleFetch(host: CmccHost, request: Request): Promise<Res
     }
     if (path === "/api/inbox") {
       return await inboxResponse(host, url.searchParams.get("limit"))
+    }
+    if (path === "/api/inbox/drain" && request.method === "POST") {
+      const inbox = (await host.storage.get<unknown[]>(INBOX_KEY)) || []
+      await host.storage.delete(INBOX_KEY)
+      return host.json({ ok: true, count: inbox.length, messages: inbox })
+    }
+    if (path === "/short-connect" && request.method === "POST") {
+      return await handleShortConnect(host)
     }
     if (path === "/push" && request.method === "POST") {
       const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
@@ -73,7 +88,9 @@ export async function handleFetch(host: CmccHost, request: Request): Promise<Res
 async function healthResponse(host: CmccHost): Promise<Response> {
   const recipient = await resolveRecipient(host, "")
   const queue = await queueSnapshot(host.storage)
+  const shortConnect = await getShortConnectState(host.storage)
   return host.json({
+    shortConnect,
     ok: true,
     service: host.serviceName(),
     mode: "on-demand",
@@ -93,6 +110,49 @@ async function healthResponse(host: CmccHost): Promise<Response> {
     lastError: host.connection.lastError,
     timestamp: Date.now(),
   })
+}
+
+// cron 短连：连上网关、等一小段时间让入站帧落入收件箱、取出后断开；失败按退避停损
+async function handleShortConnect(host: CmccHost): Promise<Response> {
+  const now = Date.now()
+  const state = await getShortConnectState(host.storage)
+  if (isShortConnectPaused(state, now)) {
+    return host.json({
+      ok: false,
+      paused: true,
+      failures: state.failures,
+      pausedUntil: state.pausedUntil,
+      lastError: state.lastError,
+      timestamp: now,
+    })
+  }
+  try {
+    await host.connection.ensureConnected()
+    await new Promise((resolve) => setTimeout(resolve, SHORT_CONNECT_DRAIN_WAIT_MS))
+    const inbox = (await host.storage.get<unknown[]>(INBOX_KEY)) || []
+    await host.storage.delete(INBOX_KEY)
+    if (host.connection.isOpen()) {
+      host.connection.close(1000, "short connect done")
+    }
+    const next = nextShortConnectState(state, true, now)
+    await saveShortConnectState(host.storage, next)
+    return host.json({ ok: true, count: inbox.length, messages: inbox, timestamp: now })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const next = nextShortConnectState(state, false, now, message)
+    await saveShortConnectState(host.storage, next)
+    if (host.connection.isOpen()) {
+      host.connection.close(1000, "short connect failed")
+    }
+    return host.json({
+      ok: false,
+      paused: next.pausedUntil > now,
+      failures: next.failures,
+      pausedUntil: next.pausedUntil,
+      lastError: next.lastError,
+      timestamp: now,
+    }, 502)
+  }
 }
 
 async function handleTextPush(host: CmccHost, values: { to?: unknown; title?: unknown; body?: unknown }): Promise<Response> {

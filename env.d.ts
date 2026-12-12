@@ -24,6 +24,7 @@ declare global {
     QQ_API_BASE?: string;
     QQ_TOKEN_URL?: string;
     QQ_DEFAULT_RECIPIENT?: string;
+    AI: Ai;
   }
 
   type Env = CloudflareEnv

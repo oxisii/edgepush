@@ -24,6 +24,7 @@ export function SettingsManager({
   initialDigestTime,
   initialWeeklyReport,
   channels,
+  initialAiCommandEnabled,
 }: {
   initialRetentionDays: number
   initialTaskIntervals: TaskIntervals
@@ -31,11 +32,13 @@ export function SettingsManager({
   initialDigestTime: string
   initialWeeklyReport: WeeklyReportConfig
   channels: { id: string; name: string; type: string }[]
+  initialAiCommandEnabled: boolean
 }) {
   const [days, setDays] = useState(String(initialRetentionDays))
   const [intervals, setIntervals] = useState<TaskIntervals>(initialTaskIntervals)
   const [digestTime, setDigestTime] = useState(initialDigestTime)
   const [weekly, setWeekly] = useState<WeeklyReportConfig>(initialWeeklyReport)
+  const [aiCommandEnabled, setAiCommandEnabled] = useState(initialAiCommandEnabled)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const options = taskIntervalOptions(tickIntervalMinutes)
@@ -60,6 +63,7 @@ export function SettingsManager({
           pushHistoryRetentionDays: value,
           taskIntervals: intervals,
           digestTime,
+          aiCommandEnabled,
           weeklyReport: {
             enabled: weekly.enabled,
             weekday: weekly.weekday,
@@ -186,6 +190,21 @@ export function SettingsManager({
                 </div>
               )}
             </div>
+          </div>
+        </div>
+        <div className="kumo-panel max-w-md p-4">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="ai-command"
+                checked={aiCommandEnabled}
+                onCheckedChange={setAiCommandEnabled}
+              />
+              <Label htmlFor="ai-command">AI 识别渠道自然语言指令</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              关闭后只有精确指令（帮助/状态/监控/追踪/确认/静默/恢复）生效，无法识别的消息只回复帮助提示
+            </p>
           </div>
         </div>
         <div className="kumo-panel max-w-md p-4">

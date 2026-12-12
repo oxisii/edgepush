@@ -10,12 +10,7 @@ export class CmccGateway extends ServiceGatewayDO {
 
   constructor(ctx: DurableObjectState, env: CloudflareEnv) {
     super(ctx, env)
-
-    const runtime: CmccRuntime = {
-      env: this.env,
-      storage: this.state.storage,
-      waitUntil: (promise) => this.state.waitUntil(promise),
-    }
+    const runtime: CmccRuntime = this.gatewayRuntime()
     this.connection = new CmccConnection(runtime)
     ctx.blockConcurrencyWhile(async () => {
       await this.connection.loadApiKey()
@@ -23,9 +18,7 @@ export class CmccGateway extends ServiceGatewayDO {
     this.host = {
       ...runtime,
       connection: this.connection,
-      serviceName: () => this.serviceName(),
-      json: (data, status = 200) => this.json(data, status),
-      errorMessage: (error) => this.errorMessage(error),
+      ...this.gatewayHostBindings(),
     }
   }
 

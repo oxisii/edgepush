@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser } from "@/lib/api-auth"
 import { mcpKeys } from "@/lib/db/schema/mcp-keys"
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const db = getDb()
   const row = await db.query.mcpKeys.findFirst({ where: eq(mcpKeys.id, id) })

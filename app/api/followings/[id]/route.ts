@@ -13,7 +13,7 @@ import {
 } from "@/lib/db/schema/followings"
 import { channels } from "@/lib/db/schema/channels"
 import { attachFollowingChannels } from "@/lib/db/queries"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { z } from "zod"
 import { FeedError } from "@/lib/following/feeds"
 import { computeFollowingSource, fetchInitialItems, type FollowingSourceAddress } from "@/lib/following/source"
@@ -44,8 +44,8 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const following = await ownedFollowing(userId, id)
   if (!following) return NextResponse.json({ error: "关注不存在" }, { status: 404 })
@@ -71,8 +71,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const following = await ownedFollowing(userId, id)
   if (!following) return NextResponse.json({ error: "关注不存在" }, { status: 404 })
@@ -154,9 +154,7 @@ export async function PATCH(
     const updated = await ownedFollowing(userId, id)
     return NextResponse.json((await attachFollowingChannels(db, [updated!]))[0])
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })
-    }
+    if (error instanceof z.ZodError) return zodErrorResponse(error)
     if (error instanceof FeedError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
@@ -169,8 +167,8 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const following = await ownedFollowing(userId, id)
   if (!following) return NextResponse.json({ error: "关注不存在" }, { status: 404 })

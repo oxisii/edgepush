@@ -24,6 +24,30 @@ export abstract class ServiceGatewayDO extends DurableObject<CloudflareEnv> {
   // 自检钩子：子类实现（如处理到期的待发重试）。允许抛错，由 alarm 兜底吞掉
   protected abstract runSelfCheck(): Promise<void>
 
+  protected gatewayRuntime(): {
+    env: CloudflareEnv
+    storage: DurableObjectStorage
+    waitUntil(promise: Promise<unknown>): void
+  } {
+    return {
+      env: this.env,
+      storage: this.state.storage,
+      waitUntil: (promise) => this.state.waitUntil(promise),
+    }
+  }
+
+  protected gatewayHostBindings(): {
+    serviceName(): string
+    json(data: unknown, status?: number): Response
+    errorMessage(error: unknown): string
+  } {
+    return {
+      serviceName: () => this.serviceName(),
+      json: (data, status = 200) => this.json(data, status),
+      errorMessage: (error) => this.errorMessage(error),
+    }
+  }
+
   protected json(data: unknown, status = 200): Response {
     return new Response(JSON.stringify(data), {
       status,

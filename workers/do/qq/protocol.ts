@@ -17,10 +17,8 @@ export const RECIPIENT_KEY = "currentRecipient"
 export const LAST_INBOUND_KEY = "lastInbound"
 // 主动消息的 msg_seq 持久化计数器：QQ 按 msg_seq 去重，每次主动发送都要用新序号，否则重复发送报 40054005
 export const MSG_SEQ_KEY = "sendMsgSeq"
-export const INBOX_KEY = "inbox"
 export const BOT_INFO_KEY = "botInfo"
 
-export const MAX_INBOX = 100
 export const MAX_TEXT_LENGTH = 4000
 // 被动回复窗口官方文档为 60 分钟，留 5 分钟余量
 export const PASSIVE_REPLY_WINDOW_MS = 55 * 60_000

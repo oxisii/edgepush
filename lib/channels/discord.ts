@@ -1,4 +1,5 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
+import { requireWebhook } from "./shared"
 
 interface DiscordMessage {
   content: string
@@ -24,12 +25,8 @@ export class DiscordChannel extends BaseChannel {
     message: DiscordMessage,
     options: SendMessageOptions
   ): Promise<Response> {
-    const { webhook } = options
-    
-    if (!webhook) {
-      throw new Error("缺少 Discord Webhook 地址")
-    }
-    
+    const webhook = requireWebhook(options, "缺少 Discord Webhook 地址")
+
     console.log('sendDiscordMessage message:', message)
 
     const response = await fetch(webhook, {

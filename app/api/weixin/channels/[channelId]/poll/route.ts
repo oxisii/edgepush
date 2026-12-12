@@ -1,8 +1,10 @@
-import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
-import { channels } from "@/lib/db/schema/channels"
 import { CHANNEL_TYPES } from "@/lib/channels"
-import { and, eq } from "drizzle-orm"
+import { requireChannelUser } from "@/lib/api-auth"
+import { loadOwnedChannel } from "@/lib/db/queries"
+import { errorText } from "@/lib/utils"
+import { eq } from "drizzle-orm"
+import { channels } from "@/lib/db/schema/channels"
 import { NextResponse } from "next/server"
 import { stringifyWeixinConfig } from "@/lib/weixin/config"
 import { refreshWeixinChannelContext } from "@/lib/weixin/poll"
@@ -12,23 +14,13 @@ export async function POST(
   { params }: { params: Promise<{ channelId: string }> },
 ) {
   try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
-    }
+    const userId = await requireChannelUser()
+    if (userId instanceof NextResponse) return userId
 
     const { channelId } = await params
     const db = getDb()
-    const channel = await db.query.channels.findFirst({
-      where: and(
-        eq(channels.id, channelId),
-        eq(channels.userId, session.user.id),
-        eq(channels.type, CHANNEL_TYPES.WEIXIN),
-      ),
-    })
-    if (!channel) {
-      return NextResponse.json({ ok: false, error: "channel_not_found" }, { status: 404 })
-    }
+    const channel = await loadOwnedChannel(db, channelId, userId, CHANNEL_TYPES.WEIXIN)
+    if (channel instanceof NextResponse) return channel
 
     const { extra, hasContext } = await refreshWeixinChannelContext(channel)
     const config = stringifyWeixinConfig(extra)
@@ -43,7 +35,7 @@ export async function POST(
     })
   } catch (error) {
     console.error("[WEIXIN_POLL]", error)
-    const code = error instanceof Error ? error.message : "weixin_updates_failed"
+    const code = errorText(error, "weixin_updates_failed")
     return NextResponse.json({ ok: false, error: code }, { status: 502 })
   }
 }

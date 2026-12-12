@@ -12,10 +12,10 @@ import {
   type QqSendResult,
 } from "@/lib/qq/api"
 import {
-  ACCESS_TOKEN_KEY,
   BINDING_WINDOW_KEY,
   BINDING_WINDOW_MS,
   CREDENTIALS_KEY,
+  ACCESS_TOKEN_KEY,
   HELLO_TIMEOUT_MS,
   INTENT_GROUP_AND_C2C,
   OP_DISPATCH,
@@ -26,13 +26,14 @@ import {
   OP_RECONNECT,
   READY_TIMEOUT_MS,
   TOKEN_REFRESH_LEEWAY_MS,
-  isRecord,
   parseGatewayFrame,
   type QqBindingWindow,
   type QqBotInfo,
   type QqCredentials,
   type QqStoredToken,
 } from "./protocol"
+import { isRecord } from "../shared"
+import { attachWsListeners, closeWs, singleFlightConnect, wsUpgradeUrl } from "../ws-utils"
 import { handleDispatch } from "./inbound"
 
 export interface QqRuntime {
@@ -60,7 +61,7 @@ export class QqConnection {
 
   private credentials: QqCredentials = { appId: "", appSecret: "" }
   private accessToken: QqStoredToken | null = null
-  private connectPromise: Promise<void> | null = null
+  private readonly connectSlot: { promise: Promise<void> | null } = { promise: null }
   private lastSeq: number | null = null
   private helloResolve: (() => void) | null = null
   private helloReject: ((reason?: unknown) => void) | null = null
@@ -148,13 +149,7 @@ export class QqConnection {
       throw new Error("尚未填写本通道的 QQ 机器人 AppID/AppSecret，请在通道表单中填写并保存")
     }
     if (this.isOpen() && this.ready) return
-    if (this.connectPromise) return this.connectPromise
-    this.connectPromise = this.connectInternal()
-    try {
-      await this.connectPromise
-    } finally {
-      this.connectPromise = null
-    }
+    await singleFlightConnect(this.connectSlot, () => this.connectInternal())
   }
 
   // 打开绑定窗口：连上网关并开始计时，窗口内收一条入站消息即记接收人并断开，到时也断开
@@ -203,16 +198,20 @@ export class QqConnection {
     }, Math.max(0, until - Date.now()))
   }
 
-  async fetchBotInfo(): Promise<QqBotInfo> {
+  private async withTokenRetry<T>(run: (token: string) => Promise<T>): Promise<T> {
     const token = await this.ensureAccessToken()
     try {
-      return await this.fetchBotInfoWithToken(token)
+      return await run(token)
     } catch (error) {
       if (error instanceof QqApiError && (error.status === 401 || error.code === 40100 || error.code === 40101)) {
-        return await this.fetchBotInfoWithToken(await this.ensureAccessToken(true))
+        return await run(await this.ensureAccessToken(true))
       }
       throw error
     }
+  }
+
+  async fetchBotInfo(): Promise<QqBotInfo> {
+    return await this.withTokenRetry((token) => this.fetchBotInfoWithToken(token))
   }
 
   private async fetchBotInfoWithToken(token: string): Promise<QqBotInfo> {
@@ -236,16 +235,9 @@ export class QqConnection {
     content: string,
     options: { msgId?: string; msgSeq?: number } = {},
   ): Promise<QqSendResult> {
-    let token = await this.ensureAccessToken()
-    try {
-      return await apiSendC2cText(userOpenid, content, token, { ...options, endpoints: this.endpoints() })
-    } catch (error) {
-      if (error instanceof QqApiError && (error.status === 401 || error.code === 40100 || error.code === 40101)) {
-        token = await this.ensureAccessToken(true)
-        return await apiSendC2cText(userOpenid, content, token, { ...options, endpoints: this.endpoints() })
-      }
-      throw error
-    }
+    return await this.withTokenRetry((token) =>
+      apiSendC2cText(userOpenid, content, token, { ...options, endpoints: this.endpoints() }),
+    )
   }
 
   private async connectInternal(): Promise<void> {
@@ -254,8 +246,7 @@ export class QqConnection {
 
     const token = await this.ensureAccessToken()
     const gatewayUrl = await getGatewayUrl(token, this.endpoints())
-    const upgradeUrl = gatewayUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:")
-    const response = await fetch(upgradeUrl, {
+    const response = await fetch(wsUpgradeUrl(gatewayUrl), {
       headers: { Upgrade: "websocket" },
     })
     const ws = response.webSocket
@@ -271,14 +262,12 @@ export class QqConnection {
     this.lastHeartbeatAckAt = Date.now()
     this.lastSeq = null
 
-    ws.addEventListener("message", (event) => {
-      this.runtime.waitUntil(this.handleMessage(event.data))
-    })
-    ws.addEventListener("close", (event) => {
-      this.handleSocketClose(event)
-    })
-    ws.addEventListener("error", () => {
-      this.lastError = "QQ 网关 WebSocket error"
+    attachWsListeners(ws, this.runtime, {
+      onMessage: (data) => this.handleMessage(data),
+      onClose: (event) => this.handleSocketClose(event),
+      onError: () => {
+        this.lastError = "QQ 网关 WebSocket error"
+      },
     })
 
     const helloPromise = new Promise<void>((resolve, reject) => {
@@ -381,19 +370,13 @@ export class QqConnection {
     this.helloReject = null
     this.readyResolve = null
     this.readyReject = null
-    if (close && this.ws) {
-      try {
-        this.ws.close(1000, "reconnect")
-      } catch {}
-    }
+    if (close) closeWs(this.ws, 1000, "reconnect")
     this.ws = null
     this.ready = false
   }
 
   close(code: number, reason: string): void {
-    try {
-      this.ws?.close(code, reason)
-    } catch {}
+    closeWs(this.ws, code, reason)
   }
 
   private handleSocketClose(event: CloseEvent): void {

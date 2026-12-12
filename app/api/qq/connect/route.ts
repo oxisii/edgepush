@@ -1,16 +1,14 @@
-import { auth } from "@/lib/auth"
-import { getDb } from "@/lib/db"
-import { channels } from "@/lib/db/schema/channels"
 import { connectQqGateway, isQqConfigured } from "@/lib/qq/gateway"
-import { and, eq } from "drizzle-orm"
+import { requireChannelUser } from "@/lib/api-auth"
+import { loadOwnedChannel } from "@/lib/db/queries"
+import { getDb } from "@/lib/db"
+import { errorText } from "@/lib/utils"
 import { NextResponse } from "next/server"
 
 export async function POST(request: Request) {
   try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
-    }
+    const userId = await requireChannelUser()
+    if (userId instanceof NextResponse) return userId
 
     const body = (await request.json().catch(() => ({}))) as { channelId?: string }
     const channelId = String(body.channelId || "").trim()
@@ -19,12 +17,8 @@ export async function POST(request: Request) {
     }
 
     const db = await getDb()
-    const channel = await db.query.channels.findFirst({
-      where: and(eq(channels.id, channelId), eq(channels.userId, session.user.id)),
-    })
-    if (!channel) {
-      return NextResponse.json({ ok: false, error: "channel_not_found" }, { status: 404 })
-    }
+    const channel = await loadOwnedChannel(db, channelId, userId)
+    if (channel instanceof NextResponse) return channel
 
     const appId = String(channel.botToken || "").trim()
     const appSecret = String(channel.secret || "").trim()
@@ -50,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, connected: result.connected, ready: result.ready, bindingWindow: result.bindingWindow })
   } catch (error) {
     console.error("[QQ_CONNECT]", error)
-    const message = error instanceof Error ? error.message : "connect_failed"
+    const message = errorText(error, "connect_failed")
     return NextResponse.json({ ok: false, error: "connect_failed", message }, { status: 502 })
   }
 }

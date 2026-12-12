@@ -1,8 +1,9 @@
 import type { CmccHost } from "./connection"
-import { INBOX_KEY, MAX_INBOX, RECIPIENT_KEY, inferMediaType, randomId, type InboundMessage, type Recipient } from "./message-format"
+import { inferMediaType, randomId } from "./message-format"
 import { sendMedia, sendText, uploadMedia } from "./outbound"
-import { fallbackRecipient, requireRecipient, resolveRecipient } from "./recipients"
+import { requireRecipient, resolveRecipient } from "./recipients"
 import { queueSnapshot, sendWithRetryQueue } from "../send-queue"
+import { inboxResponse, pushOutcomeResponse, routeError, routeNotFound } from "../shared"
 
 export async function handleFetch(host: CmccHost, request: Request): Promise<Response> {
   const url = new URL(request.url)
@@ -27,13 +28,7 @@ export async function handleFetch(host: CmccHost, request: Request): Promise<Res
       })
     }
     if (path === "/api/recipient") {
-      const stored = await host.storage.get<Recipient>(RECIPIENT_KEY)
-      const fallback = fallbackRecipient(host.env)
-      const recipient = stored?.id
-        ? stored
-        : fallback
-          ? { id: fallback, source: "env" as const, updatedAt: null }
-          : null
+      const recipient = await resolveRecipient(host, "")
       return host.json({ ok: true, recipient, autoRecipient: true, timestamp: Date.now() })
     }
     if (path === "/api/inbox") {
@@ -69,10 +64,9 @@ export async function handleFetch(host: CmccHost, request: Request): Promise<Res
     if (path === "/api/media/upload-send" && request.method === "POST") {
       return await handleMediaUpload(host, request)
     }
-    return host.json({ ok: false, code: 404, message: "Not Found" }, 404)
+    return routeNotFound(host)
   } catch (error) {
-    host.connection.lastError = host.errorMessage(error)
-    return host.json({ ok: false, code: 500, message: host.connection.lastError }, 500)
+    return routeError(host, error)
   }
 }
 
@@ -101,18 +95,6 @@ async function healthResponse(host: CmccHost): Promise<Response> {
   })
 }
 
-async function inboxResponse(host: CmccHost, rawLimit: string | null): Promise<Response> {
-  const requested = Number.parseInt(rawLimit || "50", 10)
-  const limit = Math.max(1, Math.min(Number.isFinite(requested) ? requested : 50, MAX_INBOX))
-  const inbox = (await host.storage.get<InboundMessage[]>(INBOX_KEY)) || []
-  return host.json({
-    ok: true,
-    count: Math.min(limit, inbox.length),
-    totalStored: inbox.length,
-    messages: inbox.slice(0, limit),
-  })
-}
-
 async function handleTextPush(host: CmccHost, values: { to?: unknown; title?: unknown; body?: unknown }): Promise<Response> {
   const bodyText = String(values.body ?? "").trim()
   const title = String(values.title ?? "").trim()
@@ -129,18 +111,9 @@ async function handleTextPush(host: CmccHost, values: { to?: unknown; title?: un
       messageId = await sendText(host.connection, recipient.id, content)
     },
   )
-  return host.json({
-    ok: true,
-    code: 200,
-    message: outcome.queued ? "已加入待发队列，将按 30 秒/2 分钟/10 分钟重试" : "success",
-    timestamp: Date.now(),
-    data: {
-      messageId,
-      status: outcome.queued ? "queued" : "ws_written",
-      queued: outcome.queued,
-      to: recipient.id,
-      recipientSource: recipient.source,
-    },
+  return pushOutcomeResponse(host, outcome, "ws_written", messageId, {
+    to: recipient.id,
+    recipientSource: recipient.source,
   })
 }
 
@@ -173,18 +146,9 @@ async function handleMediaSend(host: CmccHost, body: Record<string, unknown>): P
       messageId = result.messageId
     },
   )
-  return host.json({
-    ok: true,
-    code: 200,
-    message: outcome.queued ? "已加入待发队列，将按 30 秒/2 分钟/10 分钟重试" : "success",
-    timestamp: Date.now(),
-    data: {
-      messageId,
-      status: outcome.queued ? "queued" : "ws_written",
-      queued: outcome.queued,
-      to: recipient.id,
-      recipientSource: recipient.source,
-    },
+  return pushOutcomeResponse(host, outcome, "ws_written", messageId, {
+    to: recipient.id,
+    recipientSource: recipient.source,
   })
 }
 
@@ -219,18 +183,9 @@ async function handleMediaUpload(host: CmccHost, request: Request): Promise<Resp
       messageId = result.messageId
     },
   )
-  return host.json({
-    ok: true,
-    code: 200,
-    message: outcome.queued ? "已加入待发队列，将按 30 秒/2 分钟/10 分钟重试" : "success",
-    timestamp: Date.now(),
-    data: {
-      messageId,
-      status: outcome.queued ? "queued" : "ws_written",
-      queued: outcome.queued,
-      to: recipient.id,
-      recipientSource: recipient.source,
-      mediaUrl: uploaded.mediaUrl,
-    },
+  return pushOutcomeResponse(host, outcome, "ws_written", messageId, {
+    to: recipient.id,
+    recipientSource: recipient.source,
+    mediaUrl: uploaded.mediaUrl,
   })
 }

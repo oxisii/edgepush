@@ -46,6 +46,10 @@ export function getNestedValue(obj: any, path: string) {
   return value
 }
 
+export function errorText(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
 const urlFriendlyAlphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 export const generateId = customAlphabet(urlFriendlyAlphabet, 16)
 

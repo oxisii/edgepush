@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getDb } from "@/lib/db"
-import { pingHeartbeat } from "@/lib/monitors/run"
+import { pingHeartbeat } from "@/lib/monitors/heartbeats"
 
 async function handle(_request: NextRequest, id: string) {
   const db = getDb()

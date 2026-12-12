@@ -7,7 +7,6 @@ import {
 } from "@/lib/db/schema/endpoints"
 import { listEndpointsForUser } from "@/lib/db/queries"
 import { generateId } from "@/lib/utils"
-import { eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 

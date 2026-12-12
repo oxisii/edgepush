@@ -2,6 +2,7 @@ import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { parseWeixinConfig } from "@/lib/weixin/config"
 import { sendText, WeixinSendError } from "@/lib/weixin/ilink"
 import { getWeixinRuntimeEnv } from "@/lib/weixin/transport"
+import { MAX_TEXT, pushSuccessResponse } from "./shared"
 
 interface WeixinMessage {
   msgtype?: "text"
@@ -40,7 +41,7 @@ export class WeixinChannel extends BaseChannel {
     if (!text) {
       throw new Error("消息内容不能为空")
     }
-    if (text.length > 4000) {
+    if (text.length > MAX_TEXT) {
       throw new Error("消息内容不能超过 4000 个字符")
     }
 
@@ -66,10 +67,7 @@ export class WeixinChannel extends BaseChannel {
         text,
         getWeixinRuntimeEnv(),
       )
-      return new Response(JSON.stringify({ message: "推送成功", messageId: result.messageId }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      })
+      return pushSuccessResponse({ messageId: result.messageId })
     } catch (error) {
       if (error instanceof Error && error.message === "weixin_context_missing") {
         throw new Error("会话尚未就绪。请让收件人先给这个微信发一条消息，然后点击「刷新会话」，或等待最多 5 分钟。")

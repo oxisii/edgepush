@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { getDb } from "@/lib/db"
 import { followings } from "@/lib/db/schema/followings"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser } from "@/lib/api-auth"
 import { checkFollowing } from "@/lib/following/run"
 import { readRsshubConfig } from "@/lib/following/rsshub-config"
 
@@ -12,8 +12,8 @@ export async function POST(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const db = getDb()
   const following = await db.query.followings.findFirst({

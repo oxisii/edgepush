@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { getDb } from "@/lib/db"
 import { getRetentionDays, setRetentionDays } from "@/lib/push-history"
 import {
@@ -32,8 +32,8 @@ const updateSchema = z.object({
 })
 
 export async function GET() {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const db = getDb()
   const tickIntervalMinutes = getTickIntervalMinutes()
   return NextResponse.json({
@@ -44,8 +44,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   try {
     const parsed = updateSchema.parse(await request.json())
     const hasRetention = parsed.pushHistoryRetentionDays !== undefined
@@ -77,9 +77,7 @@ export async function POST(request: NextRequest) {
       taskIntervals: await getTaskIntervals(db, tickIntervalMinutes),
     })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })
-    }
+    if (error instanceof z.ZodError) return zodErrorResponse(error)
     console.error("[SETTINGS_POST]", error)
     return NextResponse.json({ error: "保存失败" }, { status: 500 })
   }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { and, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { scheduledPushes } from "@/lib/db/schema/schedules"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser } from "@/lib/api-auth"
 
 async function owned(userId: string, id: string) {
   const db = getDb()
@@ -15,8 +15,8 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const row = await owned(userId, id)
   if (!row) return NextResponse.json({ error: "定时推送不存在" }, { status: 404 })
@@ -27,8 +27,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const row = await owned(userId, id)
   if (!row) return NextResponse.json({ error: "定时推送不存在" }, { status: 404 })
@@ -45,8 +45,8 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const row = await owned(userId, id)
   if (!row) return NextResponse.json({ error: "定时推送不存在" }, { status: 404 })

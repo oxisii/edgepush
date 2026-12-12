@@ -1,15 +1,11 @@
 import type { CmccConnection } from "./connection"
 import {
-  INBOX_KEY,
-  MAX_INBOX,
   RECIPIENT_KEY,
-  isFrame,
   normalizeInbound,
   parseFrame,
-  trimText,
-  type InboundMessage,
   type Recipient,
 } from "./message-format"
+import { INBOX_KEY, MAX_INBOX, appendInbox, isRecord, trimText } from "../shared"
 
 export async function handleInbound(connection: CmccConnection, data: unknown): Promise<void> {
   let parsed: unknown
@@ -18,7 +14,7 @@ export async function handleInbound(connection: CmccConnection, data: unknown): 
   } catch {
     return
   }
-  if (!isFrame(parsed)) return
+  if (!isRecord(parsed)) return
 
   const type = String(parsed.type || "")
 
@@ -55,9 +51,6 @@ export async function handleInbound(connection: CmccConnection, data: unknown): 
       messageId: message.id,
       lastContent: trimText(message.content, 300),
     } satisfies Recipient)
-    const inbox = (await connection.storage().get<InboundMessage[]>(INBOX_KEY)) || []
-    inbox.unshift(message)
-    if (inbox.length > MAX_INBOX) inbox.length = MAX_INBOX
-    await connection.storage().put(INBOX_KEY, inbox)
+    await appendInbox(connection.storage(), INBOX_KEY, message, MAX_INBOX)
   }
 }

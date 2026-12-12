@@ -1,3 +1,7 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getDb } from "@/lib/db"
+import { pushToEndpointId } from "@/lib/push"
+
 /**
  * Opush 兼容推送地址的参数归一化。
  * 常见参数：title、body（兼容 content/desp/text）、level、sound、group、url，
@@ -74,5 +78,41 @@ export async function readPostPayload(request: Request): Promise<Record<string, 
     return text ? { body: text } : {}
   } catch {
     return {}
+  }
+}
+
+export async function handleOpushPush(
+  request: NextRequest,
+  key: string,
+  tag: string,
+  path?: { title: string; body: string },
+) {
+  try {
+    const db = getDb()
+    const params = request.nextUrl.searchParams
+    let extra: Record<string, any> | undefined
+    if (request.method === "POST" || request.method === "PUT") {
+      extra = await readPostPayload(request)
+    }
+    if (path) {
+      params.set("title", path.title)
+      params.set("body", path.body)
+    }
+    const payload = buildOpushPayload(params, extra)
+    const result = await pushToEndpointId(db, key, payload, null, {
+      type: "endpoint",
+      ip: request.headers.get("cf-connecting-ip"),
+      userAgent: request.headers.get("user-agent"),
+    })
+    return NextResponse.json(
+      { code: result.ok ? 0 : result.status, message: result.message },
+      { status: result.ok ? 200 : result.status },
+    )
+  } catch (error) {
+    console.error(tag, error)
+    return NextResponse.json(
+      { code: 500, message: error instanceof Error ? error.message : "推送失败" },
+      { status: 500 },
+    )
   }
 }

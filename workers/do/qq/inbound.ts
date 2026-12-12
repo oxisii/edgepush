@@ -1,15 +1,11 @@
 import type { QqConnection } from "./connection"
 import {
-  INBOX_KEY,
   LAST_INBOUND_KEY,
-  MAX_INBOX,
   RECIPIENT_KEY,
-  isRecord,
-  trimText,
-  type QqInboundMessage,
   type QqLastInbound,
   type QqRecipient,
 } from "./protocol"
+import { INBOX_KEY, MAX_INBOX, appendInbox, isRecord, trimText } from "../shared"
 
 // 处理网关 Dispatch 事件；第一版只关心 C2C_MESSAGE_CREATE（私聊），用于登记默认接收人
 export async function handleDispatch(connection: QqConnection, t: string | null, d: unknown): Promise<void> {
@@ -38,17 +34,14 @@ export async function handleDispatch(connection: QqConnection, t: string | null,
     seq: 0,
   } satisfies QqLastInbound)
 
-  const inbox = (await connection.storage().get<QqInboundMessage[]>(INBOX_KEY)) || []
   const timestamp = typeof d.timestamp === "string" ? Date.parse(d.timestamp) : Number.NaN
-  inbox.unshift({
+  await appendInbox(connection.storage(), INBOX_KEY, {
     id: msgId || `in_${Date.now()}`,
     from: sender,
     content,
     timestamp: Number.isFinite(timestamp) ? timestamp : Date.now(),
     receivedAt: Date.now(),
-  })
-  if (inbox.length > MAX_INBOX) inbox.length = MAX_INBOX
-  await connection.storage().put(INBOX_KEY, inbox)
+  }, MAX_INBOX)
 
   // 绑定窗口内收到的第一条入站消息：记完接收人后结束窗口并断开
   if (connection.isBindingWindowActive()) {

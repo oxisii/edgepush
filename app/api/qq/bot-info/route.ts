@@ -1,19 +1,17 @@
 import QRCode from "qrcode-svg"
-import { auth } from "@/lib/auth"
-import { getDb } from "@/lib/db"
-import { channels } from "@/lib/db/schema/channels"
 import { fetchQqBotInfo, isQqConfigured } from "@/lib/qq/gateway"
-import { and, eq } from "drizzle-orm"
+import { requireChannelUser } from "@/lib/api-auth"
+import { loadOwnedChannel } from "@/lib/db/queries"
+import { getDb } from "@/lib/db"
+import { errorText } from "@/lib/utils"
 import { NextRequest, NextResponse } from "next/server"
 
 // 保存 AppID/AppSecret 后调用：经官方 API 取回机器人名片信息与加好友分享链接，并生成扫码二维码
 // 二维码内容只含官方加好友分享链接（robot_appid/robot_uin），不含 AppSecret
 export async function GET(request: NextRequest) {
   try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
-    }
+    const userId = await requireChannelUser()
+    if (userId instanceof NextResponse) return userId
 
     const channelId = String(request.nextUrl.searchParams.get("channelId") || "").trim()
     if (!channelId) {
@@ -21,12 +19,8 @@ export async function GET(request: NextRequest) {
     }
 
     const db = await getDb()
-    const channel = await db.query.channels.findFirst({
-      where: and(eq(channels.id, channelId), eq(channels.userId, session.user.id)),
-    })
-    if (!channel) {
-      return NextResponse.json({ ok: false, error: "channel_not_found" }, { status: 404 })
-    }
+    const channel = await loadOwnedChannel(db, channelId, userId)
+    if (channel instanceof NextResponse) return channel
 
     const appId = String(channel.botToken || "").trim()
     const appSecret = String(channel.secret || "").trim()
@@ -64,7 +58,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ ok: true, bot: result.bot, qrSvg, timestamp: Date.now() })
   } catch (error) {
     console.error("[QQ_BOT_INFO]", error)
-    const message = error instanceof Error ? error.message : "bot_info_failed"
+    const message = errorText(error, "bot_info_failed")
     return NextResponse.json({ ok: false, error: "bot_info_failed", message }, { status: 502 })
   }
 }

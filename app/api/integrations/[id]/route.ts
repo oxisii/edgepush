@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { and, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { integrations } from "@/lib/db/schema/integrations"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
 
@@ -27,8 +27,8 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const row = await owned(userId, id)
   if (!row) return NextResponse.json({ error: "集成不存在" }, { status: 404 })
@@ -39,8 +39,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const row = await owned(userId, id)
   if (!row) return NextResponse.json({ error: "集成不存在" }, { status: 404 })
@@ -58,9 +58,7 @@ export async function PATCH(
     await db.update(integrations).set(updates).where(eq(integrations.id, id))
     return NextResponse.json(await owned(userId, id))
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })
-    }
+    if (error instanceof z.ZodError) return zodErrorResponse(error)
     console.error("[INTEGRATIONS_PATCH]", error)
     return NextResponse.json({ error: "更新失败" }, { status: 500 })
   }
@@ -70,8 +68,8 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const row = await owned(userId, id)
   if (!row) return NextResponse.json({ error: "集成不存在" }, { status: 404 })

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { desc, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { integrations, INTEGRATION_PROVIDERS } from "@/lib/db/schema/integrations"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
 
@@ -17,8 +17,8 @@ const createSchema = z.object({
 })
 
 export async function GET() {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const db = getDb()
   const list = await db.query.integrations.findMany({
     where: eq(integrations.userId, userId),
@@ -28,8 +28,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   try {
     const parsed = createSchema.parse(await request.json())
     const db = getDb()
@@ -50,9 +50,7 @@ export async function POST(request: NextRequest) {
     await db.insert(integrations).values(row)
     return NextResponse.json(row, { status: 201 })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })
-    }
+    if (error instanceof z.ZodError) return zodErrorResponse(error)
     console.error("[INTEGRATIONS_POST]", error)
     return NextResponse.json({ error: "创建失败" }, { status: 500 })
   }

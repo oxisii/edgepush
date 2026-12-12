@@ -12,6 +12,7 @@ export const PUSH_SOURCE_TYPES = [
   "channel_test",
   "digest",
   "weekly_report",
+  "command",
 ] as const
 export type PushSourceType = (typeof PUSH_SOURCE_TYPES)[number]
 

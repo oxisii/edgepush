@@ -14,6 +14,7 @@ import {
   getWeeklyReportConfig,
   setWeeklyReportConfig,
 } from "@/lib/weekly-report"
+import { isAiCommandEnabled, setAiCommandEnabled } from "@/lib/commands/store"
 import {
   getTaskIntervals,
   getTickIntervalMinutes,
@@ -50,6 +51,7 @@ const updateSchema = z.object({
   taskIntervals: taskIntervalsSchema.optional(),
   digestTime: timeSchema.optional(),
   weeklyReport: weeklyReportSchema.optional(),
+  aiCommandEnabled: z.boolean().optional(),
 })
 
 export async function GET() {
@@ -63,6 +65,7 @@ export async function GET() {
     taskIntervals: await getTaskIntervals(db, tickIntervalMinutes),
     digestTime: await getDigestTime(db),
     weeklyReport: await getWeeklyReportConfig(db),
+    aiCommandEnabled: await isAiCommandEnabled(db),
   })
 }
 
@@ -72,12 +75,13 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = updateSchema.parse(await request.json())
     const hasRetention = parsed.pushHistoryRetentionDays !== undefined
+    const hasAiToggle = parsed.aiCommandEnabled !== undefined
     const taskEntries = Object.entries(parsed.taskIntervals ?? {}).filter(
       (e): e is [ScheduledTaskKey, number] => typeof e[1] === "number",
     )
     const weekly = parsed.weeklyReport
     const weeklyChannelIds = weekly?.channelIds
-    if (!hasRetention && taskEntries.length === 0 && parsed.digestTime === undefined && !weekly) {
+    if (!hasRetention && !hasAiToggle && taskEntries.length === 0 && parsed.digestTime === undefined && !weekly) {
       return NextResponse.json({ error: "没有可保存的设置" }, { status: 400 })
     }
     const tickIntervalMinutes = getTickIntervalMinutes()
@@ -102,6 +106,9 @@ export async function POST(request: NextRequest) {
     if (hasRetention) {
       await setRetentionDays(db, parsed.pushHistoryRetentionDays!)
     }
+    if (hasAiToggle) {
+      await setAiCommandEnabled(db, parsed.aiCommandEnabled!)
+    }
     for (const [task, minutes] of taskEntries) {
       await setTaskInterval(db, task, minutes)
     }
@@ -123,6 +130,7 @@ export async function POST(request: NextRequest) {
       taskIntervals: await getTaskIntervals(db, tickIntervalMinutes),
       digestTime: await getDigestTime(db),
       weeklyReport: await getWeeklyReportConfig(db),
+      aiCommandEnabled: await isAiCommandEnabled(db),
     })
   } catch (error) {
     if (error instanceof z.ZodError) return zodErrorResponse(error)

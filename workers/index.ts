@@ -3,6 +3,8 @@ import { default as handler } from "../.open-next/worker.js"
 import { drizzle } from "drizzle-orm/d1"
 import * as schema from "../lib/db/schema"
 import { pollWeixinChannels } from "../lib/weixin/poll"
+import { pollCmccChannels } from "../lib/cmcc/poll"
+import { maybeAutoResumeMute } from "../lib/commands/reply"
 import {
   runMonitorSweep,
   runPendingRechecks,
@@ -20,8 +22,6 @@ import {
   getTickIntervalMinutes,
   isTaskDue,
   markTaskRan,
-  WEIXIN_POLL_INTERVAL_MINUTES,
-  WEIXIN_POLL_TASK_KEY,
   type ScheduledTaskKey,
 } from "../lib/task-schedule"
 
@@ -69,8 +69,18 @@ export default {
     ctx.waitUntil(task("heartbeat", () => runHeartbeatSweep(db, now)))
     ctx.waitUntil(task("scheduled_push", () => runScheduledPushes(db, now)))
     ctx.waitUntil(task("history_cleanup", () => cleanupExpiredPushHistory(db, now)))
+<<<<<<< HEAD
     ctx.waitUntil(task("digest_delivery", () => runDigestDelivery(db, now)))
     ctx.waitUntil(task("weekly_report", () => runWeeklyReportTask(db, now)))
     ctx.waitUntil(runTask(WEIXIN_POLL_TASK_KEY, WEIXIN_POLL_INTERVAL_MINUTES, () => pollWeixinChannels(env)))
+=======
+    ctx.waitUntil(task("weixin_poll", () => pollWeixinChannels(env)))
+    ctx.waitUntil(task("cmcc_poll", () => pollCmccChannels(env)))
+    ctx.waitUntil(
+      maybeAutoResumeMute(db, env, now.getTime()).catch((error) => {
+        console.warn("[tasks] auto resume mute failed", error)
+      }),
+    )
+>>>>>>> 05332bc (feat: Claw 渠道指令体系（帮助/状态/监控/追踪/确认/静默/恢复）+ AI 意图识别 + QQ webhook 回调 + CMCC 短连轮询)
   },
 } satisfies ExportedHandler<CloudflareEnv>

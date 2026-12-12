@@ -14,6 +14,8 @@ import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin
 import { normalizeMessageForTemplates } from "@/lib/message-normalize"
 import { recordPushHistory, type PushSourceMeta } from "@/lib/push-history"
 import { generateId } from "@/lib/utils"
+import { drainAndProcessInbox } from "@/lib/commands/inbox"
+import { stashIfMuted } from "@/lib/commands/reply"
 
 export type PushDb = DrizzleD1Database<typeof schema>
 export type { PushSourceMeta }
@@ -118,6 +120,14 @@ async function sendToChannel(
     }
     throw error
   }
+
+  if (channel.type === CHANNEL_TYPES.QQ || channel.type === CHANNEL_TYPES.CMCC) {
+    try {
+      await drainAndProcessInbox(db, channel, channel.userId)
+    } catch (error) {
+      console.warn("gateway inbox drain failed", channel.type, error)
+    }
+  }
 }
 
 /** 同一条消息逐个发给多个通道：Promise.allSettled，单个失败不拖垮其他；
@@ -129,6 +139,25 @@ export async function sendToChannels(
   source?: PushSourceMeta,
   opts?: SendOptions,
 ): Promise<DetailedPushResult> {
+  if (source?.type !== "channel_test" && (await stashIfMuted(db, messageObj, source?.label ?? source?.type ?? "push"))) {
+    const details = channelList.map((channel) => ({
+      channelId: channel.id,
+      channelName: channel.name,
+      ok: true,
+      message: "全局静默中，已暂存",
+    }))
+    const result: DetailedPushResult = {
+      ok: true,
+      status: 200,
+      message: "全局静默中，已暂存待恢复后合并补发",
+      total: details.length,
+      successCount: details.length,
+      failedCount: 0,
+      details,
+    }
+    await recordPushHistory(db, { source, messageObj, details, ok: true })
+    return result
+  }
   const event =
     opts?.event ??
     (source?.type === "channel_test"

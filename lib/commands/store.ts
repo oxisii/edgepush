@@ -3,11 +3,14 @@ import { appSettings } from "@/lib/db/schema/push-history"
 import type { PushDb } from "@/lib/push"
 
 export const AI_COMMAND_ENABLED_KEY = "ai_command_enabled"
+export const AI_COMMAND_PROMPT_KEY = "ai_command_prompt"
 export const MUTE_UNTIL_KEY = "command_mute_until"
 export const MUTE_STASH_KEY = "command_mute_stash"
+export const CHANNEL_MUTE_KEY = "command_channel_mute"
 export const CONFIRMED_INCIDENTS_KEY = "command_confirmed_incidents"
 
 export const MAX_STASHED_PUSHES = 20
+export const MAX_AI_CUSTOM_PROMPT = 500
 export const RATE_LIMIT_WINDOW_MS = 60_000
 export const RATE_LIMIT_MAX = 6
 
@@ -40,6 +43,86 @@ export async function isAiCommandEnabled(db: PushDb): Promise<boolean> {
 
 export async function setAiCommandEnabled(db: PushDb, enabled: boolean): Promise<void> {
   await writeSetting(db, AI_COMMAND_ENABLED_KEY, enabled ? "1" : "0")
+}
+
+export function validateAiCustomPrompt(value: string): string | null {
+  if (value.trim().length > MAX_AI_CUSTOM_PROMPT) {
+    return `自定义提示词不能超过 ${MAX_AI_CUSTOM_PROMPT} 字`
+  }
+  return null
+}
+
+export async function getAiCommandPrompt(db: PushDb): Promise<string> {
+  return (await readSetting(db, AI_COMMAND_PROMPT_KEY)) ?? ""
+}
+
+export async function setAiCommandPrompt(db: PushDb, value: string): Promise<void> {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    await db.delete(appSettings).where(eq(appSettings.key, AI_COMMAND_PROMPT_KEY))
+    return
+  }
+  await writeSetting(db, AI_COMMAND_PROMPT_KEY, trimmed)
+}
+
+export type ChannelMuteMap = Record<string, string>
+
+export async function getChannelMutes(db: PushDb): Promise<ChannelMuteMap> {
+  const raw = await readSetting(db, CHANNEL_MUTE_KEY)
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as ChannelMuteMap
+    }
+  } catch {
+  }
+  return {}
+}
+
+export function channelMuteActiveAt(map: ChannelMuteMap, channelId: string, now = Date.now()): boolean {
+  const raw = map[channelId]
+  if (!raw) return false
+  const until = Date.parse(raw)
+  return Number.isFinite(until) && until > now
+}
+
+export async function isChannelMuted(db: PushDb, channelId: string, now = Date.now()): Promise<boolean> {
+  return channelMuteActiveAt(await getChannelMutes(db), channelId, now)
+}
+
+export async function setChannelMuteUntil(db: PushDb, channelId: string, until: number): Promise<void> {
+  const map = await getChannelMutes(db)
+  map[channelId] = new Date(until).toISOString()
+  await writeSetting(db, CHANNEL_MUTE_KEY, JSON.stringify(map))
+}
+
+export async function clearChannelMute(db: PushDb, channelId: string): Promise<void> {
+  const map = await getChannelMutes(db)
+  if (!(channelId in map)) return
+  delete map[channelId]
+  if (Object.keys(map).length === 0) {
+    await db.delete(appSettings).where(eq(appSettings.key, CHANNEL_MUTE_KEY))
+    return
+  }
+  await writeSetting(db, CHANNEL_MUTE_KEY, JSON.stringify(map))
+}
+
+export async function takeExpiredChannelMutes(db: PushDb, now = Date.now()): Promise<string[]> {
+  const map = await getChannelMutes(db)
+  const expired: string[] = []
+  for (const [channelId, raw] of Object.entries(map)) {
+    const until = Date.parse(raw)
+    if (!Number.isFinite(until) || until <= now) expired.push(channelId)
+  }
+  if (expired.length === 0) return []
+  for (const channelId of expired) delete map[channelId]
+  if (Object.keys(map).length === 0) {
+    await db.delete(appSettings).where(eq(appSettings.key, CHANNEL_MUTE_KEY))
+  } else {
+    await writeSetting(db, CHANNEL_MUTE_KEY, JSON.stringify(map))
+  }
+  return expired
 }
 
 export async function getMuteUntil(db: PushDb): Promise<number | null> {

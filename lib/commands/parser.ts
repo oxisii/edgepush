@@ -1,42 +1,138 @@
 export const COMMAND_NAMES = ["help", "status", "monitor", "track", "confirm", "mute", "resume"] as const
 export type CommandName = (typeof COMMAND_NAMES)[number]
 
+export const COMMAND_SCOPES = ["global", "channel"] as const
+export type CommandScope = (typeof COMMAND_SCOPES)[number]
+
 export interface ParsedCommand {
   name: CommandName
   minutes?: number
+  scope?: CommandScope
 }
 
 export const MAX_MUTE_MINUTES = 7 * 24 * 60
 
 const HELP_WORDS = ["帮助", "帮助一下", "help", "h", "?", "？"]
 const STATUS_WORDS = ["状态", "status"]
-const MONITOR_WORDS = ["监控", "监控列表", "monitor"]
-const TRACK_WORDS = ["追踪", "追踪列表", "track"]
-const CONFIRM_WORDS = ["确认", "确认告警", "confirm"]
+const MONITOR_WORDS = ["监控", "监控列表", "monitor", "monitors"]
+const TRACK_WORDS = ["追踪", "追踪列表", "track", "following", "followings"]
+const CONFIRM_WORDS = ["最近", "最近告警", "确认", "确认告警", "confirm", "ack"]
 const RESUME_WORDS = ["恢复", "解除静默", "取消静默", "resume"]
 const MUTE_WORDS = ["静默", "mute"]
+const CHANNEL_SCOPE_WORDS = [
+  "此通道",
+  "本通道",
+  "这个通道",
+  "当前通道",
+  "此渠道",
+  "本渠道",
+  "这个渠道",
+  "当前渠道",
+  "此机器人",
+  "本机器人",
+]
+
+const CN_DIGITS: Record<string, number> = {
+  零: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+}
+const CN_UNITS: Record<string, number> = { 十: 10, 百: 100 }
+const NUMBER_TOKEN = "(?:\\d+(?:\\.\\d+)?|[零一二两三四五六七八九十百]+)"
 
 function normalize(text: string): string {
-  return text.trim().toLowerCase().replace(/\s+/g, " ")
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/^[!/／]+/, "")
+    .replace(/@[a-z0-9_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+export function parseNumberToken(raw: string): number | null {
+  const token = raw.trim()
+  if (!token) return null
+  if (/^\d+(?:\.\d+)?$/.test(token)) return Number(token)
+  if (token === "半") return 0.5
+  let total = 0
+  let digit: number | null = null
+  for (const ch of token) {
+    if (CN_DIGITS[ch] !== undefined) {
+      digit = CN_DIGITS[ch]
+      continue
+    }
+    const unit = CN_UNITS[ch]
+    if (unit === undefined) return null
+    total += (digit ?? 1) * unit
+    digit = null
+  }
+  if (digit === null) return total > 0 ? total : null
+  return total + digit
+}
+
+function parseScope(text: string): CommandScope {
+  return CHANNEL_SCOPE_WORDS.some((word) => text.includes(word)) ? "channel" : "global"
+}
+
+function capMinutes(minutes: number): number | null {
+  if (!Number.isFinite(minutes)) return null
+  const rounded = Math.round(minutes)
+  return rounded >= 1 ? Math.min(rounded, MAX_MUTE_MINUTES) : null
 }
 
 export function parseMuteMinutes(text: string): number | null {
   const lower = normalize(text)
   if (!MUTE_WORDS.some((w) => lower.startsWith(w))) return null
-  const dayMatch = lower.match(/(\d+(?:\.\d+)?)\s*(天|日|day|days)/)
+
+  const hourAndHalf = lower.match(
+    new RegExp(`(${NUMBER_TOKEN})\\s*(?:个)?\\s*半\\s*(?:小时|钟头|hour|hours)`),
+  )
+  if (hourAndHalf) {
+    const base = parseNumberToken(hourAndHalf[1])
+    return base === null ? null : capMinutes((base + 0.5) * 60)
+  }
+
+  const halfHour = lower.match(/半\s*(?:个)?\s*(?:小时|钟头|hour|hours)/)
+  if (halfHour) return 30
+
+  const halfDay = lower.match(/半\s*(?:个)?\s*(?:天|日|day|days)/)
+  if (halfDay) return capMinutes(720)
+
+  const dayMatch = lower.match(new RegExp(`(${NUMBER_TOKEN})\\s*(天|日|day|days)`))
   if (dayMatch) {
-    const minutes = Math.round(Number(dayMatch[1]) * 1440)
-    return minutes >= 1 ? Math.min(minutes, MAX_MUTE_MINUTES) : null
+    const value = parseNumberToken(dayMatch[1])
+    return value === null ? null : capMinutes(value * 1440)
   }
-  const hourMatch = lower.match(/(\d+(?:\.\d+)?)\s*(小时|点钟|hour|hours|hr|hrs|h)/)
+
+  const hourMatch = lower.match(
+    new RegExp(`(${NUMBER_TOKEN})\\s*(小时|钟头|点钟|hour|hours|hr|hrs|h)`),
+  )
   if (hourMatch) {
-    const minutes = Math.round(Number(hourMatch[1]) * 60)
-    return minutes >= 1 ? Math.min(minutes, MAX_MUTE_MINUTES) : null
+    const value = parseNumberToken(hourMatch[1])
+    return value === null ? null : capMinutes(value * 60)
   }
-  const minuteMatch = lower.match(/(\d+(?:\.\d+)?)\s*(分钟|分|min|mins|minute|minutes|m)/)
+
+  const minuteMatch = lower.match(
+    new RegExp(`(${NUMBER_TOKEN})\\s*(分钟|分|min|mins|minute|minutes|m)`),
+  )
   if (minuteMatch) {
-    const minutes = Math.round(Number(minuteMatch[1]))
-    return minutes >= 1 ? Math.min(minutes, MAX_MUTE_MINUTES) : null
+    const value = parseNumberToken(minuteMatch[1])
+    return value === null ? null : capMinutes(value)
+  }
+
+  const bareMatch = lower.match(new RegExp(`(${NUMBER_TOKEN})\\s*$`))
+  if (bareMatch) {
+    const value = parseNumberToken(bareMatch[1])
+    return value === null ? null : capMinutes(value)
   }
   return null
 }
@@ -45,10 +141,10 @@ export function parseCommand(raw: string): ParsedCommand | null {
   const text = normalize(raw)
   if (!text) return null
 
-  const muteMinutes = parseMuteMinutes(text)
-  if (muteMinutes !== null) return { name: "mute", minutes: muteMinutes }
   if (MUTE_WORDS.some((w) => text.startsWith(w))) {
-    return { name: "mute", minutes: undefined }
+    const command: ParsedCommand = { name: "mute", minutes: parseMuteMinutes(text) ?? undefined }
+    if (parseScope(text) === "channel") command.scope = "channel"
+    return command
   }
 
   if (HELP_WORDS.includes(text)) return { name: "help" }
@@ -57,6 +153,9 @@ export function parseCommand(raw: string): ParsedCommand | null {
   if (TRACK_WORDS.includes(text)) return { name: "track" }
   if (CONFIRM_WORDS.includes(text)) return { name: "confirm" }
   if (RESUME_WORDS.includes(text)) return { name: "resume" }
+  if (RESUME_WORDS.some((w) => text.startsWith(w)) && parseScope(text) === "channel") {
+    return { name: "resume", scope: "channel" }
+  }
   return null
 }
 
@@ -66,7 +165,7 @@ export function commandDisplayName(name: CommandName): string {
     status: "状态",
     monitor: "监控",
     track: "追踪",
-    confirm: "确认",
+    confirm: "最近",
     mute: "静默",
     resume: "恢复",
   }
@@ -80,8 +179,9 @@ export function helpText(): string {
     "状态：监控与追踪概览",
     "监控：监控列表与状态",
     "追踪：追踪列表与最近更新",
-    "确认：确认最近未确认告警",
-    "静默 X：全局静默 X 分钟/小时（如「静默 30 分钟」），到时自动恢复",
+    "最近：查看最近告警并确认最近未确认一条",
+    "静默 X：全局静默 X 分钟或小时，如「静默 30 分钟」「静默半小时」，到时自动恢复",
+    "静默此通道 X：只静默当前通道，如「静默此通道十分钟」，到时自动恢复",
     "恢复：提前解除静默",
   ].join("\n")
 }

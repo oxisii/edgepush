@@ -32,7 +32,7 @@ export function ChannelFormFields({ type, form, channelId }: ChannelFormFieldsPr
             return <WecomAppFields form={form} />
 
         case CHANNEL_TYPES.TELEGRAM:
-            return <TelegramFields form={form} />
+            return <TelegramFields form={form} channelId={channelId} />
             
         case CHANNEL_TYPES.FEISHU:
             return <FeishuFields form={form} />

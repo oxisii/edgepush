@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text, primaryKey } from "drizzle-orm/sqlite-core"
+import { index, integer, sqliteTable, text, primaryKey } from "drizzle-orm/sqlite-core"
 import type { AdapterAccount } from "next-auth/adapters"
 
 
@@ -35,5 +35,23 @@ export const accounts = sqliteTable(
     compoundKey: primaryKey({
       columns: [account.provider, account.providerAccountId],
     }),
-  })
+  }),
+)
+export const userSessions = sqliteTable(
+  "user_session",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    lastActiveAt: integer("last_active_at", { mode: "timestamp_ms" }),
+    userAgent: text("user_agent"),
+    ip: text("ip"),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  },
+  (session) => ({
+    userIdIdx: index("user_session_user_id_idx").on(session.userId),
+  }),
 )

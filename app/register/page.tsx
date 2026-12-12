@@ -3,13 +3,19 @@ import Link from "next/link";
 import { RegisterForm } from "@/components/auth/register-form";
 import { GitHubButton } from "@/components/auth/github-button";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { getDb } from "@/lib/db";
+import { hasAnyUser } from "@/lib/profile-service";
+
+export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: "注册 - OnPush",
   description: "创建新账号",
 };
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  const anyUser = await hasAnyUser(getDb());
+
   return (
     <AuthShell
       title="创建账号"
@@ -24,15 +30,17 @@ export default function RegisterPage() {
     >
       <div className="grid gap-6">
         <RegisterForm />
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t" />
+        {!anyUser ? (
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-kumo-base px-2 text-muted-foreground">或者</span>
+            </div>
           </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-kumo-base px-2 text-muted-foreground">或者</span>
-          </div>
-        </div>
-        <GitHubButton />
+        ) : null}
+        {!anyUser ? <GitHubButton /> : null}
       </div>
     </AuthShell>
   );

@@ -8,6 +8,12 @@ import { users, accounts } from "@/lib/db/schema";
 import { authSchema } from "./validation";
 import { comparePassword } from "./utils";
 import { generateAvatarUrl } from "./avatar";
+import {
+    findGithubBinding,
+    hasAnyUser,
+    resolveGithubSigninDecision,
+    setGithubLogin,
+} from "./profile-service";
 
 export const {
     handlers: { GET, POST },
@@ -20,6 +26,9 @@ export const {
         }),
         session: {
             strategy: "jwt",
+        },
+        pages: {
+            error: "/login",
         },
         providers: [
             GithubProvider({
@@ -69,12 +78,33 @@ export const {
             })
         ],
         callbacks: {
+            async signIn({ user, account, profile }) {
+                if (account?.provider === "github") {
+                    const db = getDb()
+                    const binding = await findGithubBinding(db)
+                    const anyUser = await hasAnyUser(db)
+                    const decision = resolveGithubSigninDecision(
+                        {
+                            anyUser,
+                            boundId: binding?.providerAccountId ?? null,
+                        },
+                        String(account.providerAccountId),
+                    )
+                    if (decision === "deny") return false
+                    if (typeof profile?.login === "string" && profile.login) {
+                        await setGithubLogin(db, profile.login)
+                    }
+                    return true
+                }
+                return true
+            },
             async session({ token, session }) {
                 if (token && session.user) {
                     session.user.id = token.id as string
                     session.user.name = token.name as string
                     session.user.username = token.username as string
                     session.user.image = token.image as string
+                    session.sid = token.sid as string | undefined
                 }
                 return session;
             },
@@ -84,6 +114,7 @@ export const {
                     token.name = user.name || user.username
                     token.username = user.username
                     token.image = user.image || generateAvatarUrl(token.name as string)
+                    token.sid = token.sid ?? crypto.randomUUID()
                 }
                 return token
             },

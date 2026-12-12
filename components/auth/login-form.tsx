@@ -10,7 +10,10 @@ import { useToast } from "@/components/ui/use-toast";
 import { signIn } from "next-auth/react";
 import { GitHubButton } from "./github-button";
 
-export function LoginForm(props: React.HTMLAttributes<HTMLDivElement>) {
+export function LoginForm({
+  showGithub = true,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { showGithub?: boolean }) {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -98,7 +101,7 @@ export function LoginForm(props: React.HTMLAttributes<HTMLDivElement>) {
           </span>
         </div>
       </div>
-      <GitHubButton text="使用 GitHub 登录" />
+      {showGithub ? <GitHubButton text="使用 GitHub 登录" /> : null}
     </div>
   );
 }

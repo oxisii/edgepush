@@ -32,6 +32,7 @@ export const WEEKLY_SOURCE_LABELS: Record<PushSourceType, string> = {
   channel_test: "通道测试",
   digest: "每日摘要",
   weekly_report: "每周报告",
+  command: "渠道指令",
 }
 
 export interface WeeklyReportConfig {

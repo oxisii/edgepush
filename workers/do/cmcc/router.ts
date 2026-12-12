@@ -8,7 +8,7 @@ import {
   isShortConnectPaused,
   nextShortConnectState,
   saveShortConnectState,
-} from "./short-connect"
+} from "../short-connect"
 import { queueSnapshot, sendWithRetryQueue } from "../send-queue"
 import { INBOX_KEY, inboxResponse, pushOutcomeResponse, routeError, routeNotFound } from "../shared"
 

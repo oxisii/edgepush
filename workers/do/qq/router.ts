@@ -11,12 +11,18 @@ import {
   type QqLastInbound,
   type QqRecipient,
 } from "./protocol"
-import { handleWebhookC2c } from "./inbound"
 import { requireRecipient, resolveRecipient } from "./recipients"
 import { INBOX_KEY } from "../shared"
 import { queueSnapshot, sendWithRetryQueue } from "../send-queue"
 import { inboxResponse, pushOutcomeResponse, routeError, routeNotFound } from "../shared"
 import { randomId } from "../cmcc/message-format"
+import {
+  SHORT_CONNECT_DRAIN_WAIT_MS,
+  getShortConnectState,
+  isShortConnectPaused,
+  nextShortConnectState,
+  saveShortConnectState,
+} from "../short-connect"
 
 export const QQ_APP_ID_HEADER = "x-qq-app-id"
 export const QQ_APP_SECRET_HEADER = "x-qq-app-secret"
@@ -36,7 +42,7 @@ export async function handleFetch(host: QqHost, request: Request): Promise<Respo
       return await healthResponse(host)
     }
     if (path === "/connect" && request.method === "POST") {
-      // 按需连接：平时不连网关，这里只为换接收人打开一个 10 分钟绑定窗口
+      // 只为换接收人打开一个 10 分钟绑定窗口
       const window = await host.connection.openBindingWindow()
       return host.json({
         ok: true,
@@ -66,14 +72,8 @@ export async function handleFetch(host: QqHost, request: Request): Promise<Respo
       await host.storage.delete(INBOX_KEY)
       return host.json({ ok: true, count: inbox.length, messages: inbox })
     }
-    if (path === "/api/inbound/webhook" && request.method === "POST") {
-      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-      await handleWebhookC2c(host.connection, {
-        msgId: String(body.msgId ?? ""),
-        from: String(body.from ?? ""),
-        content: String(body.content ?? ""),
-      })
-      return host.json({ ok: true, timestamp: Date.now() })
+    if (path === "/short-connect" && request.method === "POST") {
+      return await handleShortConnect(host)
     }
     if (path === "/push" && request.method === "POST") {
       const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
@@ -94,7 +94,9 @@ async function healthResponse(host: QqHost): Promise<Response> {
   const botInfo = await host.storage.get<QqBotInfo>(BOT_INFO_KEY)
   const queue = await queueSnapshot(host.storage)
   const bindingWindow = host.connection.getBindingWindow()
+  const shortConnect = await getShortConnectState(host.storage)
   return host.json({
+    shortConnect,
     ok: true,
     service: host.serviceName(),
     mode: "on-demand",
@@ -117,6 +119,48 @@ async function healthResponse(host: QqHost): Promise<Response> {
     lastError: host.connection.lastError,
     timestamp: Date.now(),
   })
+}
+
+async function handleShortConnect(host: QqHost): Promise<Response> {
+  const now = Date.now()
+  const state = await getShortConnectState(host.storage)
+  if (isShortConnectPaused(state, now)) {
+    return host.json({
+      ok: false,
+      paused: true,
+      failures: state.failures,
+      pausedUntil: state.pausedUntil,
+      lastError: state.lastError,
+      timestamp: now,
+    })
+  }
+  try {
+    await host.connection.ensureConnected()
+    await new Promise((resolve) => setTimeout(resolve, SHORT_CONNECT_DRAIN_WAIT_MS))
+    const inbox = (await host.storage.get<unknown[]>(INBOX_KEY)) || []
+    await host.storage.delete(INBOX_KEY)
+    if (host.connection.isOpen() && !host.connection.isBindingWindowActive()) {
+      host.connection.close(1000, "short connect done")
+    }
+    const next = nextShortConnectState(state, true, now)
+    await saveShortConnectState(host.storage, next)
+    return host.json({ ok: true, count: inbox.length, messages: inbox, timestamp: now })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const next = nextShortConnectState(state, false, now, message)
+    await saveShortConnectState(host.storage, next)
+    if (host.connection.isOpen() && !host.connection.isBindingWindowActive()) {
+      host.connection.close(1000, "short connect failed")
+    }
+    return host.json({
+      ok: false,
+      paused: next.pausedUntil > now,
+      failures: next.failures,
+      pausedUntil: next.pausedUntil,
+      lastError: next.lastError,
+      timestamp: now,
+    }, 502)
+  }
 }
 
 async function botInfoResponse(host: QqHost): Promise<Response> {

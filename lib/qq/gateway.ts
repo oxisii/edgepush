@@ -21,6 +21,13 @@ export interface QqPendingSend {
   updatedAt: number
 }
 
+export interface QqShortConnectState {
+  failures: number
+  pausedUntil: number
+  lastSuccessAt: number | null
+  lastError: string | null
+}
+
 export interface QqGatewayStatus {
   ok: boolean
   service?: string
@@ -40,6 +47,7 @@ export interface QqGatewayStatus {
     fetchedAt: number
   } | null
   bindingWindow?: { active: boolean; until: number | null; remainingMs: number }
+  shortConnect?: QqShortConnectState
   pendingSends?: number
   retainedSends?: QqPendingSend[]
   lastConnectAt?: number | null

@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { processInboundText } from "@/lib/commands/engine"
 import { flushMutedStash, stashIfMuted } from "@/lib/commands/reply"
-import { parseC2cEvent, verifyQqWebhookSignature } from "@/lib/qq/webhook"
 import { handleFetch } from "@/workers/do/cmcc/router"
+import { handleFetch as qqHandleFetch } from "@/workers/do/qq/router"
 import { INBOX_KEY } from "@/workers/do/shared"
-import { SHORT_CONNECT_STATE_KEY } from "@/workers/do/cmcc/short-connect"
+import { SHORT_CONNECT_STATE_KEY } from "@/workers/do/short-connect"
 import { extractWeixinText } from "@/lib/weixin/poll"
-
-function bytesToHex(bytes: Uint8Array): string {
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")
-}
 
 function settingsDbStub(rows: Record<string, string>, channelRows: any[] = []) {
   const extractKey = (where: any): string => {
@@ -80,50 +76,58 @@ describe("本地模拟：三渠道入站指令与回复", () => {
     expect(replies[0]).toContain("监控")
   })
 
-  it("QQ：webhook 验签 -> C2C 解析 -> 指令执行 -> 被动回复", async () => {
-    const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair
-    const secretHex = bytesToHex(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)))
-    const timestamp = "1765000000"
-    const body = JSON.stringify({
-      op: 0,
-      t: "C2C_MESSAGE_CREATE",
-      d: { id: "m100", content: "帮助", author: { user_openid: "qq_openid_1" } },
+  it("QQ：短连取积压入站 -> 指令执行 -> 只回复绑定接收人", async () => {
+    const storage = memoryStorage({
+      [INBOX_KEY]: [
+        { id: "m1", from: "qq_bound", content: "帮助", timestamp: Date.now(), receivedAt: Date.now() },
+        { id: "m2", from: "qq_stranger", content: "帮助", timestamp: Date.now(), receivedAt: Date.now() },
+      ],
     })
-    const sig = bytesToHex(new Uint8Array(await crypto.subtle.sign("Ed25519", pair.privateKey, new TextEncoder().encode(timestamp + body))))
-    expect(await verifyQqWebhookSignature(secretHex, timestamp, body, sig)).toBe(true)
-    const forged = bytesToHex(new Uint8Array(await crypto.subtle.sign("Ed25519", pair.privateKey, new TextEncoder().encode(timestamp + body + "x"))))
-    expect(await verifyQqWebhookSignature(secretHex, timestamp, body, forged)).toBe(false)
+    let closed = false
+    const connection = {
+      lastError: null as string | null,
+      configured: true,
+      ready: true,
+      isOpen: () => true,
+      isBindingWindowActive: () => false,
+      ensureConnected: async () => {},
+      close: () => {
+        closed = true
+      },
+    }
+    const host: any = {
+      env: {} as CloudflareEnv,
+      storage: storage as unknown as DurableObjectStorage,
+      waitUntil: (p: Promise<unknown>) => void p,
+      connection,
+      serviceName: () => "qq-bot-gateway",
+      json: (data: unknown, status = 200) => new Response(JSON.stringify(data), { status }),
+      errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
+    }
 
-    const c2c = parseC2cEvent(JSON.parse(body))
-    expect(c2c).toEqual({ msgId: "m100", from: "qq_openid_1", content: "帮助" })
+    const res = await qqHandleFetch(host, new Request("https://qq-gateway.internal/short-connect", { method: "POST" }))
+    const data = (await res.json()) as any
+    expect(data.ok).toBe(true)
+    expect(data.messages.length).toBe(2)
+    expect(closed).toBe(true)
+    expect(await storage.get(INBOX_KEY)).toBeUndefined()
 
     const db = settingsDbStub({})
     const replies: string[] = []
-    const outcome = await processInboundText({
-      db,
-      env: {} as CloudflareEnv,
-      channel: { id: "qq1", name: "QQ 机器人", type: "qq" },
-      userId: "u1",
-      senderId: c2c!.from,
-      boundRecipientId: "qq_openid_1",
-      text: c2c!.content,
-      reply: async (t) => void replies.push(t),
-    })
-    expect(outcome.handled && outcome.command).toBe("help")
-    expect(replies[0]).toContain("可用指令")
-
-    const stranger = await processInboundText({
-      db,
-      env: {} as CloudflareEnv,
-      channel: { id: "qq1", name: "QQ 机器人", type: "qq" },
-      userId: "u1",
-      senderId: "qq_stranger",
-      boundRecipientId: "qq_openid_1",
-      text: "帮助",
-      reply: async (t) => void replies.push(t),
-    })
-    expect(stranger.handled).toBe(false)
+    for (const m of data.messages) {
+      await processInboundText({
+        db,
+        env: {} as CloudflareEnv,
+        channel: { id: "qq1", name: "QQ 机器人", type: "qq" },
+        userId: "u1",
+        senderId: m.from,
+        boundRecipientId: "qq_bound",
+        text: m.content,
+        reply: async (t) => void replies.push(t),
+      })
+    }
     expect(replies.length).toBe(1)
+    expect(replies[0]).toContain("可用指令")
   })
 
   it("CMCC：短连取积压指令处理后断开，失败退避停损", async () => {

@@ -40,6 +40,8 @@ interface QqStatus {
   recipient: { id: string; source: string; updatedAt: number | null } | null
   bot: QqBotInfo | null
   bindingWindow: { active: boolean; until: number | null; remainingMs: number }
+  shortConnect: { failures: number; pausedUntil: number; lastSuccessAt: number | null; lastError: string | null }
+  pollIntervalMinutes: number
   pendingSends: number
   retainedSends: Array<{ id: string; to: string; attempts: number; lastError: string | null }>
   lastConnectAt: number | null
@@ -78,6 +80,8 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         recipient: data.recipient ?? null,
         bot: data.bot ?? null,
         bindingWindow: data.bindingWindow ?? { active: false, until: null, remainingMs: 0 },
+        shortConnect: data.shortConnect ?? { failures: 0, pausedUntil: 0, lastSuccessAt: null, lastError: null },
+        pollIntervalMinutes: Number(data.pollIntervalMinutes ?? 5),
         pendingSends: Number(data.pendingSends ?? 0),
         retainedSends: data.retainedSends ?? [],
         lastConnectAt: data.lastConnectAt ?? null,
@@ -208,18 +212,16 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         : "保存渠道后可查询连接状态"
       : status.bindingWindow.active
         ? `绑定窗口内 · 剩余 ${formatRemaining(status.bindingWindow.remainingMs)}（发一条消息即绑定并断开）`
-        : status.ready
-          ? "按需连接 · 在线"
-          : status.connected
-            ? "按需连接 · 连接中"
-            : `未连接（按需，推送走 REST API）· 上次连接 ${formatTime(status.lastConnectAt)}`
+        : status.connected
+          ? "短连中 · 正在收指令"
+          : `短连轮询 · 每 ${status.pollIntervalMinutes} 分钟收一次入站（推送走 REST API）`
 
   return (
     <>
       <div className="flex items-center gap-1 text-sm font-medium">
         QQ 官方机器人（q.qq.com 创建）
         <InfoHint label="说明">
-          走 QQ 官方机器人 API（api.bot.qq.com），不是个人号协议。在 q.qq.com 建机器人时「开发设置 → IP 白名单」请留空，否则 Worker 出口 IP 会被拦截。接收人、入站消息按通道各自保存，互不影响。回调入站：在 q.qq.com 机器人「开发设置 → 事件订阅 → 回调地址」填 https://你的OnPush域名/api/qq/webhook 并开启「单聊消息」事件，填好后用户从 QQ 私聊机器人即可回指令；未配置回调时仍走 WebSocket 网关绑定
+          走 QQ 官方机器人 API（api.bot.qq.com），不是个人号协议。在 q.qq.com 建机器人时「开发设置 → IP 白名单」请留空，否则 Worker 出口 IP 会被拦截。接收人、入站消息按通道各自保存，互不影响。用户私聊机器人发来的消息由系统短连收取：按「系统设置 → 系统任务频率 → QQ 短连」的间隔，默认每 5 分钟短连网关一次，取完积压入站、执行指令后断开，失败按次数退避
         </InfoHint>
       </div>
 
@@ -297,6 +299,17 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
       </div>
       {credentialsFilled && status?.configured && (
         <div className="space-y-1 text-sm text-muted-foreground">
+          <div>
+            短连轮询：
+            <span className="ml-1 font-medium text-foreground">
+              每 {status.pollIntervalMinutes} 分钟一次 · 上次成功 {formatTime(status.shortConnect.lastSuccessAt)}
+            </span>
+            {status.shortConnect.failures > 0 && (
+              <span className="ml-2 text-kumo-text-danger">
+                连续失败 {status.shortConnect.failures} 次，退避至 {formatTime(status.shortConnect.pausedUntil)}
+              </span>
+            )}
+          </div>
           <div>
             默认接收人：
             {boundRecipient ? (

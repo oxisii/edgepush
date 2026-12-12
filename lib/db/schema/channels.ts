@@ -16,9 +16,7 @@ export const channels = sqliteTable("channels", {
   chatId: text("chat_id"),
   config: text("config"),
   status: text("status", { enum: ["active", "inactive"] }).notNull().default("active"),
-  // 事件订阅：JSON 数组（CHANNEL_EVENT_TYPES 子集），空值视为全订阅
   subscribedEvents: text("subscribed_events"),
-  // 静默时段（新加坡时间，可跨午夜）
   silentEnabled: integer("silent_enabled", { mode: "boolean" }).notNull().default(false),
   silentStart: text("silent_start"),
   silentEnd: text("silent_end"),
@@ -202,11 +200,8 @@ export const channelHoldQueue = sqliteTable("channel_hold_queue", {
   id: text("id").primaryKey(),
   channelId: text("channel_id").notNull().references(() => channels.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull(),
-  // 渠道事件类型（CHANNEL_EVENT_TYPES）
   eventType: text("event_type").notNull(),
-  // 完整消息体 JSON
   payload: text("payload").notNull(),
-  // PushSourceMeta JSON
   source: text("source"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => ({

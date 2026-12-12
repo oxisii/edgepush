@@ -173,7 +173,6 @@ function sgtRangeLabel(now: Date): string {
   return `${start} ~ ${end}`
 }
 
-/** 全部数据为空返回 null；无数据项不显示空行 */
 export function buildWeeklyReportMessage(
   stats: WeeklyStats,
   now: Date,
@@ -222,7 +221,6 @@ export interface WeeklyReportTaskResult {
   reason: "disabled" | "no_channels" | "not_due" | "empty" | "ok"
 }
 
-/** 每周报告任务：到点合成一条推到所选渠道；数据全空不推 */
 export async function runWeeklyReportTask(
   db: PushDb,
   now = new Date(),

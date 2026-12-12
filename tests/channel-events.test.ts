@@ -59,7 +59,6 @@ describe("事件订阅过滤", () => {
 })
 
 describe("静默时段（新加坡时间，可跨午夜）", () => {
-  // 2026-12-12 00:30 新加坡 = 2026-12-11 16:30 UTC
   const sgtHalfPastMidnight = new Date("2026-12-11T16:30:00.000Z")
   const sgtNoon = new Date("2026-12-12T04:00:00.000Z")
   const sgtTenPm = new Date("2026-12-12T14:00:00.000Z")
@@ -126,7 +125,6 @@ describe("发送过滤决策", () => {
 })
 
 describe("到点判定（新加坡时间）", () => {
-  // 2026-12-12（周六）09:00 新加坡 = 2026-12-12 01:00 UTC
   const beforeNine = new Date("2026-12-12T00:59:00.000Z")
   const atNine = new Date("2026-12-12T01:00:00.000Z")
   const nextDay = new Date("2026-12-13T01:00:00.000Z")

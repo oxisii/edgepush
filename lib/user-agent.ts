@@ -1,4 +1,4 @@
-export interface ClientInfo {
+interface ClientInfo {
   browser: string | null
   os: string | null
   device: string | null

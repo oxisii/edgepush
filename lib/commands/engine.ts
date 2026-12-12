@@ -28,7 +28,7 @@ import { getAiCommandModel } from "./model"
 import { commandDisplayName, helpText, parseCommand, type ParsedCommand } from "./parser"
 import { isAiCommandEnabled, isRateLimited, getAiCommandPrompt, recordInbound } from "./store"
 
-export interface InboundChannel {
+interface InboundChannel {
   id: string
   name: string
   type: string

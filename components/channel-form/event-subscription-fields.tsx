@@ -16,7 +16,7 @@ import {
 } from "@/lib/channels/events"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
 
-export function parseSubscribedForForm(raw: string | null | undefined): ChannelEventGroup[] {
+function parseSubscribedForForm(raw: string | null | undefined): ChannelEventGroup[] {
   return parseSubscribedEvents(raw) ?? [...CHANNEL_EVENT_GROUPS]
 }
 

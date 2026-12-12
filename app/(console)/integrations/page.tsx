@@ -26,7 +26,7 @@ export default async function IntegrationsPage() {
     <div>
       <PageHeader
         title="Webhook 集成"
-        description="接收 GitHub / Vercel / Stripe / Sentry 事件并映射为推送。GitHub 与 Stripe 校验签名，Sentry 用 URL token，Vercel 用 Bearer token。"
+        description="接收 GitHub / Vercel / Stripe / Sentry 事件并映射为推送"
       />
       <IntegrationsManager
         initial={list}

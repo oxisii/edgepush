@@ -9,7 +9,7 @@ import {
 import { buildSystemPrompt, emptyAiCommandContext, type AiCommandContext } from "./context"
 import { AI_COMMAND_DEFAULT_MODEL } from "./model"
 
-export const AI_MIN_CONFIDENCE = 0.7
+const AI_MIN_CONFIDENCE = 0.7
 
 export interface AiLike {
   run(model: string, input: unknown): Promise<unknown>
@@ -22,12 +22,12 @@ const aiOutputSchema = z.object({
   confidence: z.number().min(0).max(1),
 })
 
-export type AiClassifyResult =
+type AiClassifyResult =
   | { kind: "command"; command: ParsedCommand }
   | { kind: "no_match" }
   | { kind: "error" }
 
-export interface AiClassifyOptions {
+interface AiClassifyOptions {
   now?: Date
   context?: AiCommandContext
   customPrompt?: string | null

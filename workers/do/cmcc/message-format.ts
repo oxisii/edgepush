@@ -11,7 +11,7 @@ export const AUTH_TIMEOUT_MS = 10_000
 // 按需连接：发完后空闲这么久自动断开
 export const IDLE_DISCONNECT_MS = 25_000
 
-export interface InboundMessage {
+interface InboundMessage {
   id: unknown
   type: "text" | "media"
   from: string

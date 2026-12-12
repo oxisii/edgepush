@@ -8,7 +8,7 @@ import {
 import type { PushDb } from "@/lib/push"
 import { generateId } from "@/lib/utils"
 
-export const PUSH_HISTORY_RETENTION_KEY = "push_history_retention_days"
+const PUSH_HISTORY_RETENTION_KEY = "push_history_retention_days"
 export const DEFAULT_RETENTION_DAYS = 30
 export const SUMMARY_LENGTH = 100
 
@@ -20,7 +20,7 @@ export interface PushSourceMeta {
   userAgent?: string | null
 }
 
-export interface PushHistoryChannelResult {
+interface PushHistoryChannelResult {
   channelId: string
   channelName: string
   ok: boolean
@@ -151,7 +151,7 @@ export async function cleanupExpiredPushHistory(
   return typeof meta.changes === "number" ? meta.changes : 0
 }
 
-export interface PushHistoryFilters {
+interface PushHistoryFilters {
   sourceType?: PushSourceType
   channel?: string
   ok?: boolean

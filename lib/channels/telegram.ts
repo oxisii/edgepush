@@ -1,5 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
-import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
+import { postChannelJson } from "./shared"
+import { validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface TelegramMessage {
   chat_id: string
@@ -64,24 +65,17 @@ export class TelegramChannel extends BaseChannel {
 
     const apiUrl = `https://api.telegram.org/bot${botToken}/sendMessage`
     validateOutboundPlatformUrl("telegram", apiUrl)
-    const response = await outboundFetch(
+    const response = await postChannelJson(
       apiUrl,
       {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...message,
-          chat_id: chatId,
-        }),
+        ...message,
+        chat_id: chatId,
+      },
+      async (res) => {
+        const data = await res.json() as { description: string }
+        return `Telegram 消息推送失败: ${data.description}`
       }
     )
-
-    if (!response.ok) {
-      const data = await response.json() as { description: string }
-      throw new Error(`Telegram 消息推送失败: ${data.description}`)
-    }
 
     return response
   }

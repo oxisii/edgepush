@@ -1,7 +1,26 @@
 import type { SendMessageOptions } from "./base"
+import { outboundFetch } from "@/lib/outbound"
 
 export const MAX_TEXT = 4000
 export const MESSAGE_EMPTY = "消息内容不能为空"
+
+export async function postChannelJson(
+  url: string,
+  body: unknown,
+  failWith: (response: Response) => Promise<string>,
+): Promise<Response> {
+  const response = await outboundFetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    throw new Error(await failWith(response))
+  }
+  return response
+}
 
 export function requireWebhook(
   options: SendMessageOptions,

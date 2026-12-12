@@ -5,7 +5,7 @@ import { sendToChannels, type PushDb } from "@/lib/push"
 import { isInSilentPeriod, CHANNEL_EVENT_LABELS, type ChannelEventType } from "@/lib/channels/events"
 import { getTimezone } from "@/lib/timezone"
 
-export interface HeldMessage {
+interface HeldMessage {
   eventType: string
   payload: string
   source: string | null

@@ -8,7 +8,7 @@ interface CronField {
   restricted: boolean
 }
 
-export interface ParsedCron {
+interface ParsedCron {
   minute: CronField
   hour: CronField
   dom: CronField
@@ -55,7 +55,7 @@ function parseField(expr: string, min: number, max: number, dowMap?: Record<numb
   return { values, restricted }
 }
 
-export function parseCron(expr: string): ParsedCron {
+function parseCron(expr: string): ParsedCron {
   const fields = expr.trim().split(/\s+/)
   if (fields.length !== 5) {
     throw new Error(`cron 表达式必须为 5 段: ${expr}`)
@@ -69,7 +69,7 @@ export function parseCron(expr: string): ParsedCron {
   }
 }
 
-export function cronMatches(parsed: ParsedCron, date: Date): boolean {
+function cronMatches(parsed: ParsedCron, date: Date): boolean {
   const minute = date.getUTCMinutes()
   const hour = date.getUTCHours()
   const dom = date.getUTCDate()

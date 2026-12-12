@@ -33,6 +33,7 @@ import { TablePanel } from "@/components/shell/table-panel"
 import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
 import type { Integration } from "@/lib/db/schema/integrations"
+import { EmptyPanel } from "@/components/shell/empty-screen"
 
 interface Target {
   id: string
@@ -159,12 +160,10 @@ export function IntegrationsManager({
   return (
     <div>
       <PageToolbar
-        actions={<ToolbarButton onClick={openCreate}>新建集成</ToolbarButton>}
+        actions={<ToolbarButton onClick={openCreate}>新建</ToolbarButton>}
       />
       {list.length === 0 ? (
-        <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
-          还没有 Webhook 集成
-        </div>
+        <EmptyPanel text="还没有 Webhook 集成" />
       ) : (
         <TablePanel minWidthClass="lg:min-w-[900px]" tableClassName="table-fixed">
           <TableHeader>
@@ -229,7 +228,7 @@ export function IntegrationsManager({
           <DialogHeader>
             <DialogTitle>{editing ? "编辑集成" : "新建集成"}</DialogTitle>
             <DialogDescription>
-              事件会归一化成 body 推送到目标（模板占位符 ${"${body.title}"}、${"${body.body}"}、${"${body.event}"} 等）。留空消息模板时按目标推送接口自身规则渲染。
+              事件会归一化成 body 推送到目标（模板占位符 ${"${body.title}"}、${"${body.body}"}、${"${body.event}"} 等），留空消息模板时按目标推送接口自身规则渲染
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">

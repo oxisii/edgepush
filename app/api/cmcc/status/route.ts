@@ -1,7 +1,6 @@
 import { getCmccGatewayStatus, isCmccKeyConfigured } from "@/lib/cmcc/gateway"
 import { requireChannelUser } from "@/lib/api-auth"
-import { loadOwnedChannel } from "@/lib/db/queries"
-import { getDb } from "@/lib/db"
+import { loadRequestChannel } from "@/lib/db/queries"
 import { errorText } from "@/lib/utils"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -10,13 +9,7 @@ export async function GET(request: NextRequest) {
     const userId = await requireChannelUser()
     if (userId instanceof NextResponse) return userId
 
-    const channelId = String(request.nextUrl.searchParams.get("channelId") || "").trim()
-    if (!channelId) {
-      return NextResponse.json({ ok: false, error: "channel_id_missing" }, { status: 400 })
-    }
-
-    const db = await getDb()
-    const channel = await loadOwnedChannel(db, channelId, userId)
+    const channel = await loadRequestChannel(request, userId)
     if (channel instanceof NextResponse) return channel
 
     const apiKey = String(channel.secret || "").trim()
@@ -35,7 +28,7 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const status = await getCmccGatewayStatus(channelId, apiKey)
+    const status = await getCmccGatewayStatus(channel.id, apiKey)
     return NextResponse.json({ ...status, configured: true })
   } catch (error) {
     console.error("[CMCC_STATUS]", error)

@@ -1,6 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
-import { requireWebhook } from "./shared"
-import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
+import { postChannelJson, requireWebhook } from "./shared"
+import { validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface WecomMessage {
   msgtype: "text" | "markdown"
@@ -69,18 +69,10 @@ export class WecomChannel extends BaseChannel {
 
     console.log('sendWecomMessage message:', message)
 
-    const response = await outboundFetch(webhook, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(message),
+    const response = await postChannelJson(webhook, message, async (res) => {
+      const data = await res.json() as { errmsg: string }
+      return `企业微信机器人消息推送失败: ${data.errmsg}`
     })
-
-    if (!response.ok) {
-      const data = await response.json() as { errmsg: string }
-      throw new Error(`企业微信机器人消息推送失败: ${data.errmsg}`)
-    }
 
     return response
   }

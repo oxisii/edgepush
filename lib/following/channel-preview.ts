@@ -1,6 +1,6 @@
 export const CHANNEL_PREVIEW_LIMIT = 2
 
-export interface ChannelPreview<T> {
+interface ChannelPreview<T> {
   shown: T[]
   hidden: T[]
 }

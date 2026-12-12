@@ -7,7 +7,7 @@ import { syncTelegramChatMenu } from "./menu"
 
 type ChannelRow = typeof channels.$inferSelect
 
-export interface TelegramChat {
+interface TelegramChat {
   id: number | string
   type?: string
 }
@@ -25,7 +25,7 @@ export interface TelegramUpdate {
   edited_message?: TelegramMessage
 }
 
-export interface TelegramInboundText {
+interface TelegramInboundText {
   chatId: string
   fromId: string
   chatType: string | null

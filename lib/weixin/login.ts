@@ -22,7 +22,7 @@ type TicketPayload = {
   exp: number
 }
 
-export type WeixinQrPollResult =
+type WeixinQrPollResult =
   | { status: "redirect"; baseUrl: string }
   | {
       status: "confirmed"

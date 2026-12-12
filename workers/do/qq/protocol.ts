@@ -34,7 +34,7 @@ export interface QqBindingWindow {
   until: number
 }
 
-export interface GatewayFrame {
+interface GatewayFrame {
   op: number
   s: number | null
   t: string | null
@@ -94,14 +94,6 @@ export interface QqRecipient {
   updatedAt: number | null
   messageId?: string
   lastContent?: string
-}
-
-export interface QqInboundMessage {
-  id: string
-  from: string
-  content: string
-  timestamp: number
-  receivedAt: number
 }
 
 export interface QqLastInbound {

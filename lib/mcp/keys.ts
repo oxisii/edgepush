@@ -8,7 +8,7 @@ import { generateId } from "@/lib/utils"
 const keyAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 const genKeyBody = customAlphabet(keyAlphabet, 40)
 
-export function generateMcpKey(): string {
+function generateMcpKey(): string {
   return `opm_${genKeyBody()}`
 }
 

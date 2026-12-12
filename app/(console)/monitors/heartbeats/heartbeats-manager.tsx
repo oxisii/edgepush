@@ -33,6 +33,7 @@ import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
 import { formatDate } from "@/lib/utils"
 import type { Heartbeat } from "@/lib/db/schema/monitors"
+import { EmptyPanel } from "@/components/shell/empty-screen"
 
 interface Target {
   id: string
@@ -122,12 +123,10 @@ export function HeartbeatsManager({
   return (
     <div>
       <PageToolbar
-        actions={<ToolbarButton onClick={openCreate}>新建心跳</ToolbarButton>}
+        actions={<ToolbarButton onClick={openCreate}>新建</ToolbarButton>}
       />
       {list.length === 0 ? (
-        <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
-          还没有心跳监控
-        </div>
+        <EmptyPanel text="还没有心跳监控" />
       ) : (
         <TablePanel minWidthClass="lg:min-w-[840px]" tableClassName="table-fixed">
           <TableHeader>
@@ -179,7 +178,7 @@ export function HeartbeatsManager({
           <DialogHeader>
             <DialogTitle>{editing ? "编辑心跳" : "新建心跳"}</DialogTitle>
             <DialogDescription>
-              到点未收到 GET /hb/:id 打卡即推送一次（挂着期间不重复推）。
+              到点未收到 GET /hb/:id 打卡即推送一次（挂着期间不重复推）
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">

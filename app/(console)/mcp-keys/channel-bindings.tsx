@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { TIER_LABELS } from "./mcp-keys-table"
 import {
   TableHeader,
   TableBody,
@@ -24,11 +25,6 @@ export interface ChannelBindingItem {
   tier: string | null
   keyEnabled: boolean
   createdAt: string
-}
-
-const TIER_LABELS: Record<string, string> = {
-  full: "全部（full）",
-  push: "推送（push）",
 }
 
 export function ChannelBindings({ initial }: { initial: ChannelBindingItem[] }) {

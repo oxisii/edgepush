@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { requireUser } from "@/lib/api-auth"
+import { loadRequestChannel } from "@/lib/db/queries"
 import { CHANNEL_TYPES } from "@/lib/channels"
 import { getDb } from "@/lib/db"
-import { loadOwnedChannel } from "@/lib/db/queries"
 import { channels } from "@/lib/db/schema/channels"
 import { errorText } from "@/lib/utils"
 import { NO_STORE_HEADERS } from "@/lib/no-store"
@@ -18,15 +18,11 @@ export async function POST(request: Request) {
   const userId = await requireUser()
   if (userId instanceof NextResponse) return userId
 
-  const body = (await request.json().catch(() => ({}))) as { channelId?: string }
-  const channelId = String(body.channelId || "").trim()
-  if (!channelId) {
-    return NextResponse.json({ ok: false, error: "channel_id_missing" }, { status: 400 })
-  }
+  const channel = await loadRequestChannel(request, userId, { fromBody: true, type: CHANNEL_TYPES.TELEGRAM })
+  if (channel instanceof NextResponse) return channel
 
   const db = getDb()
-  const channel = await loadOwnedChannel(db, channelId, userId, CHANNEL_TYPES.TELEGRAM)
-  if (channel instanceof NextResponse) return channel
+  const channelId = channel.id
 
   const botToken = String(channel.botToken || "").trim()
   if (!botToken) {

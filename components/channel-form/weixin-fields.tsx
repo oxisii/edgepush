@@ -97,7 +97,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
           form.setValue("webhook", data.account.webhook, { shouldValidate: true })
           form.setValue("chatId", data.account.chatId, { shouldValidate: true })
           form.setValue("config", data.account.config)
-          toast({ title: "已连接微信", description: "请保存通知渠道。收件人需先给这个微信发一条消息，才能开始推送" })
+          toast({ title: "已连接微信", description: "请保存通知渠道；收件人需先发一条消息才能推送" })
           return
         }
         if (data.status === "expired" || data.status === "binded_redirect" || data.status === "verify_code_blocked") {

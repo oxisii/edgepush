@@ -1,6 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
-import { requireWebhook } from "./shared"
-import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
+import { postChannelJson, requireWebhook } from "./shared"
+import { validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface DiscordMessage {
   content: string
@@ -31,18 +31,10 @@ export class DiscordChannel extends BaseChannel {
 
     console.log('sendDiscordMessage message:', message)
 
-    const response = await outboundFetch(webhook, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(message),
+    const response = await postChannelJson(webhook, message, async (res) => {
+      const text = await res.text()
+      return `Discord 消息推送失败: ${text}`
     })
-
-    if (!response.ok) {
-      const text = await response.text()
-      throw new Error(`Discord 消息推送失败: ${text}`)
-    }
 
     return response
   }

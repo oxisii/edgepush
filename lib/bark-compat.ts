@@ -3,13 +3,13 @@ import { endpoints } from "@/lib/db/schema/endpoints"
 import { sendToEndpoint, type PushDb, type PushResult } from "@/lib/push"
 import { allowPushEntry } from "@/lib/rate-limit"
 
-export interface BarkPayloadInput {
+interface BarkPayloadInput {
   title?: string
   body?: string
   params?: Record<string, any>
 }
 
-export type BarkPayloadResult =
+type BarkPayloadResult =
   | { ok: true; payload: Record<string, any> }
   | { ok: false; message: string }
 

@@ -54,7 +54,7 @@ const writeWranglerConfig = (config: WranglerConfig) => {
   fs.writeFileSync(wranglerConfigPath, JSON.stringify(config, null, 2) + '\n');
 };
 
-export const setupWranglerConfig = () => {
+const setupWranglerConfig = () => {
   const wranglerExamplePath = path.resolve('wrangler.example.jsonc');
   const wranglerConfig = JSON.parse(fs.readFileSync(wranglerExamplePath, 'utf-8')) as WranglerConfig;
   wranglerConfig.name = projectName;
@@ -109,7 +109,7 @@ const applyMigrations = () => {
   run(`${wrangler} d1 migrations apply "${dbName}" --remote`);
 };
 
-export const writeEnvFile = () => {
+const writeEnvFile = () => {
   const envFilePath = path.resolve('.env');
   const envVariables = [
     `AUTH_SECRET=${process.env.AUTH_SECRET ?? ''}`,

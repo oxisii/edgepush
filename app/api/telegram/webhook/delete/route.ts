@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server"
 import { requireUser } from "@/lib/api-auth"
+import { loadRequestChannel } from "@/lib/db/queries"
 import { CHANNEL_TYPES } from "@/lib/channels"
-import { getDb } from "@/lib/db"
-import { loadOwnedChannel } from "@/lib/db/queries"
 import { errorText } from "@/lib/utils"
 import { deleteTelegramWebhook, getTelegramWebhookInfo } from "@/lib/telegram/api"
 
@@ -10,14 +9,7 @@ export async function POST(request: Request) {
   const userId = await requireUser()
   if (userId instanceof NextResponse) return userId
 
-  const body = (await request.json().catch(() => ({}))) as { channelId?: string }
-  const channelId = String(body.channelId || "").trim()
-  if (!channelId) {
-    return NextResponse.json({ ok: false, error: "channel_id_missing" }, { status: 400 })
-  }
-
-  const db = getDb()
-  const channel = await loadOwnedChannel(db, channelId, userId, CHANNEL_TYPES.TELEGRAM)
+  const channel = await loadRequestChannel(request, userId, { fromBody: true, type: CHANNEL_TYPES.TELEGRAM })
   if (channel instanceof NextResponse) return channel
 
   const botToken = String(channel.botToken || "").trim()

@@ -8,8 +8,8 @@
 // - 机器人详情：GET /users/@me -> User {id, username, avatar, ...}
 // - 加好友分享链接：POST /v2/generate_url_link -> {data: {url}}（url 内含 robot_appid 与 robot_uin）
 
-export const QQ_DEFAULT_TOKEN_URL = "https://api.bot.qq.com/app/getAppAccessToken"
-export const QQ_DEFAULT_API_BASE = "https://api.bot.qq.com"
+const QQ_DEFAULT_TOKEN_URL = "https://api.bot.qq.com/app/getAppAccessToken"
+const QQ_DEFAULT_API_BASE = "https://api.bot.qq.com"
 
 // 纯文本单条上限（官方文档 2000-4000 字量级，超长拆条）
 export const QQ_MAX_TEXT_LENGTH = 4000
@@ -64,7 +64,7 @@ function toErrorPayload(body: Record<string, unknown>, status: number): QqApiErr
   return new QqApiError(`QQ API ${message} (code=${code ?? "-"}, HTTP ${status})`, status, code)
 }
 
-export interface QqAccessToken {
+interface QqAccessToken {
   accessToken: string
   expiresIn: number
   expiresAt: number
@@ -131,7 +131,7 @@ export async function getGatewayUrl(
   return url
 }
 
-export interface QqBotMe {
+interface QqBotMe {
   id: string
   username: string
   avatar: string

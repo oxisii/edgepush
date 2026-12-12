@@ -8,7 +8,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 
-export const THEME_KEY = "onpush-mode"
+const THEME_KEY = "onpush-mode"
 
 export type ThemeChoice = "light" | "dark" | "system"
 
@@ -45,7 +45,7 @@ export function paintTheme(choice: ThemeChoice) {
   document.documentElement.setAttribute("data-mode-choice", next)
 }
 
-export function applyTheme(choice: ThemeChoice) {
+function applyTheme(choice: ThemeChoice) {
   const next = isThemeChoice(choice) ? choice : "light"
   paintTheme(next)
   try {
@@ -74,7 +74,7 @@ export function ThemeSync() {
   return null
 }
 
-export function useThemeChoice() {
+function useThemeChoice() {
   const [choice, setChoice] = useState<ThemeChoice>("light")
   useEffect(() => {
     const sync = () => setChoice(readThemeChoice())

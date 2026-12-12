@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db"
 import { getStatusPageData } from "@/lib/monitors/status"
 import { Logo } from "@/components/brand/logo"
 import { TablePanel } from "@/components/shell/table-panel"
+import { EmptyPanel } from "@/components/shell/empty-screen"
 import { TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
 import { formatDate } from "@/lib/utils"
 import { getTimezone } from "@/lib/timezone"
@@ -56,7 +57,7 @@ export default async function StatusPage() {
               服务状态
             </h1>
             <p className="max-w-2xl break-words text-sm leading-6 text-muted-foreground">
-              实时监控状态、24 小时 / 30 天可用率与故障记录。
+              实时监控状态、24 小时 / 30 天可用率与故障记录
             </p>
           </div>
           <span
@@ -77,9 +78,7 @@ export default async function StatusPage() {
         </div>
 
         {data.monitors.length === 0 ? (
-          <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
-            暂无启用的监控
-          </div>
+          <EmptyPanel text="暂无启用的监控" />
         ) : (
           <TablePanel minWidthClass="lg:min-w-[760px]" className="mb-6">
             <TableHeader>
@@ -143,9 +142,7 @@ export default async function StatusPage() {
 
         <h2 className="kumo-title-section mb-3">故障记录（30 天内）</h2>
         {data.incidents.length === 0 ? (
-          <div className="kumo-panel flex min-h-[120px] items-center justify-center px-4 py-8 text-sm text-muted-foreground">
-            近 30 天无故障记录
-          </div>
+          <EmptyPanel className="min-h-[120px] py-8" text="近 30 天无故障记录" />
         ) : (
           <TablePanel minWidthClass="lg:min-w-[680px]">
             <TableHeader>

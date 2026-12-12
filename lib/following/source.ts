@@ -16,7 +16,7 @@ import { buildRsshubUrl, rsshubRoute } from "./rsshub"
 import { RSSHUB_NOT_CONFIGURED_MESSAGE, type RsshubConfig } from "./rsshub-config"
 import type { FollowingType, RssHubTarget } from "@/lib/db/schema/followings"
 
-export interface FollowingSourceInput {
+interface FollowingSourceInput {
   type: FollowingType
   source: string
   /** type=rsshub 时必填：telegram / youtube */
@@ -90,7 +90,7 @@ export async function computeFollowingSource(input: FollowingSourceInput): Promi
   }
 }
 
-export interface InitialFetchResult {
+interface InitialFetchResult {
   feedTitle: string
   items: FeedItem[]
 }

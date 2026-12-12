@@ -58,7 +58,7 @@ export const insertEndpointSchema = createInsertSchema(endpoints).extend({
 })
 
 export type Endpoint = typeof endpoints.$inferSelect
-export type EndpointChannelSummary = {
+type EndpointChannelSummary = {
   id: string
   name: string
   type: string

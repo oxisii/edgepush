@@ -7,7 +7,7 @@ import {
   type RsshubSourceCategory,
 } from "@/lib/following/rsshub-sources"
 
-export const RSSHUB_FORM_TYPES = RSSHUB_TARGETS
+const RSSHUB_FORM_TYPES = RSSHUB_TARGETS
 
 export const CATEGORY_FORM_PREFIX = "cat:"
 
@@ -34,11 +34,11 @@ export function defaultFieldValues(target: RssHubTarget): string[] {
   return (def?.fields ?? []).map((f) => f.options?.[0]?.value ?? "")
 }
 
-export function emptyFollowingForm(): FollowingFormState {
+function emptyFollowingForm(): FollowingFormState {
   return { name: "", type: "github", source: "", channelIds: [], notify: true, includePrerelease: false }
 }
 
-export interface FollowingFormSeed {
+interface FollowingFormSeed {
   form: FollowingFormState
   category: RsshubSourceCategory | ""
   fieldValues: string[]

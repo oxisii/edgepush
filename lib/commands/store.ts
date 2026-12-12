@@ -2,12 +2,12 @@ import { eq } from "drizzle-orm"
 import { appSettings } from "@/lib/db/schema/push-history"
 import type { PushDb } from "@/lib/push"
 
-export const AI_COMMAND_ENABLED_KEY = "ai_command_enabled"
+const AI_COMMAND_ENABLED_KEY = "ai_command_enabled"
 export const AI_COMMAND_PROMPT_KEY = "ai_command_prompt"
 export const MUTE_UNTIL_KEY = "command_mute_until"
 export const MUTE_STASH_KEY = "command_mute_stash"
 export const CHANNEL_MUTE_KEY = "command_channel_mute"
-export const CONFIRMED_INCIDENTS_KEY = "command_confirmed_incidents"
+const CONFIRMED_INCIDENTS_KEY = "command_confirmed_incidents"
 export const LAST_INBOUND_KEY = "command_last_inbound"
 
 export const INBOUND_THROTTLE_MS = 60_000
@@ -15,10 +15,10 @@ export const MAX_INBOUND_CHANNELS = 50
 
 export const MAX_STASHED_PUSHES = 20
 export const MAX_AI_CUSTOM_PROMPT = 500
-export const RATE_LIMIT_WINDOW_MS = 60_000
-export const RATE_LIMIT_MAX = 6
+const RATE_LIMIT_WINDOW_MS = 60_000
+const RATE_LIMIT_MAX = 6
 
-export function rateLimitKey(channelId: string): string {
+function rateLimitKey(channelId: string): string {
   return `command_rl.${channelId}`
 }
 
@@ -218,7 +218,7 @@ export async function markIncidentsConfirmed(db: PushDb, ids: string[], now = ne
   await writeSetting(db, CONFIRMED_INCIDENTS_KEY, JSON.stringify(confirmed))
 }
 
-export interface LastInboundEntry {
+interface LastInboundEntry {
   at: string
   from: string
 }

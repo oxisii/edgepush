@@ -26,7 +26,7 @@ export default async function HeartbeatsPage() {
     <div>
       <PageHeader
         title="心跳监控"
-        description="cron/备份等任务按 cron 表达式到点请求打卡地址，到点未打卡则推送一次。打卡地址：GET /hb/:id 或 /api/heartbeat/:id。"
+        description="任务按 cron 表达式到点打卡，未打卡则推送一次。打卡地址：GET /hb/:id 或 /api/heartbeat/:id"
       />
       <HeartbeatsManager
         initial={list}

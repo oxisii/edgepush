@@ -13,7 +13,7 @@ export interface RsshubConfig {
   accessKey: string | null
 }
 
-export interface RsshubEnvLike {
+interface RsshubEnvLike {
   RSSHUB_BASE_URL?: string
   RSSHUB_ACCESS_KEY?: string
 }

@@ -7,11 +7,11 @@ import { sendToChannels, type PushDb } from "@/lib/push"
 import { isWeeklyTimeDue, isValidHHMM, parseHHMM, zoneDateKey } from "@/lib/channels/events"
 import { addLocalDaysUtc, getTimezone, zoneParts } from "@/lib/timezone"
 
-export const WEEKLY_REPORT_ENABLED_KEY = "weekly_report_enabled"
-export const WEEKLY_REPORT_WEEKDAY_KEY = "weekly_report_weekday"
-export const WEEKLY_REPORT_TIME_KEY = "weekly_report_time"
-export const WEEKLY_REPORT_CHANNELS_KEY = "weekly_report_channels"
-export const WEEKLY_REPORT_LAST_DATE_KEY = "weekly_report_last_date"
+const WEEKLY_REPORT_ENABLED_KEY = "weekly_report_enabled"
+const WEEKLY_REPORT_WEEKDAY_KEY = "weekly_report_weekday"
+const WEEKLY_REPORT_TIME_KEY = "weekly_report_time"
+const WEEKLY_REPORT_CHANNELS_KEY = "weekly_report_channels"
+const WEEKLY_REPORT_LAST_DATE_KEY = "weekly_report_last_date"
 
 export const DEFAULT_WEEKLY_REPORT: {
   enabled: boolean
@@ -220,7 +220,7 @@ export function buildWeeklyReportMessage(
   }
 }
 
-export interface WeeklyReportTaskResult {
+interface WeeklyReportTaskResult {
   sent: boolean
   reason: "disabled" | "no_channels" | "not_due" | "empty" | "ok"
 }

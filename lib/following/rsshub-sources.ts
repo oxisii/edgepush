@@ -8,7 +8,7 @@ import type { RssHubTarget } from "@/lib/db/schema/followings"
 
 export type RsshubSourceCategory = "app-update" | "weather" | "news"
 
-export interface RsshubSourceCategoryDef {
+interface RsshubSourceCategoryDef {
   key: RsshubSourceCategory
   label: string
 }
@@ -19,12 +19,12 @@ export const RSSHUB_SOURCE_CATEGORIES: RsshubSourceCategoryDef[] = [
   { key: "news", label: "新闻" },
 ]
 
-export interface RsshubFieldOption {
+interface RsshubFieldOption {
   value: string
   label: string
 }
 
-export interface RsshubFieldDef {
+interface RsshubFieldDef {
   key: string
   label: string
   placeholder?: string

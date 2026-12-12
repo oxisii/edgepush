@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm"
 import { monitors, type Monitor } from "@/lib/db/schema/monitors"
 import type { PushDb } from "@/lib/push"
 import { iso, notify } from "./notify"
+import { withResponseTimeout } from "./checks"
 
 const EXPIRY_CHECK_INTERVAL_MS = 24 * 60 * 60_000
 const EXPIRY_WARN_DAYS = 30
@@ -61,15 +62,14 @@ export async function checkMonitorExpiry(db: PushDb, monitor: Monitor, now: Date
 }
 
 /** 证书到期（天），失败返回 null。优先 crt.sh JSON。 */
-export async function fetchCertExpiryDays(hostname: string): Promise<number | null> {
+async function fetchCertExpiryDays(hostname: string): Promise<number | null> {
   try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 10000)
-    const response = await fetch(
-      `https://crt.sh/?q=${encodeURIComponent(hostname)}&output=json`,
-      { headers: { accept: "application/json" }, signal: controller.signal },
+    const response = await withResponseTimeout(10000, (signal) =>
+      fetch(
+        `https://crt.sh/?q=${encodeURIComponent(hostname)}&output=json`,
+        { headers: { accept: "application/json" }, signal },
+      ),
     )
-    clearTimeout(timer)
     if (!response.ok) return null
     const certs = (await response.json()) as any[]
     if (!Array.isArray(certs) || certs.length === 0) return null
@@ -90,17 +90,16 @@ export async function fetchCertExpiryDays(hostname: string): Promise<number | nu
 }
 
 /** 域名到期（天），失败返回 null。走 RDAP（rdap.org）。 */
-export async function fetchDomainExpiryDays(hostname: string): Promise<number | null> {
+async function fetchDomainExpiryDays(hostname: string): Promise<number | null> {
   try {
     const domain = hostname.replace(/^\*\./, "").split(".").slice(-2).join(".")
     if (!domain.includes(".")) return null
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 10000)
-    const response = await fetch(`https://rdap.org/domain/${encodeURIComponent(domain)}`, {
-      headers: { accept: "application/rdap+json, application/json" },
-      signal: controller.signal,
-    })
-    clearTimeout(timer)
+    const response = await withResponseTimeout(10000, (signal) =>
+      fetch(`https://rdap.org/domain/${encodeURIComponent(domain)}`, {
+        headers: { accept: "application/rdap+json, application/json" },
+        signal,
+      }),
+    )
     if (!response.ok) return null
     const data = (await response.json()) as any
     const expiration = Array.isArray(data?.events)

@@ -37,7 +37,7 @@ export const UNBOUND_TELEGRAM_MENU: TelegramCommandEntry[] = [
   { command: "help", description: "查看全部指令" },
 ]
 
-export type TelegramMenuAccess = "owner" | "unbound" | McpKeyTier
+type TelegramMenuAccess = "owner" | "unbound" | McpKeyTier
 
 export function telegramMenuFor(access: TelegramMenuAccess): TelegramCommandEntry[] {
   if (access === "unbound") return UNBOUND_TELEGRAM_MENU
@@ -52,9 +52,9 @@ export function telegramChatScope(chatId: string): TelegramCommandScope {
 export const MENU_ACCESS_KEY = "telegram_menu_access"
 export const MAX_MENU_ACCESS_CHATS = 100
 
-export type MenuAccessMap = Record<string, { access: string; at: string }>
+type MenuAccessMap = Record<string, { access: string; at: string }>
 
-export function menuAccessChatKey(channelId: string, chatId: string): string {
+function menuAccessChatKey(channelId: string, chatId: string): string {
   return `${channelId}:${chatId}`
 }
 

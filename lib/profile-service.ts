@@ -12,7 +12,7 @@ export const DISPLAY_NAME_MAX = 30
 
 export type ProfileUser = typeof users.$inferSelect
 
-export type ProfileResult = { ok: true } | { ok: false; error: string }
+type ProfileResult = { ok: true } | { ok: false; error: string }
 
 export async function findGithubBinding(db: PushDb) {
   return db.query.accounts.findFirst({
@@ -182,10 +182,4 @@ export async function saveGithubBinding(
   if (Object.keys(patch).length > 0) {
     await db.update(users).set(patch).where(eq(users.id, user.id))
   }
-}
-
-export async function findBoundGithubAccount(db: PushDb, userId: string) {
-  return db.query.accounts.findFirst({
-    where: and(eq(accounts.provider, GITHUB_PROVIDER), eq(accounts.userId, userId)),
-  })
 }

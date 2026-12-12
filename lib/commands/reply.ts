@@ -139,7 +139,7 @@ export async function flushMutedStash(db: PushDb): Promise<number> {
   return stash.length
 }
 
-export async function resumeExpiredChannelMutes(
+async function resumeExpiredChannelMutes(
   db: PushDb,
   env: CloudflareEnv,
   now = Date.now(),
@@ -163,7 +163,7 @@ export async function maybeAutoResumeMute(db: PushDb, env: CloudflareEnv, now = 
   await resumeExpiredChannelMutes(db, env, now)
 }
 
-export interface MutedStashScope {
+interface MutedStashScope {
   userId: string
   eventType: ChannelEventType
   channelIds: string[]

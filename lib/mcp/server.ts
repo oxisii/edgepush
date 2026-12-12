@@ -3,8 +3,8 @@ import { buildMcpContext, registerTools, type McpContext } from "./tools"
 import type { PushDb } from "@/lib/push"
 import type { McpKeyTier } from "@/lib/db/schema/mcp-keys"
 
-export const MCP_SERVER_NAME = "onpush"
-export const MCP_SERVER_VERSION = "0.3.0"
+const MCP_SERVER_NAME = "onpush"
+const MCP_SERVER_VERSION = "0.3.0"
 
 export async function createMcpServer(
   db: PushDb,

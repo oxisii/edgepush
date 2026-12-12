@@ -29,7 +29,7 @@ export interface PushResult {
   message: string
 }
 
-export interface ChannelPushDetail {
+interface ChannelPushDetail {
   channelId: string
   channelName: string
   ok: boolean
@@ -44,7 +44,7 @@ export interface DetailedPushResult extends PushResult {
   details: ChannelPushDetail[]
 }
 
-export interface SendOptions {
+interface SendOptions {
   event?: ChannelEventType
 }
 

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import type { PushDb } from "@/lib/push"
 import { resolveEndpointChannels } from "@/lib/push"
 import { redactUrlCredentials } from "@/lib/url-redact"
+import { getDb } from "@/lib/db"
 import { endpoints, endpointChannels, EndpointWithChannels } from "@/lib/db/schema/endpoints"
 import { channels } from "@/lib/db/schema/channels"
 import {
@@ -65,6 +66,24 @@ export async function loadOwnedChannel(
   const channel = await db.query.channels.findFirst({ where: and(...conditions) })
   if (!channel) return NextResponse.json({ ok: false, error: "channel_not_found" }, { status: 404 })
   return channel
+}
+
+export async function loadRequestChannel(
+  request: Request,
+  userId: string,
+  options: { fromBody?: boolean; type?: string } = {},
+): Promise<ChannelRow | NextResponse> {
+  let channelId: string
+  if (options.fromBody) {
+    const body = (await request.json().catch(() => ({}))) as { channelId?: string }
+    channelId = String(body.channelId || "").trim()
+  } else {
+    channelId = String(new URL(request.url).searchParams.get("channelId") || "").trim()
+  }
+  if (!channelId) {
+    return NextResponse.json({ ok: false, error: "channel_id_missing" }, { status: 400 })
+  }
+  return loadOwnedChannel(getDb(), channelId, userId, options.type)
 }
 
 /** 关注直推所选通道；关联行为空且遗留 targetId 还挂着接口时，回退走该接口的通道（迁移前的老数据兜底） */

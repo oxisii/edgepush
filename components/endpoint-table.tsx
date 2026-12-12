@@ -23,16 +23,8 @@ import { useState } from "react"
 import { EndpointDialog } from "@/components/endpoint-dialog"
 import { EndpointWithChannels } from "@/lib/db/schema/endpoints"
 import { useToast } from "@/components/ui/use-toast"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
+import { matchesKeywords } from "@/lib/utils"
 import { STATUS_LABELS, STATUS_COLORS } from "@/lib/constants/endpoints"
 import { Channel } from "@/lib/channels"
 import { useRouter } from "next/navigation"
@@ -71,18 +63,10 @@ export function EndpointTable({
     }
   }
 
-  const filteredEndpoints = endpoints?.filter((endpoint) => {
-    if (!searchQuery.trim()) return true
-    
-    const searchContent = [
-      endpoint.id,
-      endpoint.name,
-      ...endpoint.channels.map((c) => c.name),
-    ].join(" ").toLowerCase()
-    
-    const keywords = searchQuery.toLowerCase().split(/\s+/)
-    return keywords.every(keyword => searchContent.includes(keyword))
-  }) ?? []
+  const filteredEndpoints =
+    endpoints?.filter((endpoint) =>
+      matchesKeywords(searchQuery, [endpoint.id, endpoint.name, ...endpoint.channels.map((c) => c.name)]),
+    ) ?? []
 
   const handleDelete = async () => {
     if (!endpointToDelete) return
@@ -161,7 +145,7 @@ export function EndpointTable({
         <EmptyScreen
           icon={<KeyRound className="h-5 w-5" />}
           headline="还没有推送接口"
-          description="先创建一个推送接口，配好通知渠道和消息模板后就能发请求"
+          description="先创建推送接口，配好渠道与模板即可发请求"
         />
       ) : (
       <TablePanel minWidthClass="lg:min-w-[42rem]" tableClassName="table-fixed">
@@ -253,26 +237,13 @@ export function EndpointTable({
       </TablePanel>
       )}
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除推送接口 {endpointToDelete?.name} 吗？此操作无法撤销
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={isDeleting}
-              onClick={handleDelete}
-            >
-              {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              确认
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDeleteDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        description={`确定要删除推送接口 ${endpointToDelete?.name} 吗？此操作无法撤销`}
+        pending={isDeleting}
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }

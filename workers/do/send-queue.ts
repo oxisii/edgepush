@@ -37,7 +37,7 @@ export async function loadPendingSends(storage: DurableObjectStorage): Promise<P
   return (await storage.get<PendingSend[]>(PENDING_SEND_KEY)) ?? []
 }
 
-export async function savePendingSends(storage: DurableObjectStorage, queue: PendingSend[]): Promise<void> {
+async function savePendingSends(storage: DurableObjectStorage, queue: PendingSend[]): Promise<void> {
   await storage.put(PENDING_SEND_KEY, queue)
 }
 
@@ -121,7 +121,7 @@ export async function processDueSends(
   return { sent, remaining: nextQueue.filter((item) => item.status === "pending").length }
 }
 
-export interface QueueSnapshot {
+interface QueueSnapshot {
   pending: number
   retained: PendingSend[]
 }

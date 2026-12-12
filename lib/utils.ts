@@ -1,6 +1,7 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { customAlphabet } from 'nanoid'
+import { formatZoneDate } from "@/lib/timezone"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -53,22 +54,6 @@ export function errorText(error: unknown, fallback: string): string {
 const urlFriendlyAlphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 export const generateId = customAlphabet(urlFriendlyAlphabet, 16)
 
-const SINGAPORE_TIME = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Singapore",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
-export function formatDate(date: Date | string) {
-  if (!date) return "未知时间";
-  const d = typeof date === "string" ? new Date(date) : date;
-  if (Number.isNaN(d.getTime())) return "未知时间";
-  const parts = SINGAPORE_TIME.formatToParts(d);
-  const pick = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return `${pick("year")}-${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}`;
+export function formatDate(date: Date | string, timeZone?: string) {
+  return formatZoneDate(date, timeZone);
 }

@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand/logo"
 import { TablePanel } from "@/components/shell/table-panel"
 import { TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
 import { formatDate } from "@/lib/utils"
+import { getTimezone } from "@/lib/timezone"
 
 export const dynamic = "force-dynamic"
 
@@ -36,6 +37,7 @@ function fmtDuration(seconds: number | null | undefined) {
 
 export default async function StatusPage() {
   const db = getDb()
+  const tz = await getTimezone(db)
   const data = await getStatusPageData(db)
 
   return (
@@ -44,7 +46,7 @@ export default async function StatusPage() {
         <Logo href="/" className="mr-2 shrink-0" />
         <span className="text-[15px] font-semibold text-foreground">服务状态</span>
         <span className="ml-auto text-xs text-muted-foreground">
-          更新于 {formatDate(data.generatedAt)}
+          更新于 {formatDate(data.generatedAt, tz)}
         </span>
       </header>
       <main className="mx-auto w-full min-w-0 max-w-[1120px] flex-1 px-3 py-5 sm:px-4 sm:py-6 md:px-8 md:py-7">
@@ -108,7 +110,7 @@ export default async function StatusPage() {
                         <span>{TYPE_LABELS[m.type] ?? m.type}</span>
                         <span>24h {fmtPercent(m.uptime24h)}</span>
                         <span>30d {fmtPercent(m.uptime30d)}</span>
-                        <span>{m.lastCheckAt ? formatDate(m.lastCheckAt) : "未检查"}</span>
+                        <span>{m.lastCheckAt ? formatDate(m.lastCheckAt, tz) : "未检查"}</span>
                         <span>
                           {m.lastLatencyMs !== null && m.lastLatencyMs !== undefined
                             ? `${m.lastLatencyMs} ms`
@@ -125,7 +127,7 @@ export default async function StatusPage() {
                     <TableCell className="hidden text-muted-foreground sm:table-cell">{fmtPercent(m.uptime24h)}</TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">{fmtPercent(m.uptime30d)}</TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">
-                      {m.lastCheckAt ? formatDate(m.lastCheckAt) : "—"}
+                      {m.lastCheckAt ? formatDate(m.lastCheckAt, tz) : "—"}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {m.lastLatencyMs !== null && m.lastLatencyMs !== undefined
@@ -169,15 +171,15 @@ export default async function StatusPage() {
                       )}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
-                      <span>{formatDate(inc.startedAt)}</span>
-                      <span>{inc.endedAt ? formatDate(inc.endedAt) : "—"}</span>
+                      <span>{formatDate(inc.startedAt, tz)}</span>
+                      <span>{inc.endedAt ? formatDate(inc.endedAt, tz) : "—"}</span>
                       <span>{fmtDuration(inc.durationSeconds)}</span>
                       <span className="truncate">{inc.summary ?? "—"}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">{formatDate(inc.startedAt)}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{formatDate(inc.startedAt, tz)}</TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">
-                    {inc.endedAt ? formatDate(inc.endedAt) : "—"}
+                    {inc.endedAt ? formatDate(inc.endedAt, tz) : "—"}
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     {inc.status === "open" ? (

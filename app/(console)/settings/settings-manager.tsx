@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -16,6 +17,7 @@ import {
   type TaskIntervals,
 } from "@/lib/task-schedule"
 import { WEEKDAY_LABELS, type WeeklyReportConfig } from "@/lib/weekly-report"
+import { setActiveTimezone, timezoneChoices } from "@/lib/timezone"
 
 export function SettingsManager({
   initialRetentionDays,
@@ -25,6 +27,7 @@ export function SettingsManager({
   initialWeeklyReport,
   channels,
   initialAiCommandEnabled,
+  initialTimezone,
 }: {
   initialRetentionDays: number
   initialTaskIntervals: TaskIntervals
@@ -33,15 +36,19 @@ export function SettingsManager({
   initialWeeklyReport: WeeklyReportConfig
   channels: { id: string; name: string; type: string }[]
   initialAiCommandEnabled: boolean
+  initialTimezone: string
 }) {
+  const router = useRouter()
   const [days, setDays] = useState(String(initialRetentionDays))
   const [intervals, setIntervals] = useState<TaskIntervals>(initialTaskIntervals)
   const [digestTime, setDigestTime] = useState(initialDigestTime)
   const [weekly, setWeekly] = useState<WeeklyReportConfig>(initialWeeklyReport)
   const [aiCommandEnabled, setAiCommandEnabled] = useState(initialAiCommandEnabled)
+  const [timezone, setTimezone] = useState(initialTimezone)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const options = taskIntervalOptions(tickIntervalMinutes)
+  const zoneOptions = timezoneChoices()
 
   function toggleWeeklyChannel(id: string, checked: boolean) {
     setWeekly((prev) => ({
@@ -64,6 +71,7 @@ export function SettingsManager({
           taskIntervals: intervals,
           digestTime,
           aiCommandEnabled,
+          timezone,
           weeklyReport: {
             enabled: weekly.enabled,
             weekday: weekly.weekday,
@@ -76,6 +84,8 @@ export function SettingsManager({
         const data = (await res.json().catch(() => ({}))) as any
         throw new Error(data.error || "保存失败")
       }
+      setActiveTimezone(timezone)
+      router.refresh()
       setMessage("已保存")
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "保存失败")
@@ -95,6 +105,26 @@ export function SettingsManager({
         }
       />
       <div className="space-y-4">
+        <div className="kumo-panel max-w-md p-4">
+          <div className="space-y-2">
+            <Label>时区</Label>
+            <Select value={timezone} onValueChange={setTimezone}>
+              <SelectTrigger className="h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {zoneOptions.map((zone) => (
+                  <SelectItem key={zone.value} value={zone.value}>
+                    {zone.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              全站时间显示与每日/每周时刻按此时区解释，跨夏令时按 IANA 规则换算，数据存储与系统运行保持 UTC，修改时区不影响已有数据
+            </p>
+          </div>
+        </div>
         <div className="kumo-panel max-w-md p-4">
           <div className="space-y-2">
             <Label htmlFor="retention-days">推送历史保留天数</Label>

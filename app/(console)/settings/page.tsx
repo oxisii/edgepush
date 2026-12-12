@@ -7,6 +7,7 @@ import { getWeeklyReportConfig, type WeeklyReportConfig } from "@/lib/weekly-rep
 import { channels } from "@/lib/db/schema/channels"
 import { eq } from "drizzle-orm"
 import { isAiCommandEnabled } from "@/lib/commands/store"
+import { getTimezone } from "@/lib/timezone"
 import { SettingsManager } from "./settings-manager"
 
 export const dynamic = "force-dynamic"
@@ -27,6 +28,7 @@ export default async function SettingsPage() {
       })
     : []
   const aiCommandEnabled = await isAiCommandEnabled(db)
+  const timezone = await getTimezone(db)
 
   return (
     <SettingsManager
@@ -37,6 +39,7 @@ export default async function SettingsPage() {
       initialWeeklyReport={weeklyReport}
       channels={channelList}
       initialAiCommandEnabled={aiCommandEnabled}
+      initialTimezone={timezone}
     />
   )
 }

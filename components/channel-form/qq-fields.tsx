@@ -15,6 +15,7 @@ import type { ChannelFormData } from "@/lib/db/schema/channels"
 import { useCallback, useEffect, useState } from "react"
 import { useToast } from "@/components/ui/use-toast"
 import { InfoHint } from "@/components/shell/info-hint"
+import { formatZoneDateTime } from "@/lib/timezone"
 
 interface QqFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -190,7 +191,7 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
   }
 
   const formatTime = (ts: number | null) =>
-    ts ? new Date(ts).toLocaleString("zh-CN", { hour12: false }) : "无"
+    ts ? formatZoneDateTime(new Date(ts)) : "无"
 
   const formatRemaining = (ms: number) => {
     const total = Math.max(0, Math.ceil(ms / 1000))

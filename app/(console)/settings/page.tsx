@@ -6,7 +6,8 @@ import { getDigestTime } from "@/lib/digest"
 import { getWeeklyReportConfig, type WeeklyReportConfig } from "@/lib/weekly-report"
 import { channels } from "@/lib/db/schema/channels"
 import { eq } from "drizzle-orm"
-import { isAiCommandEnabled } from "@/lib/commands/store"
+import { getAiCommandPrompt, isAiCommandEnabled } from "@/lib/commands/store"
+import { getAiCommandModel } from "@/lib/commands/model"
 import { getTimezone } from "@/lib/timezone"
 import { SettingsManager } from "./settings-manager"
 
@@ -28,6 +29,8 @@ export default async function SettingsPage() {
       })
     : []
   const aiCommandEnabled = await isAiCommandEnabled(db)
+  const aiCommandModel = await getAiCommandModel(db)
+  const aiCommandPrompt = await getAiCommandPrompt(db)
   const timezone = await getTimezone(db)
 
   return (
@@ -39,6 +42,8 @@ export default async function SettingsPage() {
       initialWeeklyReport={weeklyReport}
       channels={channelList}
       initialAiCommandEnabled={aiCommandEnabled}
+      initialAiCommandModel={aiCommandModel}
+      initialAiCommandPrompt={aiCommandPrompt}
       initialTimezone={timezone}
     />
   )

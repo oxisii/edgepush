@@ -1,9 +1,16 @@
 import type { PushDb } from "@/lib/push"
 import { recordPushHistory } from "@/lib/push-history"
 import { classifyCommandWithAi, type AiLike } from "./ai"
-import { executeCommand, unknownCommandText } from "./execute"
+import { collectAiCommandContext } from "./context"
+import {
+  aiUnavailableText,
+  executeCommand,
+  muteDurationText,
+  unknownCommandText,
+} from "./execute"
+import { getAiCommandModel } from "./model"
 import { commandDisplayName, helpText, parseCommand, type ParsedCommand } from "./parser"
-import { isAiCommandEnabled, isRateLimited } from "./store"
+import { isAiCommandEnabled, isRateLimited, getAiCommandPrompt } from "./store"
 
 export interface InboundChannel {
   id: string
@@ -25,7 +32,7 @@ export interface InboundRequest {
 
 export type InboundOutcome =
   | { handled: false; reason: "not_bound" }
-  | { handled: true; command: string | null; reply: string; flushStash?: boolean }
+  | { handled: true; command: string | null; reply: string; menu?: string; flushStash?: boolean }
 
 export function isBoundRecipient(senderId: string, boundRecipientId: string): boolean {
   const sender = senderId.trim()
@@ -59,51 +66,89 @@ async function recordCommandHistory(
   })
 }
 
+async function replyNoticeWithMenu(
+  req: InboundRequest,
+  text: string,
+  commandName: string | null,
+): Promise<InboundOutcome> {
+  const menu = helpText()
+  await req.reply(text).catch(() => {})
+  await req.reply(menu).catch(() => {})
+  await recordCommandHistory(req.db, req, commandName, text, true)
+  return { handled: true, command: commandName, reply: text, menu }
+}
+
+function needsAiClassification(command: ParsedCommand | null): boolean {
+  if (!command) return true
+  return command.name === "mute" && command.minutes === undefined
+}
+
 export async function processInboundText(req: InboundRequest): Promise<InboundOutcome> {
   if (!isBoundRecipient(req.senderId, req.boundRecipientId)) {
     return { handled: false, reason: "not_bound" }
   }
 
-  if (await isRateLimited(req.db, req.channel.id, (req.now ?? new Date()).getTime())) {
+  const now = req.now ?? new Date()
+  if (await isRateLimited(req.db, req.channel.id, now.getTime())) {
     const reply = "指令过于频繁，请稍后再试"
     await req.reply(reply).catch(() => {})
     return { handled: true, command: null, reply }
   }
 
-  let command = parseCommand(req.text)
+  const exact = parseCommand(req.text)
+  let command = exact
   let viaAi = false
-  if (!command) {
+
+  if (needsAiClassification(exact)) {
     const aiEnabled = await isAiCommandEnabled(req.db)
     const ai = aiEnabled ? (req.env?.AI as AiLike | undefined) : undefined
     if (ai) {
-      const result = await classifyCommandWithAi(ai, req.text, req.now ?? new Date())
+      const context = await collectAiCommandContext(req.db, {
+        channel: req.channel,
+        userId: req.userId,
+        now,
+      })
+      const model = await getAiCommandModel(req.db)
+      const customPrompt = await getAiCommandPrompt(req.db)
+      const result = await classifyCommandWithAi(ai, req.text, { now, context, customPrompt, model })
       if (result.kind === "command") {
         command = result.command
         viaAi = true
+      } else if (exact) {
+        return replyNoticeWithMenu(req, muteDurationText(), exact.name)
       } else {
-        const reply = result.kind === "error" ? helpText() : unknownCommandText()
-        await req.reply(reply).catch(() => {})
-        await recordCommandHistory(req.db, req, null, reply, true)
-        return { handled: true, command: null, reply }
+        const text = result.kind === "error" ? aiUnavailableText() : unknownCommandText()
+        return replyNoticeWithMenu(req, text, null)
       }
     } else {
-      const reply = helpText()
-      await req.reply(reply).catch(() => {})
-      await recordCommandHistory(req.db, req, null, reply, true)
-      return { handled: true, command: null, reply }
+      return replyNoticeWithMenu(
+        req,
+        exact ? muteDurationText() : unknownCommandText(),
+        exact ? exact.name : null,
+      )
     }
   }
 
+  const resolved = command as ParsedCommand
   try {
-    const result = await executeCommand(req.db, command, { userId: req.userId, now: req.now })
+    const result = await executeCommand(req.db, resolved, {
+      userId: req.userId,
+      channelId: req.channel.id,
+      now,
+    })
     await req.reply(result.text).catch(() => {})
-    await recordCommandHistory(req.db, req, command.name, result.text, true)
-    return { handled: true, command: viaAi ? `${command.name}(ai)` : command.name, reply: result.text, flushStash: result.flushStash }
+    await recordCommandHistory(req.db, req, resolved.name, result.text, true)
+    return {
+      handled: true,
+      command: viaAi ? `${resolved.name}(ai)` : resolved.name,
+      reply: result.text,
+      flushStash: result.flushStash,
+    }
   } catch (error) {
-    console.warn(`[commands] execute ${command.name} failed`, error)
+    console.warn(`[commands] execute ${resolved.name} failed`, error)
     const reply = "指令执行失败，请稍后再试或回复「帮助」"
     await req.reply(reply).catch(() => {})
-    await recordCommandHistory(req.db, req, command.name, reply, false)
-    return { handled: true, command: command.name, reply }
+    await recordCommandHistory(req.db, req, resolved.name, reply, false)
+    return { handled: true, command: resolved.name, reply }
   }
 }

@@ -3,6 +3,7 @@ import { channels } from "@/lib/db/schema/channels"
 import { CHANNEL_TYPES } from "@/lib/channels"
 import type { PushDb } from "@/lib/push"
 import { pushCmccText } from "@/lib/cmcc/gateway"
+import { sendTelegramText } from "@/lib/telegram/api"
 import { pushQqText } from "@/lib/qq/gateway"
 import { sendText } from "@/lib/weixin/ilink"
 import { parseWeixinConfig, weixinAccountFromChannel } from "@/lib/weixin/config"
@@ -13,6 +14,7 @@ import {
   getMuteUntil,
   isGlobalMuted,
   stashMutedPush,
+  takeExpiredChannelMutes,
   takeMutedStash,
   type StashedPush,
 } from "./store"
@@ -44,6 +46,13 @@ export async function replyViaChannel(env: CloudflareEnv, channel: ChannelRow, t
     if (!result.ok) throw new Error(result.message || "qq_reply_failed")
     return
   }
+  if (channel.type === CHANNEL_TYPES.TELEGRAM) {
+    const botToken = String(channel.botToken || "").trim()
+    const chatId = String(channel.chatId || "").trim()
+    if (!botToken || !chatId) throw new Error("telegram_not_configured")
+    await sendTelegramText(botToken, chatId, text)
+    return
+  }
   if (channel.type === CHANNEL_TYPES.CMCC) {
     const apiKey = String(channel.secret || "").trim()
     const result = await pushCmccText({ body: text }, channel.id, apiKey, env)
@@ -57,7 +66,13 @@ async function listClawChannels(db: PushDb): Promise<ChannelRow[]> {
   const list = await db.query.channels.findMany({
     where: eq(channels.status, "active"),
   })
-  return list.filter((c) => c.type === CHANNEL_TYPES.WEIXIN || c.type === CHANNEL_TYPES.QQ || c.type === CHANNEL_TYPES.CMCC)
+  return list.filter(
+    (c) =>
+      c.type === CHANNEL_TYPES.WEIXIN ||
+      c.type === CHANNEL_TYPES.QQ ||
+      c.type === CHANNEL_TYPES.CMCC ||
+      c.type === CHANNEL_TYPES.TELEGRAM,
+  )
 }
 
 function buildStashMessage(list: StashedPush[]): string {
@@ -86,10 +101,28 @@ export async function flushMutedStash(db: PushDb, env: CloudflareEnv): Promise<n
   return stash.length
 }
 
+export async function resumeExpiredChannelMutes(
+  db: PushDb,
+  env: CloudflareEnv,
+  now = Date.now(),
+): Promise<string[]> {
+  const expired = await takeExpiredChannelMutes(db, now)
+  for (const channelId of expired) {
+    const channel = await db.query.channels.findFirst({ where: eq(channels.id, channelId) })
+    if (!channel) continue
+    try {
+      await replyViaChannel(env, channel, "本通道静默已到期，恢复推送")
+    } catch (error) {
+      console.warn(`[commands] channel mute resume notice failed channel=${channelId}`, error)
+    }
+  }
+  return expired
+}
+
 export async function maybeAutoResumeMute(db: PushDb, env: CloudflareEnv, now = Date.now()): Promise<void> {
   const until = await getMuteUntil(db)
-  if (until === null || until > now) return
-  await flushMutedStash(db, env)
+  if (until !== null && until <= now) await flushMutedStash(db, env)
+  await resumeExpiredChannelMutes(db, env, now)
 }
 
 export async function stashIfMuted(db: PushDb, messageObj: Record<string, any>, sourceLabel: string, now = Date.now()): Promise<boolean> {

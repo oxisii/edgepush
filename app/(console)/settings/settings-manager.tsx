@@ -2,12 +2,15 @@
 
 import { Fragment, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Textarea } from "@/components/ui/textarea"
+import { useToast } from "@/components/ui/use-toast"
 import { PageHeader } from "@/components/shell/page-header"
 import { SettingsRow, SettingsSection } from "./settings-layout"
 import {
@@ -19,6 +22,14 @@ import {
 } from "@/lib/task-schedule"
 import { WEEKDAY_LABELS, type WeeklyReportConfig } from "@/lib/weekly-report"
 import { setActiveTimezone, timezoneChoices } from "@/lib/timezone"
+import {
+  AI_MODEL_PRESETS,
+  isValidAiModelName,
+  MAX_AI_MODEL_NAME,
+} from "@/lib/commands/model"
+import { MAX_AI_CUSTOM_PROMPT } from "@/lib/commands/store"
+
+const CUSTOM_MODEL_VALUE = "custom"
 
 const CHANNEL_KEEPALIVE_TASK_KEYS: ScheduledTaskKey[] = ["weixin_poll", "cmcc_poll", "qq_poll"]
 
@@ -30,6 +41,8 @@ export function SettingsManager({
   initialWeeklyReport,
   channels,
   initialAiCommandEnabled,
+  initialAiCommandModel,
+  initialAiCommandPrompt,
   initialTimezone,
 }: {
   initialRetentionDays: number
@@ -39,19 +52,70 @@ export function SettingsManager({
   initialWeeklyReport: WeeklyReportConfig
   channels: { id: string; name: string; type: string }[]
   initialAiCommandEnabled: boolean
+  initialAiCommandModel: string
+  initialAiCommandPrompt: string
   initialTimezone: string
 }) {
   const router = useRouter()
+  const { toast } = useToast()
   const [days, setDays] = useState(String(initialRetentionDays))
   const [intervals, setIntervals] = useState<TaskIntervals>(initialTaskIntervals)
   const [digestTime, setDigestTime] = useState(initialDigestTime)
   const [weekly, setWeekly] = useState<WeeklyReportConfig>(initialWeeklyReport)
   const [aiCommandEnabled, setAiCommandEnabled] = useState(initialAiCommandEnabled)
+  const [aiModel, setAiModel] = useState(initialAiCommandModel)
+  const [aiPrompt, setAiPrompt] = useState(initialAiCommandPrompt)
+  const [customModel, setCustomModel] = useState(
+    !AI_MODEL_PRESETS.some((preset) => preset.value === initialAiCommandModel),
+  )
+  const [testingModel, setTestingModel] = useState(false)
   const [timezone, setTimezone] = useState(initialTimezone)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const options = taskIntervalOptions(tickIntervalMinutes)
   const zoneOptions = timezoneChoices()
+
+  function changeModel(value: string) {
+    if (value === CUSTOM_MODEL_VALUE) {
+      setCustomModel(true)
+      if (AI_MODEL_PRESETS.some((preset) => preset.value === aiModel)) setAiModel("")
+      return
+    }
+    setCustomModel(false)
+    setAiModel(value)
+  }
+
+  async function testModel() {
+    const model = aiModel.trim()
+    if (!model) {
+      setMessage("请先填写模型名")
+      return
+    }
+    setTestingModel(true)
+    setMessage("")
+    try {
+      const res = await fetch("/api/settings/ai-model-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string }
+      const ok = res.ok && data.ok === true
+      toast({
+        title: ok ? "模型可用" : "模型不可用",
+        description: ok ? `${model} 试连成功` : data.message || `${model} 试连失败`,
+        variant: ok ? undefined : "destructive",
+      })
+    } catch (error) {
+      toast({
+        title: "模型不可用",
+        description: error instanceof Error ? error.message : "试连失败",
+        variant: "destructive",
+      })
+    } finally {
+      setTestingModel(false)
+    }
+  }
 
   function toggleWeeklyChannel(id: string, checked: boolean) {
     setWeekly((prev) => ({
@@ -66,6 +130,14 @@ export function SettingsManager({
     try {
       const value = Number.parseInt(days, 10)
       if (!Number.isFinite(value) || value < 1) throw new Error("保留天数至少 1 天")
+      const model = aiModel.trim()
+      if (!model) throw new Error("请填写识别模型名")
+      if (!isValidAiModelName(model)) {
+        throw new Error(`模型名不合法，最多 ${MAX_AI_MODEL_NAME} 个字符且只能包含字母、数字和 @ / . _ : -`)
+      }
+      if (aiPrompt.trim().length > MAX_AI_CUSTOM_PROMPT) {
+        throw new Error(`自定义提示词不能超过 ${MAX_AI_CUSTOM_PROMPT} 字`)
+      }
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -74,6 +146,8 @@ export function SettingsManager({
           taskIntervals: intervals,
           digestTime,
           aiCommandEnabled,
+          aiCommandModel: model,
+          aiCommandPrompt: aiPrompt,
           timezone,
           weeklyReport: {
             enabled: weekly.enabled,
@@ -128,13 +202,15 @@ export function SettingsManager({
               </SelectContent>
             </Select>
           </SettingsRow>
+        </SettingsSection>
+        <SettingsSection title="AI 识别">
           <SettingsRow
-            label="AI 识别自然语言指令"
+            label="识别自然语言指令"
             htmlFor="ai-command"
             hint={
               <>
-                <p>开启后渠道消息里的自然语言也能识别为指令</p>
-                <p>关闭后只有精确指令（帮助/状态/监控/追踪/确认/静默/恢复）生效，无法识别的消息只回复帮助提示</p>
+                <p>开启后渠道消息里的自然语言也能识别为指令，识别时带上监控、追踪、渠道与静默状态</p>
+                <p>关闭后只有精确指令（帮助/状态/监控/追踪/最近/静默/恢复）生效，无法识别的消息只回复提示与指令菜单</p>
               </>
             }
           >
@@ -143,6 +219,65 @@ export function SettingsManager({
               checked={aiCommandEnabled}
               onCheckedChange={setAiCommandEnabled}
             />
+          </SettingsRow>
+          <SettingsRow
+            label="识别模型"
+            hint={
+              <>
+                <p>预设里选，或选「自定义」手填 Workers AI 模型名，保存后立即生效</p>
+                <p>所选模型调用失败会自动回落默认模型重试一次</p>
+              </>
+            }
+          >
+            <Select value={customModel ? CUSTOM_MODEL_VALUE : aiModel} onValueChange={changeModel}>
+              <SelectTrigger className="h-9 w-52">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {AI_MODEL_PRESETS.map((preset) => (
+                  <SelectItem key={preset.value} value={preset.value}>
+                    {preset.label}
+                  </SelectItem>
+                ))}
+                <SelectItem value={CUSTOM_MODEL_VALUE}>自定义模型名</SelectItem>
+              </SelectContent>
+            </Select>
+            {customModel ? (
+              <Input
+                value={aiModel}
+                onChange={(e) => setAiModel(e.target.value)}
+                placeholder="@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+                maxLength={MAX_AI_MODEL_NAME}
+                className="h-9 min-w-0 flex-1 font-mono"
+              />
+            ) : null}
+            <Button type="button" variant="outline" size="sm" disabled={testingModel} onClick={testModel}>
+              {testingModel ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+              测试
+            </Button>
+          </SettingsRow>
+          <SettingsRow
+            label="自定义提示词"
+            htmlFor="ai-prompt"
+            hint={
+              <>
+                <p>写习惯说法、别名与偏好，保存后附加到识别提示词之后，留空不附加</p>
+                <p>只影响意图识别，不会放宽指令范围，最多 {MAX_AI_CUSTOM_PROMPT} 字</p>
+              </>
+            }
+          >
+            <Textarea
+              id="ai-prompt"
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              maxLength={MAX_AI_CUSTOM_PROMPT}
+              placeholder="例：我说「蓝点网」指监控里的蓝点网可用性；「别吵我」按半小时静默"
+              className="min-w-0 flex-1 sm:min-w-64"
+              rows={3}
+            />
+            <span className="text-xs text-muted-foreground">
+              {aiPrompt.length}/{MAX_AI_CUSTOM_PROMPT}
+            </span>
           </SettingsRow>
         </SettingsSection>
         <SettingsSection title="摘要与报告">

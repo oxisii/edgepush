@@ -7,7 +7,7 @@ import {
   parseMuteMinutes,
 } from "@/lib/commands/parser"
 import { isBoundRecipient, processInboundText } from "@/lib/commands/engine"
-import { executeCommand, unknownCommandText } from "@/lib/commands/execute"
+import { aiUnavailableText, executeCommand, unknownCommandText } from "@/lib/commands/execute"
 import {
   classifyCommandWithAi,
   extractJsonObject,
@@ -46,6 +46,10 @@ function settingsDbStub(rows: Record<string, string>) {
           return rows[key] !== undefined ? { key, value: rows[key] } : undefined
         },
       },
+      monitors: { findMany: async () => [] },
+      followings: { findMany: async () => [] },
+      channels: { findMany: async () => [], findFirst: async () => undefined },
+      incidents: { findMany: async () => [] },
     },
     insert: () => ({
       values: (v: any) => ({
@@ -148,16 +152,17 @@ describe("指令引擎", () => {
     expect(replied).toBe(helpText())
   })
 
-  it("无法识别文本在 AI 关闭时回复帮助提示", async () => {
+  it("无法识别文本在 AI 关闭时回复提示与指令菜单", async () => {
     const db = settingsDbStub({ ai_command_enabled: "0" })
-    let replied = ""
+    const replies: string[] = []
     const outcome = await processInboundText(baseReq(db, {
       text: "今晚别吵我",
-      reply: async (t: string) => { replied = t },
+      reply: async (t: string) => void replies.push(t),
     }))
     expect(outcome.handled).toBe(true)
     expect(outcome.handled && outcome.command).toBeNull()
-    expect(replied).toBe(helpText())
+    expect(replies[0]).toBe(unknownCommandText())
+    expect(replies[1]).toBe(helpText())
   })
 
   it("AI 低置信度回复确认/帮助而不是乱执行", async () => {
@@ -165,15 +170,16 @@ describe("指令引擎", () => {
     const ai: AiLike = {
       run: async () => ({ response: '{"command":"mute","minutes":600,"confidence":0.2}' }),
     }
-    let replied = ""
+    const replies: string[] = []
     const outcome = await processInboundText(baseReq(db, {
       env: { AI: ai } as unknown as CloudflareEnv,
       text: "随便聊聊",
-      reply: async (t: string) => { replied = t },
+      reply: async (t: string) => void replies.push(t),
     }))
     expect(outcome.handled).toBe(true)
     expect(outcome.handled && outcome.command).toBeNull()
-    expect(replied).toBe(unknownCommandText())
+    expect(replies[0]).toBe(unknownCommandText())
+    expect(replies[1]).toBe(helpText())
   })
 
   it("AI 高置信度映射到指令并执行", async () => {
@@ -193,17 +199,19 @@ describe("指令引擎", () => {
     expect(await isGlobalMuted(db)).toBe(true)
   })
 
-  it("AI 调用失败回复帮助且精确指令不受影响", async () => {
+  it("AI 调用失败回复提示与指令菜单且精确指令不受影响", async () => {
     const db = settingsDbStub({})
     const ai: AiLike = { run: async () => { throw new Error("ai down") } }
+    const replies: string[] = []
     let replied = ""
     const failed = await processInboundText(baseReq(db, {
       env: { AI: ai } as unknown as CloudflareEnv,
       text: "你好呀",
-      reply: async (t: string) => { replied = t },
+      reply: async (t: string) => { replies.push(t); replied = t },
     }))
     expect(failed.handled).toBe(true)
-    expect(replied).toBe(helpText())
+    expect(replies[0]).toBe(aiUnavailableText())
+    expect(replies[1]).toBe(helpText())
     replied = ""
     const exact = await processInboundText(baseReq(db, {
       env: { AI: ai } as unknown as CloudflareEnv,

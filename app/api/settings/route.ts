@@ -14,7 +14,20 @@ import {
   getWeeklyReportConfig,
   setWeeklyReportConfig,
 } from "@/lib/weekly-report"
-import { isAiCommandEnabled, setAiCommandEnabled } from "@/lib/commands/store"
+import {
+  isAiCommandEnabled,
+  MAX_AI_CUSTOM_PROMPT,
+  setAiCommandEnabled,
+  getAiCommandPrompt,
+  setAiCommandPrompt,
+  validateAiCustomPrompt,
+} from "@/lib/commands/store"
+import {
+  getAiCommandModel,
+  isValidAiModelName,
+  MAX_AI_MODEL_NAME,
+  setAiCommandModel,
+} from "@/lib/commands/model"
 import { isValidTimezone, getTimezone, setTimezone } from "@/lib/timezone"
 import {
   getTaskIntervals,
@@ -53,6 +66,11 @@ const updateSchema = z.object({
   digestTime: timeSchema.optional(),
   weeklyReport: weeklyReportSchema.optional(),
   aiCommandEnabled: z.boolean().optional(),
+  aiCommandModel: z.string().optional(),
+  aiCommandPrompt: z
+    .string()
+    .max(MAX_AI_CUSTOM_PROMPT, `自定义提示词不能超过 ${MAX_AI_CUSTOM_PROMPT} 字`)
+    .optional(),
   timezone: z.string().optional(),
 })
 
@@ -68,6 +86,8 @@ export async function GET() {
     digestTime: await getDigestTime(db),
     weeklyReport: await getWeeklyReportConfig(db),
     aiCommandEnabled: await isAiCommandEnabled(db),
+    aiCommandModel: await getAiCommandModel(db),
+    aiCommandPrompt: await getAiCommandPrompt(db),
     timezone: await getTimezone(db),
   })
 }
@@ -79,6 +99,8 @@ export async function POST(request: NextRequest) {
     const parsed = updateSchema.parse(await request.json())
     const hasRetention = parsed.pushHistoryRetentionDays !== undefined
     const hasAiToggle = parsed.aiCommandEnabled !== undefined
+    const hasAiModel = parsed.aiCommandModel !== undefined
+    const hasAiPrompt = parsed.aiCommandPrompt !== undefined
     const hasTimezone = parsed.timezone !== undefined && parsed.timezone.trim() !== ""
     const taskEntries = Object.entries(parsed.taskIntervals ?? {}).filter(
       (e): e is [ScheduledTaskKey, number] => typeof e[1] === "number",
@@ -88,6 +110,8 @@ export async function POST(request: NextRequest) {
     if (
       !hasRetention &&
       !hasAiToggle &&
+      !hasAiModel &&
+      !hasAiPrompt &&
       !hasTimezone &&
       taskEntries.length === 0 &&
       parsed.digestTime === undefined &&
@@ -97,6 +121,16 @@ export async function POST(request: NextRequest) {
     }
     if (hasTimezone && !isValidTimezone(parsed.timezone!)) {
       return NextResponse.json({ error: "时区格式非法" }, { status: 400 })
+    }
+    if (hasAiPrompt) {
+      const promptError = validateAiCustomPrompt(parsed.aiCommandPrompt!)
+      if (promptError) return NextResponse.json({ error: promptError }, { status: 400 })
+    }
+    if (hasAiModel && !isValidAiModelName(parsed.aiCommandModel!)) {
+      return NextResponse.json(
+        { error: `模型名不合法，最多 ${MAX_AI_MODEL_NAME} 个字符且只能包含字母、数字和 @ / . _ : -` },
+        { status: 400 },
+      )
     }
     const tickIntervalMinutes = getTickIntervalMinutes()
     for (const [, minutes] of taskEntries) {
@@ -123,6 +157,12 @@ export async function POST(request: NextRequest) {
     if (hasAiToggle) {
       await setAiCommandEnabled(db, parsed.aiCommandEnabled!)
     }
+    if (hasAiModel) {
+      await setAiCommandModel(db, parsed.aiCommandModel!)
+    }
+    if (hasAiPrompt) {
+      await setAiCommandPrompt(db, parsed.aiCommandPrompt!)
+    }
     if (hasTimezone) {
       await setTimezone(db, parsed.timezone!)
     }
@@ -148,6 +188,8 @@ export async function POST(request: NextRequest) {
       digestTime: await getDigestTime(db),
       weeklyReport: await getWeeklyReportConfig(db),
       aiCommandEnabled: await isAiCommandEnabled(db),
+      aiCommandModel: await getAiCommandModel(db),
+      aiCommandPrompt: await getAiCommandPrompt(db),
       timezone: await getTimezone(db),
     })
   } catch (error) {

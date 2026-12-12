@@ -2,11 +2,13 @@ import { desc, eq, gt } from "drizzle-orm"
 import { followings } from "@/lib/db/schema/followings"
 import { incidents, monitors } from "@/lib/db/schema/monitors"
 import type { PushDb } from "@/lib/push"
-import { commandDisplayName, helpText, type ParsedCommand } from "./parser"
+import { helpText, type ParsedCommand } from "./parser"
 import {
+  clearChannelMute,
   clearMute,
   getConfirmedIncidents,
   markIncidentsConfirmed,
+  setChannelMuteUntil,
   setMuteUntil,
 } from "./store"
 import { getTimezone, zoneParts } from "@/lib/timezone"
@@ -18,6 +20,18 @@ function formatTime(timeZone: string, iso: string | null | undefined): string {
   const time = Date.parse(iso)
   if (!Number.isFinite(time)) return iso
   const parts = zoneParts(timeZone, new Date(time))
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${parts.month}/${parts.day} ${pad(parts.hour)}:${pad(parts.minute)}`
+}
+
+function formatDuration(minutes: number): string {
+  if (minutes % 1440 === 0) return `${minutes / 1440} 天`
+  if (minutes % 60 === 0) return `${minutes / 60} 小时`
+  return `${minutes} 分钟`
+}
+
+function formatUntil(timeZone: string, until: number): string {
+  const parts = zoneParts(timeZone, new Date(until))
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${parts.month}/${parts.day} ${pad(parts.hour)}:${pad(parts.minute)}`
 }
@@ -84,22 +98,32 @@ async function buildTrackText(db: PushDb, userId: string): Promise<string> {
   return lines.join("\n")
 }
 
-async function buildConfirmText(db: PushDb, timeZone: string, now: Date): Promise<string> {
-  const open = await db.query.incidents.findMany({
-    where: eq(incidents.status, "open"),
+async function buildRecentText(db: PushDb, timeZone: string, now: Date): Promise<string> {
+  const recent = await db.query.incidents.findMany({
     orderBy: [desc(incidents.startedAt)],
-    limit: 50,
+    limit: LIST_LIMIT,
   })
-  if (open.length === 0) return "暂无未确认告警"
+  if (recent.length === 0) return "暂无告警记录"
   const confirmed = await getConfirmedIncidents(db)
-  const pending = open.filter((inc) => !confirmed[inc.id])
-  if (pending.length === 0) return "最近的告警已全部确认"
-  await markIncidentsConfirmed(db, pending.map((inc) => inc.id), now)
   const monitorList = await db.query.monitors.findMany({ where: eq(monitors.isActive, true) })
   const monitorNameById = new Map(monitorList.map((m) => [m.id, m.name]))
-  const lines = [`已确认 ${pending.length} 条告警：`]
-  for (const inc of pending.slice(0, LIST_LIMIT)) {
-    lines.push(`- ${monitorNameById.get(inc.monitorId) ?? "监控"}（${formatTime(timeZone, inc.startedAt)}）`)
+  const lines = ["最近告警："]
+  for (const inc of recent) {
+    const state = confirmed[inc.id]
+      ? "已确认"
+      : inc.status === "open"
+        ? "故障中未确认"
+        : "已恢复未确认"
+    lines.push(`- ${monitorNameById.get(inc.monitorId) ?? "监控"}（${formatTime(timeZone, inc.startedAt)}）：${state}`)
+  }
+  const newestUnconfirmed = recent.find((inc) => !confirmed[inc.id])
+  if (newestUnconfirmed) {
+    await markIncidentsConfirmed(db, [newestUnconfirmed.id], now)
+    lines.push(
+      `已确认最近一条：${monitorNameById.get(newestUnconfirmed.monitorId) ?? "监控"}（${formatTime(timeZone, newestUnconfirmed.startedAt)}）`,
+    )
+  } else {
+    lines.push("最近告警都已确认")
   }
   return lines.join("\n")
 }
@@ -111,8 +135,11 @@ export interface ExecuteResult {
 
 export interface ExecuteContext {
   userId: string
+  channelId?: string
   now?: Date
 }
+
+const MUTE_DURATION_HINT = "请带上时长，如「静默 30 分钟」「静默此通道 10 分钟」"
 
 export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: ExecuteContext): Promise<ExecuteResult> {
   const now = ctx.now ?? new Date()
@@ -127,21 +154,38 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
     case "track":
       return { text: await buildTrackText(db, ctx.userId), flushStash: false }
     case "confirm":
-      return { text: await buildConfirmText(db, timeZone, now), flushStash: false }
+      return { text: await buildRecentText(db, timeZone, now), flushStash: false }
     case "mute": {
       if (typeof command.minutes !== "number") {
-        return { text: "请带上时长，如「静默 30 分钟」「静默 1 小时」", flushStash: false }
+        return { text: MUTE_DURATION_HINT, flushStash: false }
       }
       const until = now.getTime() + command.minutes * 60_000
+      const duration = formatDuration(command.minutes)
+      const at = formatUntil(timeZone, until)
+      if (command.scope === "channel") {
+        if (!ctx.channelId) {
+          return { text: "本通道静默需要在渠道里使用", flushStash: false }
+        }
+        await setChannelMuteUntil(db, ctx.channelId, until)
+        return {
+          text: `已静默本通道 ${duration}，截至 ${at} 自动恢复，期间本通道推送不发送`,
+          flushStash: false,
+        }
+      }
       await setMuteUntil(db, until)
-      const parts = zoneParts(timeZone, new Date(until))
-      const pad = (n: number) => String(n).padStart(2, "0")
       return {
-        text: `已全局静默 ${command.minutes >= 60 ? `${command.minutes / 60} 小时` : `${command.minutes} 分钟`}，截至 ${parts.month}/${parts.day} ${pad(parts.hour)}:${pad(parts.minute)} 自动恢复，期间推送暂存补发`,
+        text: `已全局静默 ${duration}，截至 ${at} 自动恢复，期间推送暂存补发`,
         flushStash: false,
       }
     }
     case "resume": {
+      if (command.scope === "channel") {
+        if (!ctx.channelId) {
+          return { text: "本通道恢复需要在渠道里使用", flushStash: false }
+        }
+        await clearChannelMute(db, ctx.channelId)
+        return { text: "已恢复本通道推送", flushStash: false }
+      }
       await clearMute(db)
       return { text: "已解除静默，暂存的推送会立即合并补发", flushStash: true }
     }
@@ -149,5 +193,13 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
 }
 
 export function unknownCommandText(): string {
-  return `没有匹配到指令，回复「帮助」查看可用指令（${commandDisplayName("help")}）`
+  return "没有识别到指令，回复「帮助」查看全部指令"
+}
+
+export function aiUnavailableText(): string {
+  return "识别服务暂时不可用，回复「帮助」查看全部指令"
+}
+
+export function muteDurationText(): string {
+  return MUTE_DURATION_HINT
 }

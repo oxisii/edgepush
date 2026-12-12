@@ -16,6 +16,7 @@ import { recordPushHistory, type PushSourceMeta } from "@/lib/push-history"
 import { generateId } from "@/lib/utils"
 import { drainAndProcessInbox } from "@/lib/commands/inbox"
 import { stashIfMuted } from "@/lib/commands/reply"
+import { channelMuteActiveAt, getChannelMutes } from "@/lib/commands/store"
 import { getTimezone } from "@/lib/timezone"
 
 export type PushDb = DrizzleD1Database<typeof schema>
@@ -167,6 +168,7 @@ export async function sendToChannels(
   const isTest = source?.type === "channel_test"
   const now = new Date()
   const timeZone = await getTimezone(db)
+  const channelMutes = await getChannelMutes(db)
 
   const attempted: Array<{ channel: ChannelRow; index: number }> = []
   const details: ChannelPushDetail[] = []
@@ -184,6 +186,16 @@ export async function sendToChannels(
       now,
       { test: isTest },
     )
+    if (!isTest && channelMuteActiveAt(channelMutes, channel.id, now.getTime())) {
+      details[index] = {
+        channelId: channel.id,
+        channelName: channel.name,
+        ok: false,
+        message: "本通道静默中，已跳过",
+        status: "skip",
+      }
+      continue
+    }
     if (decision === "skip") {
       details[index] = {
         channelId: channel.id,

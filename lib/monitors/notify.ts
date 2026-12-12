@@ -16,7 +16,7 @@ export async function notify(
       type: "monitor",
       label: monitor.name,
       userId: monitor.userId,
-    })
+    }, monitor.userId)
   } catch (error) {
     console.warn(`[monitors] notify failed for ${monitor.id}`, error)
   }

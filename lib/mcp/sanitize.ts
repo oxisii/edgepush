@@ -3,6 +3,7 @@ import type { Following } from "@/lib/db/schema/followings"
 import type { Integration } from "@/lib/db/schema/integrations"
 import type { FollowingSourceAddress } from "@/lib/following/source"
 import { normalizeSubscribedEventsJson } from "@/lib/channels/events"
+import { redactUrlCredentials } from "@/lib/url-redact"
 
 export function maskUrl(url: string | null): string | null {
   if (!url) return null
@@ -40,14 +41,7 @@ export function sanitizeIntegration(i: Integration) {
 }
 
 export function sanitizeFollowingSourceUrl(url: string): string {
-  try {
-    const u = new URL(url)
-    if (u.searchParams.has("key")) {
-      u.searchParams.delete("key")
-      return u.toString()
-    }
-  } catch {}
-  return url
+  return redactUrlCredentials(url)
 }
 
 export function sanitizeFollowingRow(f: Following) {
@@ -57,6 +51,7 @@ export function sanitizeFollowingRow(f: Following) {
     type: f.type,
     sourceUrl: sanitizeFollowingSourceUrl(f.sourceUrl),
     sourceLabel: sanitizeFollowingSourceUrl(f.sourceLabel),
+    latestItemUrl: f.latestItemUrl ? sanitizeFollowingSourceUrl(f.latestItemUrl) : null,
     rsshubTarget: f.rsshubTarget,
     rsshubIdentifier: f.rsshubIdentifier,
     notify: f.notify,
@@ -67,7 +62,6 @@ export function sanitizeFollowingRow(f: Following) {
     lastCheckedAt: f.lastCheckedAt,
     lastPushedAt: f.lastPushedAt,
     latestItemTitle: f.latestItemTitle,
-    latestItemUrl: f.latestItemUrl,
     createdAt: f.createdAt,
     updatedAt: f.updatedAt,
   }

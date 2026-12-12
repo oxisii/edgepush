@@ -14,6 +14,7 @@ import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin
 import { normalizeMessageForTemplates } from "@/lib/message-normalize"
 import { recordPushHistory, type PushSourceMeta } from "@/lib/push-history"
 import { generateId } from "@/lib/utils"
+import { allowPushEntry } from "@/lib/rate-limit"
 import { drainAndProcessInbox } from "@/lib/commands/inbox"
 import { stashIfMuted } from "@/lib/commands/reply"
 import { channelMuteActiveAt, getChannelMutes } from "@/lib/commands/store"
@@ -45,6 +46,15 @@ export interface DetailedPushResult extends PushResult {
 
 export interface SendOptions {
   event?: ChannelEventType
+}
+
+const CHANNEL_ERROR_MAX_LENGTH = 200
+
+function channelErrorMessage(error: unknown): string {
+  const message = error instanceof Error && error.message ? error.message : "推送失败"
+  return message.length > CHANNEL_ERROR_MAX_LENGTH
+    ? `${message.slice(0, CHANNEL_ERROR_MAX_LENGTH)}…`
+    : message
 }
 
 type ChannelRow = typeof channels.$inferSelect
@@ -248,12 +258,7 @@ export async function sendToChannels(
       channelId: channel.id,
       channelName: channel.name,
       ok: results[i].status === "fulfilled",
-      message:
-        results[i].status === "fulfilled"
-          ? "推送成功"
-          : results[i].reason instanceof Error
-            ? results[i].reason.message
-            : "推送失败",
+      message: results[i].status === "fulfilled" ? "推送成功" : channelErrorMessage(results[i].reason),
       status: "send",
     }
   }
@@ -313,12 +318,19 @@ export async function pushToEndpointId(
   payload: Record<string, any>,
   ruleOverride?: string | null,
   source?: PushSourceMeta,
+  expectedUserId?: string | null,
 ): Promise<PushResult> {
   const endpoint = await db.query.endpoints.findFirst({
     where: eq(endpoints.id, endpointId),
   })
   if (!endpoint) {
     return { ok: false, status: 404, message: "推送接口不存在" }
+  }
+  if (expectedUserId && endpoint.userId !== expectedUserId) {
+    return { ok: false, status: 403, message: "推送目标不属于该用户" }
+  }
+  if ((source?.type === "endpoint" || source?.type === "bark") && !(await allowPushEntry(db, endpointId))) {
+    return { ok: false, status: 429, message: "请求过于频繁" }
   }
   try {
     return await sendToEndpoint(db, endpoint, payload, ruleOverride, source)
@@ -338,9 +350,10 @@ export async function pushToTarget(
   payload: Record<string, any>,
   ruleOverride?: string | null,
   source?: PushSourceMeta,
+  expectedUserId?: string | null,
 ): Promise<PushResult> {
   if (targetId) {
-    return pushToEndpointId(db, targetId, payload, ruleOverride, source)
+    return pushToEndpointId(db, targetId, payload, ruleOverride, source, expectedUserId)
   }
   return { ok: false, status: 400, message: "未配置推送目标" }
 }

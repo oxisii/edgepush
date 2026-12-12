@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { integrations, INTEGRATION_PROVIDERS } from "@/lib/db/schema/integrations"
 import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
 
@@ -33,6 +34,9 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = createSchema.parse(await request.json())
     const db = getDb()
+    if (!(await targetOwnedByUser(db, userId, parsed.targetId))) {
+      return NextResponse.json({ error: "推送目标不存在" }, { status: 400 })
+    }
     const now = new Date().toISOString()
     const row = {
       id: generateId(),

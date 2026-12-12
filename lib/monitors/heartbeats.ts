@@ -37,7 +37,7 @@ export async function runHeartbeatSweep(db: PushDb, now = new Date()) {
             type: "monitor",
             label: hb.name,
             userId: hb.userId,
-          })
+          }, hb.userId)
         }
         // 下次到期推进到 now 之后，避免 next_due_at 远落后时逐分钟重复推送
         const next = cronNextAfter(hb.cron, nextDue > now ? nextDue : now)

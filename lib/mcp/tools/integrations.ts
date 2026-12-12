@@ -4,6 +4,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { integrations, INTEGRATION_PROVIDERS } from "@/lib/db/schema/integrations"
 import { generateId } from "@/lib/utils"
 import type { McpContext } from "../context"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { ok, fail, zodFail } from "../tool-result"
 import { sanitizeIntegration } from "../sanitize"
 
@@ -62,6 +63,7 @@ export function registerIntegrationTools(server: McpServer, ctx: McpContext) {
     async (args) => {
       try {
         const parsed = integrationCreateSchema.parse(args)
+        if (!(await targetOwnedByUser(db, ownerId, parsed.targetId))) return fail("推送目标不存在")
         const now = new Date().toISOString()
         const row = {
           id: generateId(),
@@ -107,6 +109,9 @@ export function registerIntegrationTools(server: McpServer, ctx: McpContext) {
         })
         if (!existing) return fail("集成不存在")
         const parsed = integrationPatchSchema.parse(rest)
+        if (parsed.targetId !== undefined && !(await targetOwnedByUser(db, ownerId, parsed.targetId))) {
+          return fail("推送目标不存在")
+        }
         const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
         if (parsed.name !== undefined) updates.name = parsed.name
         if (parsed.secret !== undefined) updates.secret = parsed.secret

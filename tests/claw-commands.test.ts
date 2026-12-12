@@ -43,9 +43,13 @@ function settingsDbStub(rows: Record<string, string>) {
       appSettings: {
         findFirst: async ({ where }: any) => {
           const key = extractKey(where)
+          if (key === "owner_user_id" && rows[key] === undefined) {
+            return { key, value: "user1" }
+          }
           return rows[key] !== undefined ? { key, value: rows[key] } : undefined
         },
       },
+      users: { findFirst: async () => ({ id: "user1" }) },
       monitors: { findMany: async () => [] },
       followings: { findMany: async () => [] },
       channels: { findMany: async () => [], findFirst: async () => undefined },
@@ -257,7 +261,7 @@ describe("静默与恢复", () => {
     const db = settingsDbStub({})
     const noMinutes = await executeCommand(db, { name: "mute" }, { userId: "u1" })
     expect(noMinutes.text).toContain("请带上时长")
-    const resume = await executeCommand(db, { name: "resume" }, { userId: "u1" })
+    const resume = await executeCommand(db, { name: "resume" }, { userId: "u1", globalMuteAllowed: true })
     expect(resume.flushStash).toBe(true)
     expect(resume.text).toContain("已解除静默")
   })

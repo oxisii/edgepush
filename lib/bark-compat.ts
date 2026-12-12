@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm"
 import { endpoints } from "@/lib/db/schema/endpoints"
 import { sendToEndpoint, type PushDb, type PushResult } from "@/lib/push"
+import { allowPushEntry } from "@/lib/rate-limit"
 
 export interface BarkPayloadInput {
   title?: string
@@ -77,6 +78,9 @@ export async function pushBarkPayload(
     })
     if (!endpoint) {
       return { ok: false, status: 404, message: "推送接口不存在" }
+    }
+    if (!(await allowPushEntry(db, endpointId))) {
+      return { ok: false, status: 429, message: "请求过于频繁" }
     }
     return await sendToEndpoint(db, endpoint, payload, null, {
       type: "bark",

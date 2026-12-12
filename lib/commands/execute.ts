@@ -1,4 +1,4 @@
-import { and, desc, eq, gt } from "drizzle-orm"
+import { and, desc, eq, gt, inArray } from "drizzle-orm"
 import { channels } from "@/lib/db/schema/channels"
 import { followings } from "@/lib/db/schema/followings"
 import { incidents, monitors } from "@/lib/db/schema/monitors"
@@ -15,6 +15,7 @@ import {
   setMuteUntil,
 } from "./store"
 import { getTimezone, zoneParts } from "@/lib/timezone"
+import { isOwnerUser } from "@/lib/owner"
 
 const LIST_LIMIT = 10
 
@@ -41,7 +42,7 @@ function formatUntil(timeZone: string, until: number): string {
 
 async function buildStatusText(db: PushDb, userId: string, timeZone: string, now: Date): Promise<string> {
   const monitorList = await db.query.monitors.findMany({
-    where: eq(monitors.isActive, true),
+    where: and(eq(monitors.isActive, true), eq(monitors.userId, userId)),
   })
   const up = monitorList.filter((m) => m.status === "up").length
   const down = monitorList.filter((m) => m.status === "down" || m.status === "pending").length
@@ -49,11 +50,17 @@ async function buildStatusText(db: PushDb, userId: string, timeZone: string, now
     where: eq(followings.userId, userId),
   })
   const activeTracks = followingList.filter((f) => f.status === "active").length
-  const recentIncidents = await db.query.incidents.findMany({
-    where: gt(incidents.startedAt, new Date(now.getTime() - 24 * 3600_000).toISOString()),
-    orderBy: [desc(incidents.startedAt)],
-    limit: 3,
-  })
+  const monitorIds = monitorList.map((m) => m.id)
+  const recentIncidents = monitorIds.length
+    ? await db.query.incidents.findMany({
+        where: and(
+          gt(incidents.startedAt, new Date(now.getTime() - 24 * 3600_000).toISOString()),
+          inArray(incidents.monitorId, monitorIds),
+        ),
+        orderBy: [desc(incidents.startedAt)],
+        limit: 3,
+      })
+    : []
   const monitorNameById = new Map(monitorList.map((m) => [m.id, m.name]))
   const lines = [
     `监控 ${up} 正常 / ${down} 异常（共 ${monitorList.length} 个）`,
@@ -70,9 +77,9 @@ async function buildStatusText(db: PushDb, userId: string, timeZone: string, now
   return lines.join("\n")
 }
 
-async function buildMonitorText(db: PushDb, timeZone: string): Promise<string> {
+async function buildMonitorText(db: PushDb, userId: string, timeZone: string): Promise<string> {
   const list = await db.query.monitors.findMany({
-    where: eq(monitors.isActive, true),
+    where: and(eq(monitors.isActive, true), eq(monitors.userId, userId)),
     orderBy: [desc(monitors.lastCheckAt)],
     limit: LIST_LIMIT,
   })
@@ -101,14 +108,20 @@ async function buildTrackText(db: PushDb, userId: string): Promise<string> {
   return lines.join("\n")
 }
 
-async function buildRecentText(db: PushDb, timeZone: string, now: Date): Promise<string> {
+async function buildRecentText(db: PushDb, userId: string, timeZone: string, now: Date): Promise<string> {
+  const monitorList = await db.query.monitors.findMany({
+    where: eq(monitors.userId, userId),
+    columns: { id: true, name: true },
+  })
+  const monitorIds = monitorList.map((m) => m.id)
+  if (monitorIds.length === 0) return "暂无告警记录"
   const recent = await db.query.incidents.findMany({
+    where: inArray(incidents.monitorId, monitorIds),
     orderBy: [desc(incidents.startedAt)],
     limit: LIST_LIMIT,
   })
   if (recent.length === 0) return "暂无告警记录"
   const confirmed = await getConfirmedIncidents(db)
-  const monitorList = await db.query.monitors.findMany({ where: eq(monitors.isActive, true) })
   const monitorNameById = new Map(monitorList.map((m) => [m.id, m.name]))
   const lines = ["最近告警："]
   for (const inc of recent) {
@@ -173,7 +186,10 @@ export interface ExecuteContext {
   channelId?: string
   channelName?: string
   now?: Date
+  globalMuteAllowed?: boolean
 }
+
+const GLOBAL_MUTE_DENIED_TEXT = "全局静默需要实例所有者或全部档密钥"
 
 const MUTE_DURATION_HINT = "请带上时长，如「静默 30 分钟」「静默此通道 10 分钟」"
 
@@ -186,11 +202,11 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
     case "status":
       return { text: await buildStatusText(db, ctx.userId, timeZone, now), flushStash: false }
     case "monitor":
-      return { text: await buildMonitorText(db, timeZone), flushStash: false }
+      return { text: await buildMonitorText(db, ctx.userId, timeZone), flushStash: false }
     case "track":
       return { text: await buildTrackText(db, ctx.userId), flushStash: false }
     case "confirm":
-      return { text: await buildRecentText(db, timeZone, now), flushStash: false }
+      return { text: await buildRecentText(db, ctx.userId, timeZone, now), flushStash: false }
     case "mute": {
       if (typeof command.minutes !== "number") {
         return { text: MUTE_DURATION_HINT, flushStash: false }
@@ -208,6 +224,9 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
           flushStash: false,
         }
       }
+      if (!ctx.globalMuteAllowed) {
+        return { text: GLOBAL_MUTE_DENIED_TEXT, flushStash: false }
+      }
       await setMuteUntil(db, until)
       return {
         text: `已全局静默 ${duration}，截至 ${at} 自动恢复，期间推送暂存补发`,
@@ -221,6 +240,9 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
         }
         await clearChannelMute(db, ctx.channelId)
         return { text: "已恢复本通道推送", flushStash: false }
+      }
+      if (!ctx.globalMuteAllowed) {
+        return { text: GLOBAL_MUTE_DENIED_TEXT, flushStash: false }
       }
       await clearMute(db)
       return { text: "已解除静默，暂存的推送会立即合并补发", flushStash: true }

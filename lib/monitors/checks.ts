@@ -1,6 +1,7 @@
 import { getNestedValue } from "@/lib/utils"
 import type { Monitor } from "@/lib/db/schema/monitors"
 import { outboundFetch, OutboundError, validateOutboundTarget } from "@/lib/outbound"
+import { readBodyLimited, HttpBodyLimitError, CHECK_BODY_LIMIT_BYTES } from "@/lib/http-body"
 
 export interface CheckResult {
   ok: boolean
@@ -29,15 +30,31 @@ function statusOk(status: number, expected?: number | string): boolean {
   return status === single
 }
 
-async function fetchTimed(url: string, init: RequestInit, timeoutMs: number) {
+async function withResponseTimeout<T>(timeoutMs: number, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
-  const started = Date.now()
   try {
-    const response = await outboundFetch(url, { ...init, signal: controller.signal })
-    return { response, latencyMs: Date.now() - started }
+    return await fn(controller.signal)
   } finally {
     clearTimeout(timer)
+  }
+}
+
+async function readCheckBody(response: Response): Promise<string> {
+  try {
+    return await readBodyLimited(response, CHECK_BODY_LIMIT_BYTES)
+  } catch (error) {
+    if (error instanceof HttpBodyLimitError) {
+      throw new CheckBodyError()
+    }
+    throw error
+  }
+}
+
+class CheckBodyError extends Error {
+  constructor() {
+    super("响应体超过大小限制")
+    this.name = "CheckBodyError"
   }
 }
 
@@ -48,37 +65,48 @@ async function checkHttp(config: any): Promise<CheckResult> {
   }
   const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS
   try {
-    const { response, latencyMs } = await fetchTimed(
-      url,
-      {
+    return await withResponseTimeout(timeoutMs, async (signal) => {
+      const started = Date.now()
+      const response = await outboundFetch(url, {
         method: (config.method || "GET").toUpperCase(),
         headers: config.headers || undefined,
         body: ["POST", "PUT", "PATCH"].includes((config.method || "GET").toUpperCase())
           ? config.body
           : undefined,
-      },
-      timeoutMs,
-    )
-    const text = await response.text().catch(() => "")
-    if (!statusOk(response.status, config.expectedStatus)) {
-      return {
-        ok: false,
-        latencyMs,
-        statusCode: response.status,
-        detail: `状态码 ${response.status} 不符合预期`,
+        signal,
+      })
+      const latencyMs = Date.now() - started
+      let text: string
+      try {
+        text = await readCheckBody(response)
+      } catch (error) {
+        return {
+          ok: false,
+          latencyMs,
+          statusCode: response.status,
+          detail: error instanceof CheckBodyError ? error.message : "响应体读取失败",
+        }
       }
-    }
-    const keywords: string[] = Array.isArray(config.keywords) ? config.keywords : []
-    const missing = keywords.filter((k) => k && !text.includes(k))
-    if (missing.length > 0) {
-      return {
-        ok: false,
-        latencyMs,
-        statusCode: response.status,
-        detail: `内容缺少关键字: ${missing.join(", ")}`,
+      if (!statusOk(response.status, config.expectedStatus)) {
+        return {
+          ok: false,
+          latencyMs,
+          statusCode: response.status,
+          detail: `状态码 ${response.status} 不符合预期`,
+        }
       }
-    }
-    return { ok: true, latencyMs, statusCode: response.status, detail: null }
+      const keywords: string[] = Array.isArray(config.keywords) ? config.keywords : []
+      const missing = keywords.filter((k) => k && !text.includes(k))
+      if (missing.length > 0) {
+        return {
+          ok: false,
+          latencyMs,
+          statusCode: response.status,
+          detail: `内容缺少关键字: ${missing.join(", ")}`,
+        }
+      }
+      return { ok: true, latencyMs, statusCode: response.status, detail: null }
+    })
   } catch (error) {
     return {
       ok: false,
@@ -143,12 +171,15 @@ async function checkDns(config: any): Promise<CheckResult> {
   }
   const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS
   try {
-    const { response, latencyMs } = await fetchTimed(
-      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${encodeURIComponent(recordType)}`,
-      { headers: { accept: "application/dns-json" } },
-      timeoutMs,
-    )
-    const data = (await response.json()) as any
+    const { response, latencyMs } = await withResponseTimeout(timeoutMs, async (signal) => {
+      const started = Date.now()
+      const response = await outboundFetch(
+        `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${encodeURIComponent(recordType)}`,
+        { headers: { accept: "application/dns-json" }, signal },
+      )
+      return { response, latencyMs: Date.now() - started }
+    })
+    const data = (await readCheckBody(response).then((text) => JSON.parse(text))) as any
     const answers: string[] = Array.isArray(data?.Answer)
       ? data.Answer.map((a: any) => String(a.data ?? ""))
       : []
@@ -199,12 +230,30 @@ async function checkApi(config: any): Promise<CheckResult> {
     }
     const body = step.body ? interpolateVars(String(step.body), vars) : undefined
     try {
-      const { response } = await fetchTimed(
-        url,
-        { method: (step.method || "GET").toUpperCase(), headers, body },
-        timeoutMs,
-      )
-      const text = await response.text().catch(() => "")
+      const { response, text, bodyError } = await withResponseTimeout(timeoutMs, async (signal) => {
+        const response = await outboundFetch(url, {
+          method: (step.method || "GET").toUpperCase(),
+          headers,
+          body,
+          signal,
+        })
+        let text = ""
+        let bodyError: string | null = null
+        try {
+          text = await readCheckBody(response)
+        } catch (error) {
+          bodyError = error instanceof CheckBodyError ? error.message : "响应体读取失败"
+        }
+        return { response, text, bodyError }
+      })
+      if (bodyError) {
+        return {
+          ok: false,
+          latencyMs: Date.now() - started,
+          statusCode: response.status,
+          detail: `第 ${i + 1} 步${bodyError}`,
+        }
+      }
       if (!statusOk(response.status, step.expectStatus)) {
         return {
           ok: false,

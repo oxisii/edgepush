@@ -194,7 +194,14 @@ export async function clearBindFailures(db: PushDb, channelId: string, senderId:
   await removeSetting(db, failKey(channelId, senderId))
 }
 
-const FULL_ONLY_COMMANDS: ReadonlySet<CommandName> = new Set(["track", "mute", "resume"])
+const FULL_ONLY_COMMANDS: ReadonlySet<CommandName> = new Set([
+  "status",
+  "monitor",
+  "track",
+  "confirm",
+  "mute",
+  "resume",
+])
 
 export function commandAllowedForTier(name: CommandName, tier: McpKeyTier): boolean {
   if (tier === "full") return true

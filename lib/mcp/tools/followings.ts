@@ -20,6 +20,7 @@ import { readRsshubConfig } from "@/lib/following/rsshub-config"
 import { checkFollowing, recordInitialItems } from "@/lib/following/run"
 import { computeFollowingSource, fetchInitialItems } from "@/lib/following/source"
 import { generateId } from "@/lib/utils"
+import { redactUrlCredentials } from "@/lib/url-redact"
 import type { McpContext } from "../context"
 import { ok, fail, zodFail } from "../tool-result"
 import {
@@ -222,6 +223,13 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
           const effectiveTarget: RssHubTarget | null | undefined =
             parsed.rsshubTarget ?? (effectiveType === "rsshub" ? (following.rsshubTarget as RssHubTarget | null) : null)
           let effectiveSource = parsed.source
+          if (
+            effectiveSource !== undefined &&
+            effectiveSource !== following.sourceUrl &&
+            effectiveSource === redactUrlCredentials(following.sourceUrl)
+          ) {
+            effectiveSource = following.sourceUrl
+          }
           if (effectiveSource === undefined) {
             if (effectiveType === "github") effectiveSource = following.sourceLabel
             else if (effectiveType === "rss") effectiveSource = following.sourceUrl

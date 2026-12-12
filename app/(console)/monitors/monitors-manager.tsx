@@ -35,6 +35,7 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { Switch } from "@/components/ui/switch"
 import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
 import { formatDate } from "@/lib/utils"
@@ -73,6 +74,7 @@ interface FormState {
   targetId: string
   config: string
   isActive: boolean
+  isPublic: boolean
 }
 
 const emptyForm: FormState = {
@@ -82,6 +84,7 @@ const emptyForm: FormState = {
   targetId: "",
   config: CONFIG_PLACEHOLDER.http,
   isActive: true,
+  isPublic: false,
 }
 
 export function MonitorsManager({
@@ -119,6 +122,7 @@ export function MonitorsManager({
       targetId: m.targetId ?? "",
       config,
       isActive: m.isActive,
+      isPublic: m.isPublic ?? false,
     })
     setError("")
     setOpen(true)
@@ -142,6 +146,7 @@ export function MonitorsManager({
         targetType: form.targetId ? "endpoint" : null,
         targetId: form.targetId || null,
         isActive: form.isActive,
+        isPublic: form.isPublic,
       }
       const res = await fetch(
         editing ? `/api/monitors/${editing.id}` : "/api/monitors",
@@ -238,6 +243,7 @@ export function MonitorsManager({
                         {m.targetType ? "推送接口" : "不推送"}
                         {m.targetId ? ` ${m.targetId.slice(0, 8)}…` : ""}
                       </span>
+                      <span>{m.isPublic ? "状态页公开" : "状态页私有"}</span>
                     </RowMeta>
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground lg:table-cell">{TYPE_LABELS[m.type] ?? m.type}</TableCell>
@@ -271,7 +277,7 @@ export function MonitorsManager({
           <DialogHeader>
             <DialogTitle>{editing ? "编辑监控" : "新建监控"}</DialogTitle>
             <DialogDescription>
-              首次失败会延迟 1 分钟复查，确认故障后只推送一次；恢复时再推送一次并带故障时长。
+              首次失败会延迟 1 分钟复查，确认故障后只推送一次；恢复时再推送一次并带故障时长
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">
@@ -318,6 +324,13 @@ export function MonitorsManager({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <Label>状态页公开</Label>
+              <Switch
+                checked={form.isPublic}
+                onCheckedChange={(v) => setForm({ ...form, isPublic: v })}
+              />
             </div>
             <div className="grid gap-1.5">
               <Label>配置（JSON）</Label>

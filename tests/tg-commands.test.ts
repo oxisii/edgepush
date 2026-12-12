@@ -72,6 +72,9 @@ function settingsDbStub(rows: Record<string, string>, data: StubData = {}) {
       appSettings: {
         findFirst: async ({ where }: any) => {
           const key = extractKey(where)
+          if (key === "owner_user_id" && rows[key] === undefined) {
+            return { key, value: "u1" }
+          }
           return rows[key] !== undefined ? { key, value: rows[key] } : undefined
         },
       },
@@ -252,6 +255,7 @@ describe("AI 系统上下文与自定义提示词", () => {
       channel: { name: "TG 机器人" },
       userId: "u1",
       now: NOW,
+      includeMonitors: true,
     })
     expect(context.timeZone).toBe("Asia/Singapore")
     expect(context.monitors).toEqual([
@@ -843,9 +847,6 @@ describe("指令菜单按密钥档位展示", () => {
     expect(telegramMenuFor("unbound").map((e) => e.command)).toEqual(["bind", "help"])
     expect(telegramMenuFor("push").map((e) => e.command)).toEqual([
       "help",
-      "status",
-      "monitors",
-      "ack",
       "test",
     ])
     expect(telegramMenuFor("full")).toEqual(TELEGRAM_COMMAND_MENU)

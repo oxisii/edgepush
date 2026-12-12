@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { channels } from "@/lib/db/schema/channels"
 import { followings } from "@/lib/db/schema/followings"
 import { monitors } from "@/lib/db/schema/monitors"
@@ -40,15 +40,22 @@ export function emptyAiCommandContext(now = new Date()): AiCommandContext {
 
 export async function collectAiCommandContext(
   db: PushDb,
-  params: { channel: { name: string }; userId: string; now?: Date },
+  params: {
+    channel: { name: string }
+    userId: string
+    now?: Date
+    includeMonitors?: boolean
+  },
 ): Promise<AiCommandContext> {
   const now = params.now ?? new Date()
   const timeZone = await getTimezone(db)
-  const monitorList = await db.query.monitors.findMany({
-    where: eq(monitors.isActive, true),
-    orderBy: [desc(monitors.lastCheckAt)],
-    limit: CONTEXT_LIST_LIMIT,
-  })
+  const monitorList = params.includeMonitors
+    ? await db.query.monitors.findMany({
+        where: and(eq(monitors.isActive, true), eq(monitors.userId, params.userId)),
+        orderBy: [desc(monitors.lastCheckAt)],
+        limit: CONTEXT_LIST_LIMIT,
+      })
+    : []
   const followingList = await db.query.followings.findMany({
     where: eq(followings.userId, params.userId),
     orderBy: [desc(followings.lastPushedAt)],

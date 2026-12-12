@@ -19,9 +19,13 @@ function settingsDbStub(rows: Record<string, string>, data: Record<string, any[]
       appSettings: {
         findFirst: async ({ where }: any) => {
           const key = extractKey(where)
+          if (key === "owner_user_id" && rows[key] === undefined) {
+            return { key, value: "u1" }
+          }
           return rows[key] !== undefined ? { key, value: rows[key] } : undefined
         },
       },
+      users: { findFirst: async () => ({ id: "u1" }) },
       monitors: { findMany: async () => data.monitors ?? [] },
       followings: { findMany: async () => data.followings ?? [] },
       channels: { findMany: async () => data.channels ?? [], findFirst: async () => undefined },

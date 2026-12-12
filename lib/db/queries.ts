@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import type { PushDb } from "@/lib/push"
 import { resolveEndpointChannels } from "@/lib/push"
+import { redactUrlCredentials } from "@/lib/url-redact"
 import { endpoints, endpointChannels, EndpointWithChannels } from "@/lib/db/schema/endpoints"
 import { channels } from "@/lib/db/schema/channels"
 import {
@@ -130,9 +131,19 @@ export async function attachFollowingChannels(
       limit: 1,
     })
     const latest = latestRows[0]
-      ? { title: latestRows[0].title, url: latestRows[0].url, publishedAt: latestRows[0].publishedAt }
+      ? {
+          title: latestRows[0].title,
+          url: latestRows[0].url ? redactUrlCredentials(latestRows[0].url) : null,
+          publishedAt: latestRows[0].publishedAt,
+        }
       : null
-    result.push({ ...following, channels: summaries, latestItem: latest })
+    result.push({
+      ...following,
+      sourceUrl: redactUrlCredentials(following.sourceUrl),
+      sourceLabel: redactUrlCredentials(following.sourceLabel),
+      channels: summaries,
+      latestItem: latest,
+    })
   }
   return result
 }

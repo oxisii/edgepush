@@ -5,6 +5,7 @@ import { heartbeats } from "@/lib/db/schema/monitors"
 import { isValidCron, cronNextAfter } from "@/lib/monitors/cron"
 import { generateId } from "@/lib/utils"
 import type { McpContext } from "../context"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { ok, fail, zodFail } from "../tool-result"
 
 const heartbeatCreateSchema = z.object({
@@ -59,6 +60,7 @@ export function registerHeartbeatTools(server: McpServer, ctx: McpContext) {
         if (!isValidCron(parsed.cron)) return fail("cron 表达式非法（需 5 段：分 时 日 月 周）")
         const next = cronNextAfter(parsed.cron, new Date())
         if (!next) return fail("cron 表达式无法计算下次触发时间")
+        if (!(await targetOwnedByUser(db, ownerId, parsed.targetId ?? null))) return fail("推送目标不存在")
         const now = new Date().toISOString()
         const row = {
           id: generateId(),
@@ -116,6 +118,9 @@ export function registerHeartbeatTools(server: McpServer, ctx: McpContext) {
         })
         if (!hb) return fail("心跳不存在")
         const parsed = heartbeatPatchSchema.parse(rest)
+        if (parsed.targetId !== undefined && !(await targetOwnedByUser(db, ownerId, parsed.targetId))) {
+          return fail("推送目标不存在")
+        }
         const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
         if (parsed.name !== undefined) updates.name = parsed.name
         if (parsed.targetType !== undefined) updates.targetType = parsed.targetType

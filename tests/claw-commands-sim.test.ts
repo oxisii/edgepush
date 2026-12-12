@@ -29,6 +29,8 @@ function settingsDbStub(rows: Record<string, string>, channelRows: any[] = []) {
       },
       monitors: { findMany: async () => [] },
       followings: { findMany: async () => [] },
+      channelKeyBindings: { findFirst: async () => undefined, findMany: async () => [] },
+      mcpKeys: { findFirst: async () => undefined, findMany: async () => [] },
       incidents: { findMany: async () => [] },
     },
     insert: () => ({

@@ -96,6 +96,7 @@ export function buildSystemPrompt(context: AiCommandContext, customPrompt?: stri
     "- monitor 监控：监控列表与状态",
     "- track 追踪：追踪列表与最近更新",
     "- confirm 最近：查看最近告警并确认最近未确认一条",
+    "- testpush 测试推送：向当前渠道发送一条测试推送",
     "- mute 静默：需要 minutes 参数（分钟数）；scope 为 channel 表示只静默当前通道，global 表示全局静默",
     "- resume 恢复：提前解除静默；scope 为 channel 表示只恢复当前通道",
     `当前渠道：${context.channelName || "未知渠道"}`,
@@ -114,8 +115,9 @@ export function buildSystemPrompt(context: AiCommandContext, customPrompt?: stri
     "- 「都有啥监控」「哪些在故障」映射 monitor",
     "- 「我关注的东西有更新吗」映射 track",
     "- 「刚才那条告警我知道了」映射 confirm",
+    "- 「发条测试推送」「test push」映射 testpush",
     "只输出一个 JSON 对象，不要输出任何其他文字：",
-    '{"command":"help|status|monitor|track|confirm|mute|resume","minutes":可选，仅 mute 需要,"scope":可选，"global" 或 "channel","confidence":0 到 1 的置信度}',
+    '{"command":"help|status|monitor|track|confirm|mute|resume|testpush","minutes":可选，仅 mute 需要,"scope":可选，"global" 或 "channel","confidence":0 到 1 的置信度}',
     `scope 只能是 ${COMMAND_SCOPES.join(" 或 ")}；无法映射到任何指令时 command 填 help、confidence 填 0.1`,
   ]
   const extra = String(customPrompt ?? "").trim()

@@ -148,6 +148,8 @@ function settingsDbStub(rows: Record<string, string>) {
           return rows[key] !== undefined ? { key, value: rows[key] } : undefined
         },
       },
+      channelKeyBindings: { findFirst: async () => undefined, findMany: async () => [] },
+      mcpKeys: { findFirst: async () => undefined, findMany: async () => [] },
     },
     insert: () => ({
       values: (v: any) => ({

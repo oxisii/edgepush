@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm"
 import { customAlphabet } from "nanoid"
+import { channelKeyBindings } from "@/lib/db/schema/channel-key-bindings"
 import { mcpKeys, type McpKey, type McpKeyTier } from "@/lib/db/schema/mcp-keys"
 import type { PushDb } from "@/lib/push"
 import { generateId } from "@/lib/utils"
@@ -53,5 +54,6 @@ export async function createMcpKey(
 export async function regenerateMcpKey(db: PushDb, id: string): Promise<string> {
   const rawKey = generateMcpKey()
   await db.update(mcpKeys).set({ keyValue: rawKey, keyHash: null }).where(eq(mcpKeys.id, id))
+  await db.delete(channelKeyBindings).where(eq(channelKeyBindings.mcpKeyId, id))
   return rawKey
 }

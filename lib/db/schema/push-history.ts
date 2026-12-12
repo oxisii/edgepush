@@ -30,14 +30,8 @@ export const pushHistory = sqliteTable("push_history", {
   createdAtIdx: index("push_history_created_at_idx").on(t.createdAt),
 }))
 
-export type PushHistory = typeof pushHistory.$inferSelect
-export type NewPushHistory = typeof pushHistory.$inferInsert
-
 export const appSettings = sqliteTable("app_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 })
-
-export type AppSetting = typeof appSettings.$inferSelect
-export type NewAppSetting = typeof appSettings.$inferInsert

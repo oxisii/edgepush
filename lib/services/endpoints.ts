@@ -41,18 +41,6 @@ export async function deleteEndpoint(id: string) {
   }
 }
 
-export async function toggleEndpointStatus(id: string) {
-  const res = await fetch(`${API_URL}/${id}/toggle`, {
-    method: "POST"
-  })
-
-  if (!res.ok) {
-    throw new Error("切换状态失败")
-  }
-
-  return res.json() as Promise<Endpoint>
-}
-
 export async function testEndpoint(id: string, rule: string) {
   const exampleBody = generateExampleBody(rule)
   const res = await fetch(`/api/push/${id}`, {

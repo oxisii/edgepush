@@ -10,12 +10,7 @@ export class QqGateway extends ServiceGatewayDO {
 
   constructor(ctx: DurableObjectState, env: CloudflareEnv) {
     super(ctx, env)
-
-    const runtime: QqRuntime = {
-      env: this.env,
-      storage: this.state.storage,
-      waitUntil: (promise) => this.state.waitUntil(promise),
-    }
+    const runtime: QqRuntime = this.gatewayRuntime()
     this.connection = new QqConnection(runtime)
     ctx.blockConcurrencyWhile(async () => {
       await this.connection.loadCredentials()
@@ -23,9 +18,7 @@ export class QqGateway extends ServiceGatewayDO {
     this.host = {
       ...runtime,
       connection: this.connection,
-      serviceName: () => this.serviceName(),
-      json: (data, status = 200) => this.json(data, status),
-      errorMessage: (error) => this.errorMessage(error),
+      ...this.gatewayHostBindings(),
     }
   }
 

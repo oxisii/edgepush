@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { mcpKeys, MCP_KEY_TIERS } from "@/lib/db/schema/mcp-keys"
 import { z } from "zod"
 
@@ -20,8 +20,8 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const existing = await ownedKey(id)
   if (!existing) return NextResponse.json({ error: "密钥不存在" }, { status: 404 })
@@ -39,9 +39,7 @@ export async function PATCH(
       hasKeyValue: Boolean(row!.keyValue),
     })
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })
-    }
+    if (error instanceof z.ZodError) return zodErrorResponse(error)
     console.error("[MCP_KEYS_PATCH]", error)
     return NextResponse.json({ error: "更新失败" }, { status: 500 })
   }
@@ -51,8 +49,8 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const existing = await ownedKey(id)
   if (!existing) return NextResponse.json({ error: "密钥不存在" }, { status: 404 })

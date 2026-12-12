@@ -1,4 +1,5 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
+import { requireWebhook } from "./shared"
 
 interface BarkMessage {
   title?: string
@@ -210,12 +211,8 @@ export class BarkChannel extends BaseChannel {
     message: BarkMessage,
     options: SendMessageOptions
   ): Promise<Response> {
-    const { webhook } = options
-    
-    if (!webhook) {
-      throw new Error("缺少 Bark 服务器地址")
-    }
-    
+    const webhook = requireWebhook(options, "缺少 Bark 服务器地址")
+
     console.log('sendBarkMessage message:', message)
 
     // 准备POST请求的数据

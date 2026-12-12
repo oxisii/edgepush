@@ -114,11 +114,6 @@ export const followingChannelsRelations = relations(followingChannels, ({ one })
 }))
 
 export type Following = typeof followings.$inferSelect
-export type NewFollowing = typeof followings.$inferInsert
-export type FollowingItem = typeof followingItems.$inferSelect
-export type NewFollowingItem = typeof followingItems.$inferInsert
-export type FollowingChannel = typeof followingChannels.$inferSelect
-export type NewFollowingChannel = typeof followingChannels.$inferInsert
 /** 列表展示用的通道摘要 */
 export type FollowingChannelSummary = {
   id: string

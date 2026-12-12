@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { and, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { heartbeats } from "@/lib/db/schema/monitors"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { isValidCron, cronNextAfter } from "@/lib/monitors/cron"
 import { z } from "zod"
 
@@ -25,8 +25,8 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const hb = await owned(userId, id)
   if (!hb) return NextResponse.json({ error: "心跳不存在" }, { status: 404 })
@@ -37,8 +37,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const hb = await owned(userId, id)
   if (!hb) return NextResponse.json({ error: "心跳不存在" }, { status: 404 })
@@ -61,9 +61,7 @@ export async function PATCH(
     await db.update(heartbeats).set(updates).where(eq(heartbeats.id, id))
     return NextResponse.json(await owned(userId, id))
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.errors[0]?.message ?? "参数错误" }, { status: 400 })
-    }
+    if (error instanceof z.ZodError) return zodErrorResponse(error)
     console.error("[HEARTBEATS_PATCH]", error)
     return NextResponse.json({ error: "更新失败" }, { status: 500 })
   }
@@ -73,8 +71,8 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   const { id } = await params
   const hb = await owned(userId, id)
   if (!hb) return NextResponse.json({ error: "心跳不存在" }, { status: 404 })

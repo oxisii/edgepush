@@ -1,4 +1,5 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
+import { requireWebhook } from "./shared"
 
 interface WebhookMessage {
   method?: string
@@ -49,11 +50,7 @@ export class WebhookChannel extends BaseChannel {
     message: WebhookMessage,
     options: SendMessageOptions
   ): Promise<Response> {
-    const { webhook } = options
-    
-    if (!webhook) {
-      throw new Error("缺少 Webhook 地址")
-    }
+    const webhook = requireWebhook(options, "缺少 Webhook 地址")
 
     console.log('sendWebhookMessage message:', message)
 

@@ -1,11 +1,9 @@
-export const DEFAULT_CRON_INTERVAL_MINUTES = 5;
-export const ALLOWED_CRON_INTERVALS = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60];
-
-export const isValidCronInterval = (value: number): boolean =>
-  Number.isInteger(value) && value >= 1 && value <= 60 && 60 % value === 0;
-
-export const cronExpressionFor = (minutes: number): string =>
-  minutes === 60 ? '0 * * * *' : `*/${minutes} * * * *`;
+import {
+  ALLOWED_CRON_INTERVALS,
+  cronExpressionFor,
+  DEFAULT_CRON_INTERVAL_MINUTES,
+  isValidCronIntervalMinutes,
+} from '../lib/task-schedule';
 
 export const resolveCronTrigger = (
   raw: string | undefined,
@@ -16,7 +14,7 @@ export const resolveCronTrigger = (
     return { minutes, expression: cronExpressionFor(minutes) };
   }
   const parsed = Number(raw.trim());
-  if (!isValidCronInterval(parsed)) {
+  if (!isValidCronIntervalMinutes(parsed)) {
     const minutes = DEFAULT_CRON_INTERVAL_MINUTES;
     console.log(`CRON_INTERVAL_MINUTES=${raw} 不合法（合法值为整除 60 的分钟数：${ALLOWED_CRON_INTERVALS.join('/')}），回落为 ${minutes} 分钟，触发器 ${cronExpressionFor(minutes)}`);
     return { minutes, expression: cronExpressionFor(minutes) };

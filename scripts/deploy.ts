@@ -2,7 +2,7 @@ import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { cronExpressionFor, resolveCronTrigger } from './cron-trigger';
+import { resolveCronTrigger } from './cron-trigger';
 
 // Product name is OnPush; production uses Worker/D1 name `onpush`.
 const dbName = process.env.D1_DATABASE_NAME || 'onpush';
@@ -145,8 +145,6 @@ const deployWorker = () => {
   }
   console.log('Deployment completed successfully');
 };
-
-export const getResolvedCronIntervalMinutes = () => resolvedCronIntervalMinutes;
 
 const main = async () => {
   try {

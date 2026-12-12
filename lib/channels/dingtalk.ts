@@ -1,4 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
+import { requireWebhook } from "./shared"
+import { generateBotSign } from "./sign"
 
 interface DingTalkMessage {
   msgtype: string
@@ -87,38 +89,13 @@ export class DingTalkChannel extends BaseChannel {
     ]
   }
 
-  async generateDingTalkSign(secret: string, timestamp: number): Promise<string> {
-    const encoder = new TextEncoder()
-    const keyData = encoder.encode(secret)
-    const msgData = encoder.encode(`${timestamp}\n${secret}`)
-
-    const key = await crypto.subtle.importKey(
-      'raw',
-      keyData,
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign']
-    )
-
-    const signature = await crypto.subtle.sign(
-      'HMAC',
-      key,
-      msgData
-    )
-
-    return btoa(String.fromCharCode(...new Uint8Array(signature)))
-  }
-
   async sendMessage(
     message: DingTalkMessage,
     options: SendMessageOptions
   ): Promise<Response> {
     try {
-      const { webhook, secret } = options
-      
-      if (!webhook) {
-        throw new Error("缺少 Webhook 地址")
-      }
+      const { secret } = options
+      const webhook = requireWebhook(options, "缺少 Webhook 地址")
       
       if (message.msgtype === 'actionCard' && message.actionCard?.btns && typeof message.actionCard.btns === 'string') {
         message.actionCard.btns = JSON.parse(message.actionCard.btns as unknown as string);
@@ -127,7 +104,7 @@ export class DingTalkChannel extends BaseChannel {
       let url = webhook
       if (secret) {
         const timestamp = Date.now()
-        const sign = await this.generateDingTalkSign(secret, timestamp)
+        const sign = await generateBotSign(secret, timestamp)
         const urlObj = new URL(webhook)
         urlObj.searchParams.append('timestamp', timestamp.toString())
         urlObj.searchParams.append('sign', sign)

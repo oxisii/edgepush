@@ -23,4 +23,3 @@ export const scheduledPushes = sqliteTable("scheduled_pushes", {
 }))
 
 export type ScheduledPush = typeof scheduledPushes.$inferSelect
-export type NewScheduledPush = typeof scheduledPushes.$inferInsert

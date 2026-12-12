@@ -4,11 +4,11 @@ import { drizzle } from "drizzle-orm/d1"
 import * as schema from "../lib/db/schema"
 import { pollWeixinChannels } from "../lib/weixin/poll"
 import {
-  runHeartbeatSweep,
   runMonitorSweep,
   runPendingRechecks,
-  runScheduledPushes,
 } from "../lib/monitors/run"
+import { runHeartbeatSweep } from "../lib/monitors/heartbeats"
+import { runScheduledPushes } from "../lib/schedules/run"
 import { runFollowingSweep } from "../lib/following/run"
 import { readRsshubConfig } from "../lib/following/rsshub-config"
 import { cleanupExpiredPushHistory } from "../lib/push-history"

@@ -1,19 +1,5 @@
-import type { MessageTemplate } from "./base"
+import type { MessageTemplate, TemplateField } from "./base"
 import type { ChannelType } from "./index"
-
-/** Cloud Mail 收到新邮件后 POST 到 OnPush 的 JSON 字段（mail-worker webhook-service） */
-export const CLOUDMAIL_WEBHOOK_BODY_FIELDS = [
-  "emailId",
-  "sendEmail",
-  "sendName",
-  "toEmail",
-  "toName",
-  "subject",
-  "text",
-  "content",
-  "code",
-  "createTime",
-] as const
 
 const CLOUDMAIL_TEMPLATE_META = {
   type: "cloudmail",
@@ -21,6 +7,20 @@ const CLOUDMAIL_TEMPLATE_META = {
   description:
     "适配 Cloud Mail Webhook：POST JSON 含 subject、sendEmail、sendName、toEmail、text、code 等字段，占位符使用 ${body.xxx}",
 } as const
+
+function plainTextField(key: string, defaultValue: string): TemplateField {
+  return {
+    key,
+    description: "消息内容",
+    required: true,
+    component: "textarea",
+    defaultValue,
+  }
+}
+
+function msgtypeTextField(): TemplateField {
+  return { key: "msgtype", component: "hidden", defaultValue: "text" }
+}
 
 const PLAIN_BODY = [
   "【新邮件】${body.subject}",
@@ -65,41 +65,23 @@ const TEMPLATES_BY_CHANNEL: Partial<Record<ChannelType, MessageTemplate>> = {
   dingtalk: {
     ...CLOUDMAIL_TEMPLATE_META,
     fields: [
-      {
-        key: "text.content",
-        description: "消息内容",
-        required: true,
-        component: "textarea",
-        defaultValue: PLAIN_BODY,
-      },
-      { key: "msgtype", component: "hidden", defaultValue: "text" },
+      plainTextField("text.content", PLAIN_BODY),
+      msgtypeTextField(),
     ],
   },
   wecom: {
     ...CLOUDMAIL_TEMPLATE_META,
     fields: [
-      {
-        key: "text.content",
-        description: "消息内容",
-        required: true,
-        component: "textarea",
-        defaultValue: PLAIN_BODY,
-      },
-      { key: "msgtype", component: "hidden", defaultValue: "text" },
+      plainTextField("text.content", PLAIN_BODY),
+      msgtypeTextField(),
     ],
   },
   wecom_app: {
     ...CLOUDMAIL_TEMPLATE_META,
     fields: [
-      {
-        key: "text.content",
-        description: "消息内容",
-        required: true,
-        component: "textarea",
-        defaultValue: PLAIN_BODY,
-      },
+      plainTextField("text.content", PLAIN_BODY),
       { key: "touser", component: "hidden", defaultValue: "@all" },
-      { key: "msgtype", component: "hidden", defaultValue: "text" },
+      msgtypeTextField(),
     ],
   },
   telegram: {
@@ -130,15 +112,7 @@ const TEMPLATES_BY_CHANNEL: Partial<Record<ChannelType, MessageTemplate>> = {
   },
   discord: {
     ...CLOUDMAIL_TEMPLATE_META,
-    fields: [
-      {
-        key: "content",
-        description: "消息内容",
-        required: true,
-        component: "textarea",
-        defaultValue: PLAIN_BODY,
-      },
-    ],
+    fields: [plainTextField("content", PLAIN_BODY)],
   },
   bark: {
     ...CLOUDMAIL_TEMPLATE_META,
@@ -165,14 +139,8 @@ const TEMPLATES_BY_CHANNEL: Partial<Record<ChannelType, MessageTemplate>> = {
   weixin: {
     ...CLOUDMAIL_TEMPLATE_META,
     fields: [
-      {
-        key: "text",
-        description: "消息内容",
-        required: true,
-        component: "textarea",
-        defaultValue: PLAIN_BODY.replace("${truncate(body.text, 1200)}", "${truncate(body.text, 800)}"),
-      },
-      { key: "msgtype", component: "hidden", defaultValue: "text" },
+      plainTextField("text", PLAIN_BODY.replace("${truncate(body.text, 1200)}", "${truncate(body.text, 800)}")),
+      msgtypeTextField(),
     ],
   },
   webhook: {

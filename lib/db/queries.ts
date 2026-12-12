@@ -1,4 +1,5 @@
-import { eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
+import { NextResponse } from "next/server"
 import type { PushDb } from "@/lib/push"
 import { resolveEndpointChannels } from "@/lib/push"
 import { endpoints, endpointChannels, EndpointWithChannels } from "@/lib/db/schema/endpoints"
@@ -51,6 +52,19 @@ export async function listEndpointsForUser(
 }
 
 type ChannelRow = typeof channels.$inferSelect
+
+export async function loadOwnedChannel(
+  db: PushDb,
+  channelId: string,
+  userId: string,
+  type?: string,
+): Promise<ChannelRow | NextResponse> {
+  const conditions = [eq(channels.id, channelId), eq(channels.userId, userId)]
+  if (type !== undefined) conditions.push(eq(channels.type, type))
+  const channel = await db.query.channels.findFirst({ where: and(...conditions) })
+  if (!channel) return NextResponse.json({ ok: false, error: "channel_not_found" }, { status: 404 })
+  return channel
+}
 
 /** 关注直推所选通道；关联行为空且遗留 targetId 还挂着接口时，回退走该接口的通道（迁移前的老数据兜底） */
 export async function resolveFollowingChannels(

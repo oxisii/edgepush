@@ -5,6 +5,13 @@ import {
   pushCmccText,
   type CmccGatewayResult,
 } from "@/lib/cmcc/gateway"
+import {
+  MAX_TEXT,
+  MESSAGE_EMPTY,
+  createGatewayErrorThrower,
+  extractTrimmedText,
+  pushSuccessResponse,
+} from "./shared"
 
 interface CmccMessage {
   msgtype?: "text" | "media"
@@ -22,13 +29,11 @@ interface CmccMessage {
 const CMCC_KEY_MISSING = "尚未填写本通道的 CMCC_API_KEY，请在通道表单中填写并保存后再推送"
 const CMCC_CHANNEL_MISSING = "缺少通道 ID，无法定位本通道的 CMCC 网关"
 
-function throwGatewayError(result: CmccGatewayResult): never {
-  const message = result.message || "CMCC 推送失败"
-  if (message.includes("CMCC_API_KEY")) {
-    throw new Error(CMCC_KEY_MISSING)
-  }
-  throw new Error(`CMCC 推送失败: ${message}`)
-}
+const throwGatewayError = createGatewayErrorThrower<CmccGatewayResult>({
+  fallbackMessage: "CMCC 推送失败",
+  sensitiveMatch: "CMCC_API_KEY",
+  sensitiveMessage: CMCC_KEY_MISSING,
+})
 
 export class CmccChannel extends BaseChannel {
   readonly config: ChannelConfig = {
@@ -146,11 +151,11 @@ export class CmccChannel extends BaseChannel {
         apiKey,
       )
     } else {
-      const text = String(message.text ?? message.content ?? "").trim()
+      const text = extractTrimmedText(message)
       if (!text) {
-        throw new Error("消息内容不能为空")
+        throw new Error(MESSAGE_EMPTY)
       }
-      if (text.length > 4000) {
+      if (text.length > MAX_TEXT) {
         throw new Error("消息内容不能超过 4000 个字符")
       }
       result = await pushCmccText(
@@ -168,17 +173,10 @@ export class CmccChannel extends BaseChannel {
       throwGatewayError(result)
     }
 
-    return new Response(
-      JSON.stringify({
-        message: "推送成功",
-        messageId: result.data?.messageId,
-        status: result.data?.status,
-        to: result.data?.to,
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      },
-    )
+    return pushSuccessResponse({
+      messageId: result.data?.messageId,
+      status: result.data?.status,
+      to: result.data?.to,
+    })
   }
 }

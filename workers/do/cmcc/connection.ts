@@ -8,6 +8,7 @@ import {
 } from "./message-format"
 import { handleInbound } from "./inbound"
 import { createSendSerializer } from "../send-queue"
+import { attachWsListeners, closeWs, singleFlightConnect, wsUpgradeUrl } from "../ws-utils"
 
 export interface CmccRuntime {
   readonly env: CloudflareEnv
@@ -32,7 +33,7 @@ export class CmccConnection {
   lastDisconnectAt = 0
   lastActivityAt = 0
 
-  private connectPromise: Promise<void> | null = null
+  private readonly connectSlot: { promise: Promise<void> | null } = { promise: null }
   private authResolve: (() => void) | null = null
   private authReject: ((reason?: unknown) => void) | null = null
   private authTimeout: ReturnType<typeof setTimeout> | null = null
@@ -84,14 +85,7 @@ export class CmccConnection {
       throw new Error("尚未填写本通道的 CMCC_API_KEY，请在通道表单中填写并保存")
     }
     if (this.isOpen() && this.authenticated) return
-    if (this.connectPromise) return this.connectPromise
-
-    this.connectPromise = this.connectInternal()
-    try {
-      await this.connectPromise
-    } finally {
-      this.connectPromise = null
-    }
+    await singleFlightConnect(this.connectSlot, () => this.connectInternal())
   }
 
   // 同一条连接上的发送串行化，多条并发推送共用一次连接按顺序发出
@@ -142,17 +136,14 @@ export class CmccConnection {
   }
 
   close(code: number, reason: string): void {
-    try {
-      this.ws?.close(code, reason)
-    } catch {}
+    closeWs(this.ws, code, reason)
   }
 
   private async connectInternal(): Promise<void> {
     this.cleanupSocket(false)
     this.lastError = null
 
-    const upgradeUrl = this.serverUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:")
-    const response = await fetch(upgradeUrl, {
+    const response = await fetch(wsUpgradeUrl(this.serverUrl), {
       headers: {
         Upgrade: "websocket",
         "X-API-Key": this.cmccApiKey,
@@ -170,14 +161,12 @@ export class CmccConnection {
     this.lastConnectAt = Date.now()
     this.lastPongAt = Date.now()
 
-    ws.addEventListener("message", (event) => {
-      this.runtime.waitUntil(handleInbound(this, event.data))
-    })
-    ws.addEventListener("close", (event) => {
-      this.handleSocketClose(event)
-    })
-    ws.addEventListener("error", () => {
-      this.lastError = "CMCC WebSocket error"
+    attachWsListeners(ws, this.runtime, {
+      onMessage: (data) => handleInbound(this, data),
+      onClose: (event) => this.handleSocketClose(event),
+      onError: () => {
+        this.lastError = "CMCC WebSocket error"
+      },
     })
 
     const authPromise = new Promise<void>((resolve, reject) => {
@@ -210,11 +199,7 @@ export class CmccConnection {
       clearTimeout(this.authTimeout)
       this.authTimeout = null
     }
-    if (close && this.ws) {
-      try {
-        this.ws.close(1000, "reconnect")
-      } catch {}
-    }
+    if (close) closeWs(this.ws, 1000, "reconnect")
     this.ws = null
     this.authenticated = false
   }

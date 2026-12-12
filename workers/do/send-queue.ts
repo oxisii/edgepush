@@ -4,6 +4,8 @@
 
 export const PENDING_SEND_KEY = "pendingSends"
 
+export const QUEUED_RETRY_MESSAGE = "已加入待发队列，将按 30 秒/2 分钟/10 分钟重试"
+
 // 队列内的重试间隔：30 秒 / 2 分钟 / 10 分钟
 export const RETRY_DELAYS_MS = [30_000, 2 * 60_000, 10 * 60_000] as const
 export const MAX_QUEUE_RETRIES = RETRY_DELAYS_MS.length

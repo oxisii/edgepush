@@ -1,6 +1,5 @@
 import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
-import { mcpKeys } from "@/lib/db/schema/mcp-keys"
 import { PageHeader } from "@/components/shell/page-header"
 import { McpKeysManager } from "./mcp-keys-manager"
 

@@ -1,4 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
+import { requireWebhook } from "./shared"
+import { generateBotSign } from "./sign"
 
 interface FeishuMessage {
   msg_type: "text" | "post"
@@ -18,25 +20,6 @@ interface FeishuMessage {
   }
   timestamp?: string
   sign?: string
-}
-
-async function generateFeishuSign(secret: string, timestamp: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  
-  const signature = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    encoder.encode(timestamp + "\n" + secret)
-  );
-  
-  return btoa(String.fromCharCode(...new Uint8Array(signature)));
 }
 
 export class FeishuChannel extends BaseChannel {
@@ -86,23 +69,12 @@ export class FeishuChannel extends BaseChannel {
     ]
   }
 
-  getLabel(): string {
-    return this.config.label
-  }
-
-  getTemplates() {
-    return this.config.templates
-  }
-
   async sendMessage(
     message: FeishuMessage,
     options: SendMessageOptions
   ): Promise<Response> {
-    const { webhook, secret } = options
-    
-    if (!webhook) {
-      throw new Error("飞书机器人 Webhook 不能为空")
-    }
+    const { secret } = options
+    const webhook = requireWebhook(options, "飞书机器人 Webhook 不能为空")
 
     // 处理富文本消息的内容格式
     if (message.msg_type === "post" && typeof message.content.post?.zh_cn.content === 'string') {
@@ -117,7 +89,7 @@ export class FeishuChannel extends BaseChannel {
     if (secret) {
       const timestamp = Math.floor(Date.now() / 1000).toString()
       message.timestamp = timestamp
-      message.sign = await generateFeishuSign(secret, timestamp)
+      message.sign = await generateBotSign(secret, timestamp)
     }
 
     console.log('sendFeishuMessage message:', message)

@@ -1,4 +1,5 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
+import { requireWebhook } from "./shared"
 
 interface WecomMessage {
   msgtype: "text" | "markdown"
@@ -62,12 +63,8 @@ export class WecomChannel extends BaseChannel {
     message: WecomMessage,
     options: SendMessageOptions
   ): Promise<Response> {
-    const { webhook } = options
-    
-    if (!webhook) {
-      throw new Error("缺少 Webhook 地址")
-    }
-    
+    const webhook = requireWebhook(options, "缺少 Webhook 地址")
+
     console.log('sendWecomMessage message:', message)
 
     const response = await fetch(webhook, {

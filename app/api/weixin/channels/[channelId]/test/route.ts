@@ -1,8 +1,8 @@
-import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
-import { channels } from "@/lib/db/schema/channels"
 import { CHANNEL_TYPES } from "@/lib/channels"
-import { and, eq } from "drizzle-orm"
+import { requireChannelUser } from "@/lib/api-auth"
+import { loadOwnedChannel } from "@/lib/db/queries"
+import { errorText } from "@/lib/utils"
 import { NextResponse } from "next/server"
 import { weixinAccountFromChannel } from "@/lib/weixin/config"
 import { sendText, WeixinSendError } from "@/lib/weixin/ilink"
@@ -16,23 +16,13 @@ export async function POST(
   { params }: { params: Promise<{ channelId: string }> },
 ) {
   try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
-    }
+    const userId = await requireChannelUser()
+    if (userId instanceof NextResponse) return userId
 
     const { channelId } = await params
     const db = getDb()
-    const channel = await db.query.channels.findFirst({
-      where: and(
-        eq(channels.id, channelId),
-        eq(channels.userId, session.user.id),
-        eq(channels.type, CHANNEL_TYPES.WEIXIN),
-      ),
-    })
-    if (!channel) {
-      return NextResponse.json({ ok: false, error: "channel_not_found" }, { status: 404 })
-    }
+    const channel = await loadOwnedChannel(db, channelId, userId, CHANNEL_TYPES.WEIXIN)
+    if (channel instanceof NextResponse) return channel
 
     let config = channel.config
     try {
@@ -58,7 +48,7 @@ export async function POST(
     }
   } catch (error) {
     console.error("[WEIXIN_TEST]", error)
-    const code = error instanceof Error ? error.message : "weixin_send_failed"
+    const code = errorText(error, "weixin_send_failed")
     const status = code === "weixin_context_missing" ? 409 : 502
     return NextResponse.json({ ok: false, error: code }, { status })
   }

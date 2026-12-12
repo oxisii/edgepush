@@ -1,13 +1,13 @@
-import { auth } from "@/lib/auth"
-import { getDb } from "@/lib/db"
-import { channels } from "@/lib/db/schema/channels"
 import {
   CHANNEL_TYPES,
   sendChannelMessage,
   type ChannelType,
 } from "@/lib/channels"
 import { buildChannelTestMessage } from "@/lib/channels/test-payload"
-import { and, eq } from "drizzle-orm"
+import { requireChannelUser } from "@/lib/api-auth"
+import { loadOwnedChannel } from "@/lib/db/queries"
+import { getDb } from "@/lib/db"
+import { errorText } from "@/lib/utils"
 import { NextResponse } from "next/server"
 import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin/poll"
 import { recordPushHistory } from "@/lib/push-history"
@@ -17,23 +17,13 @@ export async function POST(
   { params }: { params: Promise<{ channelId: string }> },
 ) {
   try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
-    }
+    const userId = await requireChannelUser()
+    if (userId instanceof NextResponse) return userId
 
     const { channelId } = await params
     const db = await getDb()
-    const channel = await db.query.channels.findFirst({
-      where: and(
-        eq(channels.id, channelId),
-        eq(channels.userId, session.user.id),
-      ),
-    })
-
-    if (!channel) {
-      return NextResponse.json({ ok: false, error: "channel_not_found" }, { status: 404 })
-    }
+    const channel = await loadOwnedChannel(db, channelId, userId)
+    if (channel instanceof NextResponse) return channel
 
     if (channel.status !== "active") {
       return NextResponse.json({ ok: false, error: "channel_inactive" }, { status: 403 })
@@ -71,7 +61,7 @@ export async function POST(
       source: {
         type: "channel_test",
         label: channel.name,
-        userId: session.user.id,
+        userId,
         ip: _request.headers.get("cf-connecting-ip"),
         userAgent: _request.headers.get("user-agent"),
       },
@@ -109,7 +99,7 @@ export async function POST(
     return NextResponse.json({ ok: true, message: "测试消息已发送" })
   } catch (error) {
     console.error("[CHANNEL_TEST]", error)
-    const message = error instanceof Error ? error.message : "send_failed"
+    const message = errorText(error, "send_failed")
     return NextResponse.json({ ok: false, error: "send_failed", message }, { status: 502 })
   }
 }

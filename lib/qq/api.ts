@@ -10,10 +10,6 @@
 
 export const QQ_DEFAULT_TOKEN_URL = "https://api.bot.qq.com/app/getAppAccessToken"
 export const QQ_DEFAULT_API_BASE = "https://api.bot.qq.com"
-export const QQ_SANDBOX_API_BASE = "https://sandbox.api.sgroup.qq.com"
-
-// GROUP_AND_C2C_EVENT，覆盖 C2C_MESSAGE_CREATE（私聊）与 GROUP_AT_MESSAGE_CREATE（群@）
-export const QQ_INTENT_GROUP_AND_C2C = 1 << 25
 
 // 纯文本单条上限（官方文档 2000-4000 字量级，超长拆条）
 export const QQ_MAX_TEXT_LENGTH = 4000

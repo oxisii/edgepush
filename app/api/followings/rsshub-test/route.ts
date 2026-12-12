@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { getCloudflareContext } from "@opennextjs/cloudflare"
-import { requireUserId } from "@/lib/api-auth"
+import { requireUser } from "@/lib/api-auth"
 import { readRsshubConfig } from "@/lib/following/rsshub-config"
 import { testRsshubInstance } from "@/lib/following/rsshub"
 
@@ -9,8 +9,8 @@ import { testRsshubInstance } from "@/lib/following/rsshub"
  * RSSHUB_ACCESS_KEY）GET <base>/healthz。不接受也不返回密钥与带密钥的完整地址。
  */
 export async function POST() {
-  const userId = await requireUserId()
-  if (!userId) return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+  const userId = await requireUser()
+  if (userId instanceof NextResponse) return userId
   try {
     const config = readRsshubConfig(getCloudflareContext().env)
     if (!config) {

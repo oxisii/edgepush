@@ -24,4 +24,3 @@ export const integrations = sqliteTable("integrations", {
 }))
 
 export type Integration = typeof integrations.$inferSelect
-export type NewIntegration = typeof integrations.$inferInsert

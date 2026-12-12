@@ -1,0 +1,249 @@
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import type { McpKeyItem } from "./mcp-keys-manager"
+
+export function CreateKeyDialog({
+  open,
+  name,
+  tier,
+  busy,
+  error,
+  userName,
+  onNameChange,
+  onTierChange,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean
+  name: string
+  tier: string
+  busy: boolean
+  error: string
+  userName: string
+  onNameChange: (value: string) => void
+  onTierChange: (value: string) => void
+  onClose: () => void
+  onSubmit: () => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>创建 MCP 密钥</DialogTitle>
+          <DialogDescription>
+            创建后可在操作菜单里随时复制密钥
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="mcp-key-name">名称</Label>
+            <Input
+              id="mcp-key-name"
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              placeholder={`例如：${userName || "主"}的 AI 客户端`}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>权限档位</Label>
+            <Select value={tier} onValueChange={onTierChange}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="push">push（仅推送与只读查询）</SelectItem>
+                <SelectItem value="full">full（全部管理功能）</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={busy}>
+            取消
+          </Button>
+          <Button onClick={onSubmit} disabled={busy || !name.trim()}>
+            创建
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function RenameKeyDialog({
+  open,
+  value,
+  onValueChange,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean
+  value: string
+  onValueChange: (value: string) => void
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>更改备注</DialogTitle>
+          <DialogDescription>备注只用于区分密钥，不影响密钥本身</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="mcp-key-rename">备注</Label>
+          <Input
+            id="mcp-key-rename"
+            value={value}
+            onChange={(e) => onValueChange(e.target.value)}
+          />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            取消
+          </Button>
+          <Button disabled={!value.trim()} onClick={onConfirm}>
+            保存
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function TierKeyDialog({
+  open,
+  value,
+  onValueChange,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean
+  value: string
+  onValueChange: (value: string) => void
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>修改权限</DialogTitle>
+        </DialogHeader>
+        <Select value={value} onValueChange={onValueChange}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="push">push（仅推送与只读查询）</SelectItem>
+            <SelectItem value="full">full（全部管理功能）</SelectItem>
+          </SelectContent>
+        </Select>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            取消
+          </Button>
+          <Button onClick={onConfirm}>
+            保存
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function ResetKeyDialog({
+  open,
+  item,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean
+  item: McpKeyItem | null
+  busy: boolean
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>重置密钥</AlertDialogTitle>
+          <AlertDialogDescription>
+            重置「{item?.name}」的密钥后旧密钥立即失效，需要把新密钥更新到客户端里
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={busy}
+            onClick={(e) => {
+              e.preventDefault()
+              onConfirm()
+            }}
+            className="border border-kumo-text-warning bg-transparent text-kumo-text-warning shadow-none hover:bg-kumo-text-warning/10"
+          >
+            重置密钥
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+export function RevealKeyDialog({
+  open,
+  rawKey,
+  onClose,
+}: {
+  open: boolean
+  rawKey: string | null
+  onClose: () => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>密钥已生成</DialogTitle>
+          <DialogDescription>
+            复制保存后关闭，之后可在操作菜单里再次复制
+          </DialogDescription>
+        </DialogHeader>
+        <div className="rounded-md bg-muted p-3 font-mono text-sm break-all select-all">
+          {rawKey}
+        </div>
+        <DialogFooter>
+          <Button onClick={onClose}>关闭</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

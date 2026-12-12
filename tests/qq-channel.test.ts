@@ -75,7 +75,7 @@ interface RecordedRequest {
 let stubServer: Server
 let stubBase: string
 let recorded: RecordedRequest[]
-let stubBehavior: { sendError?: { status: number; body: Record<string, unknown> } } = {}
+const stubBehavior: { sendError?: { status: number; body: Record<string, unknown> } } = {}
 
 beforeAll(async () => {
   recorded = []

@@ -2,20 +2,18 @@ import { QqApiError } from "@/lib/qq/api"
 import type { QqHost } from "./connection"
 import {
   BOT_INFO_KEY,
-  INBOX_KEY,
   LAST_INBOUND_KEY,
-  MAX_INBOX,
   MAX_TEXT_LENGTH,
   MSG_SEQ_KEY,
   PASSIVE_REPLY_WINDOW_MS,
   RECIPIENT_KEY,
   type QqBotInfo,
-  type QqInboundMessage,
   type QqLastInbound,
   type QqRecipient,
 } from "./protocol"
 import { requireRecipient, resolveRecipient } from "./recipients"
 import { queueSnapshot, sendWithRetryQueue } from "../send-queue"
+import { inboxResponse, pushOutcomeResponse, routeError, routeNotFound } from "../shared"
 import { randomId } from "../cmcc/message-format"
 
 export const QQ_APP_ID_HEADER = "x-qq-app-id"
@@ -69,10 +67,9 @@ export async function handleFetch(host: QqHost, request: Request): Promise<Respo
         body: body.body ?? body.content ?? body.message,
       })
     }
-    return host.json({ ok: false, code: 404, message: "Not Found" }, 404)
+    return routeNotFound(host)
   } catch (error) {
-    host.connection.lastError = host.errorMessage(error)
-    return host.json({ ok: false, code: 500, message: host.connection.lastError }, 500)
+    return routeError(host, error)
   }
 }
 
@@ -110,18 +107,6 @@ async function botInfoResponse(host: QqHost): Promise<Response> {
   const info = await host.connection.fetchBotInfo()
   await host.storage.put(BOT_INFO_KEY, info)
   return host.json({ ok: true, bot: info, timestamp: Date.now() })
-}
-
-async function inboxResponse(host: QqHost, rawLimit: string | null): Promise<Response> {
-  const requested = Number.parseInt(rawLimit || "50", 10)
-  const limit = Math.max(1, Math.min(Number.isFinite(requested) ? requested : 50, MAX_INBOX))
-  const inbox = (await host.storage.get<QqInboundMessage[]>(INBOX_KEY)) || []
-  return host.json({
-    ok: true,
-    count: Math.min(limit, inbox.length),
-    totalStored: inbox.length,
-    messages: inbox.slice(0, limit),
-  })
 }
 
 // 主动消息没有 msg_id，QQ 按 msg_seq 去重（5 分钟内同序号重复发送报 40054005），
@@ -188,19 +173,10 @@ async function handleTextPush(host: QqHost, values: { to?: unknown; title?: unkn
       sendOnce,
       isPermanent,
     )
-    return host.json({
-      ok: true,
-      code: 200,
-      message: outcome.queued ? "已加入待发队列，将按 30 秒/2 分钟/10 分钟重试" : "success",
-      timestamp: Date.now(),
-      data: {
-        messageId,
-        status: outcome.queued ? "queued" : "sent",
-        queued: outcome.queued,
-        mode,
-        to: recipient.id,
-        recipientSource: recipient.source,
-      },
+    return pushOutcomeResponse(host, outcome, "sent", messageId, {
+      mode,
+      to: recipient.id,
+      recipientSource: recipient.source,
     })
   } catch (error) {
     if (error instanceof QqApiError && error.code === 40034105) {

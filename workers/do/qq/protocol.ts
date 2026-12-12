@@ -2,9 +2,7 @@
 // 文档：bot.q.qq.com/wiki，api-v2 事件订阅与通知 / 使用 Websocket 接入
 
 export const OP_DISPATCH = 0
-export const OP_HEARTBEAT = 1
 export const OP_IDENTIFY = 2
-export const OP_RESUME = 6
 export const OP_RECONNECT = 7
 export const OP_INVALID_SESSION = 9
 export const OP_HELLO = 10
@@ -19,10 +17,8 @@ export const RECIPIENT_KEY = "currentRecipient"
 export const LAST_INBOUND_KEY = "lastInbound"
 // 主动消息的 msg_seq 持久化计数器：QQ 按 msg_seq 去重，每次主动发送都要用新序号，否则重复发送报 40054005
 export const MSG_SEQ_KEY = "sendMsgSeq"
-export const INBOX_KEY = "inbox"
 export const BOT_INFO_KEY = "botInfo"
 
-export const MAX_INBOX = 100
 export const MAX_TEXT_LENGTH = 4000
 // 被动回复窗口官方文档为 60 分钟，留 5 分钟余量
 export const PASSIVE_REPLY_WINDOW_MS = 55 * 60_000

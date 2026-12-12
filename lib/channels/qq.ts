@@ -1,6 +1,13 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { isQqConfigured, pushQqText, type QqGatewayResult } from "@/lib/qq/gateway"
 import { QQ_MAX_TEXT_LENGTH, splitText } from "@/lib/qq/api"
+import {
+  MESSAGE_EMPTY,
+  createGatewayErrorThrower,
+  extractTrimmedText,
+  mergeTitleText,
+  pushSuccessResponse,
+} from "./shared"
 
 interface QqMessage {
   msgtype?: "text"
@@ -12,13 +19,11 @@ interface QqMessage {
 const QQ_CREDENTIALS_MISSING = "尚未填写本通道的 QQ 机器人 AppID/AppSecret，请在通道表单中填写并保存后再推送"
 const QQ_CHANNEL_MISSING = "缺少通道 ID，无法定位本通道的 QQ 网关"
 
-function throwGatewayError(result: QqGatewayResult): never {
-  const message = result.message || "QQ 推送失败"
-  if (message.includes("AppID/AppSecret")) {
-    throw new Error(QQ_CREDENTIALS_MISSING)
-  }
-  throw new Error(`QQ 推送失败: ${message}`)
-}
+const throwGatewayError = createGatewayErrorThrower<QqGatewayResult>({
+  fallbackMessage: "QQ 推送失败",
+  sensitiveMatch: "AppID/AppSecret",
+  sensitiveMessage: QQ_CREDENTIALS_MISSING,
+})
 
 export class QqChannel extends BaseChannel {
   readonly config: ChannelConfig = {
@@ -64,12 +69,12 @@ export class QqChannel extends BaseChannel {
     }
 
     const recipient = String(options.chatId || "").trim()
-    const text = String(message.text ?? message.content ?? "").trim()
+    const text = extractTrimmedText(message)
     const title = String(message.title ?? "").trim()
     if (!text && !title) {
-      throw new Error("消息内容不能为空")
+      throw new Error(MESSAGE_EMPTY)
     }
-    const content = title && text ? `${title}\n${text}` : title || text
+    const content = mergeTitleText(title, text)
 
     const credentials = { appId, appSecret }
     const chunks = splitText(content, QQ_MAX_TEXT_LENGTH)
@@ -86,17 +91,10 @@ export class QqChannel extends BaseChannel {
       lastMessageId = result.data?.messageId
     }
 
-    return new Response(
-      JSON.stringify({
-        message: "推送成功",
-        messageId: lastMessageId,
-        chunks: chunks.length,
-        to: recipient || undefined,
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      },
-    )
+    return pushSuccessResponse({
+      messageId: lastMessageId,
+      chunks: chunks.length,
+      to: recipient || undefined,
+    })
   }
 }

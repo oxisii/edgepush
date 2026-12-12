@@ -15,6 +15,3 @@ export const rsshubSettings = sqliteTable("rsshub_settings", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 })
-
-export type RsshubSettings = typeof rsshubSettings.$inferSelect
-export type NewRsshubSettings = typeof rsshubSettings.$inferInsert

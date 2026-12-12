@@ -12,16 +12,10 @@ export interface TelegramCommandEntry {
   description: string
 }
 
-export const TELEGRAM_COMMAND_MENU: TelegramCommandEntry[] = [
-  { command: "help", description: "查看全部指令" },
-  { command: "status", description: "监控与追踪概览" },
-  { command: "monitors", description: "监控列表与状态" },
-  { command: "following", description: "追踪列表与最近更新" },
-  { command: "ack", description: "最近告警" },
-  { command: "mute", description: "静默一段时间，如 /mute 30" },
-  { command: "resume", description: "提前解除静默" },
-  { command: "test", description: "发一条测试推送" },
-]
+export interface TelegramCommandScope {
+  type: "default" | "all_private_chats" | "all_group_chats" | "chat"
+  chat_id?: string
+}
 
 export interface TelegramWebhookInfo {
   url?: string
@@ -87,7 +81,18 @@ export async function getTelegramWebhookInfo(botToken: string): Promise<Telegram
 
 export async function setTelegramCommands(
   botToken: string,
-  commands: TelegramCommandEntry[] = TELEGRAM_COMMAND_MENU,
+  commands: TelegramCommandEntry[],
+  scope?: TelegramCommandScope,
 ): Promise<boolean> {
-  return callTelegramApi<boolean>(botToken, "setMyCommands", { commands })
+  return callTelegramApi<boolean>(botToken, "setMyCommands", {
+    commands,
+    ...(scope ? { scope } : {}),
+  })
+}
+
+export async function deleteTelegramCommands(
+  botToken: string,
+  scope?: TelegramCommandScope,
+): Promise<boolean> {
+  return callTelegramApi<boolean>(botToken, "deleteMyCommands", scope ? { scope } : {})
 }

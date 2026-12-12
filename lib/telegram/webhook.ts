@@ -3,10 +3,10 @@ import {
   getTelegramWebhookInfo,
   setTelegramCommands,
   setTelegramWebhook,
-  TELEGRAM_COMMAND_MENU,
   type TelegramCommandEntry,
   type TelegramWebhookInfo,
 } from "./api"
+import { UNBOUND_TELEGRAM_MENU } from "./menu"
 
 export const TELEGRAM_SECRET_HEADER = "x-telegram-bot-api-secret-token"
 const SECRET_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
@@ -84,7 +84,7 @@ export async function enableTelegramWebhook(params: {
   let commandsOk = true
   let commandsError: string | null = null
   try {
-    await setTelegramCommands(params.botToken)
+    await setTelegramCommands(params.botToken, UNBOUND_TELEGRAM_MENU)
   } catch (error) {
     commandsOk = false
     commandsError = error instanceof Error ? error.message : "指令菜单注册失败"
@@ -95,5 +95,12 @@ export async function enableTelegramWebhook(params: {
   } catch {
     info = null
   }
-  return { url, secret: params.secret, commands: TELEGRAM_COMMAND_MENU, commandsOk, commandsError, info }
+  return {
+    url,
+    secret: params.secret,
+    commands: UNBOUND_TELEGRAM_MENU,
+    commandsOk,
+    commandsError,
+    info,
+  }
 }

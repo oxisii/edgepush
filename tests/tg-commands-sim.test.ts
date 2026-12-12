@@ -60,9 +60,12 @@ function telegramChannel(secret: string) {
 function chatStub() {
   const sent: Array<{ chatId: string; text: string }> = []
   const original = globalThis.fetch
-  globalThis.fetch = (async (_input: any, init?: any) => {
+  globalThis.fetch = (async (input: any, init?: any) => {
+    const url = String(input)
     const body = JSON.parse(String(init?.body ?? "{}"))
-    sent.push({ chatId: String(body.chat_id), text: String(body.text ?? "") })
+    if (url.includes("/sendMessage")) {
+      sent.push({ chatId: String(body.chat_id), text: String(body.text ?? "") })
+    }
     return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), {
       status: 200,
     })

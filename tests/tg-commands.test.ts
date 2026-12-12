@@ -44,13 +44,22 @@ import {
   verifyWebhookSecret,
 } from "@/lib/telegram/webhook"
 import { extractTelegramText, handleTelegramUpdate, type TelegramUpdate } from "@/lib/telegram/inbound"
-import { TELEGRAM_COMMAND_MENU } from "@/lib/telegram/api"
+import {
+  MAX_MENU_ACCESS_CHATS,
+  MENU_ACCESS_KEY,
+  TELEGRAM_COMMAND_MENU,
+  UNBOUND_TELEGRAM_MENU,
+  syncTelegramChatMenu,
+  telegramMenuFor,
+} from "@/lib/telegram/menu"
 
 interface StubData {
   monitors?: any[]
   followings?: any[]
   channels?: any[]
   incidents?: any[]
+  binding?: any
+  key?: any
 }
 
 function settingsDbStub(rows: Record<string, string>, data: StubData = {}) {
@@ -72,8 +81,8 @@ function settingsDbStub(rows: Record<string, string>, data: StubData = {}) {
         findMany: async () => data.channels ?? [],
         findFirst: async () => (data.channels ?? [])[0],
       },
-      channelKeyBindings: { findFirst: async () => undefined, findMany: async () => [] },
-      mcpKeys: { findFirst: async () => undefined, findMany: async () => [] },
+      channelKeyBindings: { findFirst: async () => data.binding, findMany: async () => [] },
+      mcpKeys: { findFirst: async () => data.key, findMany: async () => [] },
       incidents: { findMany: async () => data.incidents ?? [] },
     },
     insert: () => ({
@@ -113,7 +122,10 @@ function stubFetch(calls: Array<{ url: string; body: any }>) {
     calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null })
     const result = url.includes("getWebhookInfo")
       ? { url: "https://onpush.example.com/api/telegram/webhook/ch1", pending_update_count: 2 }
-      : url.includes("setWebhook") || url.includes("setMyCommands") || url.includes("sendMessage")
+      : url.includes("setWebhook") ||
+          url.includes("setMyCommands") ||
+          url.includes("deleteMyCommands") ||
+          url.includes("sendMessage")
         ? true
         : {}
     return new Response(JSON.stringify({ ok: true, result }), { status: 200 })
@@ -538,20 +550,9 @@ describe("面板设置 webhook 与指令菜单", () => {
       expect(setCommands).toBeTruthy()
       expect(setWebhook!.body.url).toBe("https://onpush.example.com/api/telegram/webhook/ch1")
       expect(setWebhook!.body.secret_token).toBe("s3cret-token")
-      expect(setCommands!.body.commands.map((c: any) => c.command)).toEqual([
-        "help",
-        "status",
-        "monitors",
-        "following",
-        "ack",
-        "mute",
-        "resume",
-        "test",
-      ])
-      expect(
-        setCommands!.body.commands.find((c: any) => c.command === "ack").description,
-      ).toBe("最近告警")
-      expect(setCommands!.body.commands).toEqual(TELEGRAM_COMMAND_MENU)
+      expect(setCommands!.body.commands.map((c: any) => c.command)).toEqual(["bind", "help"])
+      expect(setCommands!.body.commands).toEqual(UNBOUND_TELEGRAM_MENU)
+      expect(setCommands!.body.scope).toBeUndefined()
       expect(result.url).toBe("https://onpush.example.com/api/telegram/webhook/ch1")
       expect(result.commandsOk).toBe(true)
       expect(result.info?.pending_update_count).toBe(2)
@@ -636,10 +637,10 @@ describe("Telegram 入站分发", () => {
       const outcome = await handleTelegramUpdate(db, {} as CloudflareEnv, telegramChannel(), update, NOW)
       expect(outcome?.handled).toBe(true)
       expect(outcome && outcome.handled && outcome.command).toBe("status")
-      expect(calls).toHaveLength(1)
-      expect(calls[0].url).toContain("/sendMessage")
-      expect(calls[0].body.chat_id).toBe("555")
-      expect(calls[0].body.text).toContain("监控 1 正常")
+      const sent = calls.filter((c) => c.url.includes("/sendMessage"))
+      expect(sent).toHaveLength(1)
+      expect(sent[0].body.chat_id).toBe("555")
+      expect(sent[0].body.text).toContain("监控 1 正常")
     } finally {
       restore()
     }
@@ -656,7 +657,7 @@ describe("Telegram 入站分发", () => {
       }
       const outcome = await handleTelegramUpdate(db, {} as CloudflareEnv, telegramChannel(), update, NOW)
       expect(outcome?.handled).toBe(false)
-      expect(calls).toHaveLength(0)
+      expect(calls.filter((c) => c.url.includes("/sendMessage"))).toHaveLength(0)
     } finally {
       restore()
     }
@@ -695,10 +696,11 @@ describe("Telegram 入站分发", () => {
         NOW,
       )
       expect(outcome?.handled).toBe(true)
-      expect(calls).toHaveLength(2)
-      expect(calls[0].body.text).toBe(unknownCommandText())
-      expect(calls[1].body.text).toBe(helpText())
-      expect(calls[0].body.chat_id).toBe("555")
+      const sent = calls.filter((c) => c.url.includes("/sendMessage"))
+      expect(sent).toHaveLength(2)
+      expect(sent[0].body.text).toBe(unknownCommandText())
+      expect(sent[1].body.text).toBe(helpText())
+      expect(sent[0].body.chat_id).toBe("555")
     } finally {
       restore()
     }
@@ -819,5 +821,208 @@ describe("测试指令", () => {
       { userId: "u1", channelId: "tg1", now: NOW },
     )
     expect(missing.text).toBe("没找到本通道，测试推送未发送")
+  })
+})
+
+describe("指令菜单按密钥档位展示", () => {
+  function bindingOf(senderId: string, tier: "push" | "full", keyEnabled = true) {
+    return {
+      binding: { id: "b1", channelId: "tg1", senderId, mcpKeyId: "k1", createdAt: NOW.toISOString() },
+      key: { id: "k1", name: `${tier} 密钥`, tier, enabled: keyEnabled, keyValue: "opm_x", keyHash: null },
+    }
+  }
+
+  function menusOf(calls: Array<{ url: string; body: any }>, method: string) {
+    return calls.filter((c) => c.url.endsWith(`/${method}`))
+  }
+
+  it("未绑定只有绑定与帮助，推送档少几项，全部档与所有者全给", () => {
+    expect(telegramMenuFor("unbound").map((e) => e.command)).toEqual(["bind", "help"])
+    expect(telegramMenuFor("push").map((e) => e.command)).toEqual([
+      "help",
+      "status",
+      "monitors",
+      "ack",
+      "test",
+    ])
+    expect(telegramMenuFor("full")).toEqual(TELEGRAM_COMMAND_MENU)
+    expect(telegramMenuFor("owner")).toEqual(TELEGRAM_COMMAND_MENU)
+    expect(UNBOUND_TELEGRAM_MENU.some((e) => e.command === "mute")).toBe(false)
+  })
+
+  it("绑定推送档的会话按 chat scope 换成推送档菜单，同档位不重复注册", async () => {
+    const calls: Array<{ url: string; body: any }> = []
+    const restore = stubFetch(calls)
+    try {
+      const db = settingsDbStub({}, bindingOf("777", "push"))
+      const channel = telegramChannel()
+      const update = { message: { text: "状态", chat: { id: 777 } } }
+      const first = await handleTelegramUpdate(db, {} as CloudflareEnv, channel, update, NOW)
+      expect(first?.handled).toBe(true)
+      const setCommands = menusOf(calls, "setMyCommands")
+      expect(setCommands).toHaveLength(1)
+      expect(setCommands[0].body.scope).toEqual({ type: "chat", chat_id: "777" })
+      expect(setCommands[0].body.commands).toEqual(telegramMenuFor("push"))
+
+      await handleTelegramUpdate(db, {} as CloudflareEnv, channel, update, NOW)
+      expect(menusOf(calls, "setMyCommands")).toHaveLength(1)
+    } finally {
+      restore()
+    }
+  })
+
+  it("菜单访问状态记在单个设置项里，最多留 100 个会话", async () => {
+    const calls: Array<{ url: string; body: any }> = []
+    const restore = stubFetch(calls)
+    try {
+      const rows: Record<string, string> = {}
+      const db = settingsDbStub(rows)
+      const total = MAX_MENU_ACCESS_CHATS + 5
+      for (let i = 0; i < total; i++) {
+        await syncTelegramChatMenu(db, {
+          botToken: "123:abc",
+          channelId: "tg1",
+          chatId: String(i),
+          access: "push",
+        })
+      }
+      const saved = JSON.parse(rows[MENU_ACCESS_KEY])
+      expect(Object.keys(saved)).toHaveLength(MAX_MENU_ACCESS_CHATS)
+      expect(saved["tg1:0"]).toBeUndefined()
+      expect(saved[`tg1:${total - 1}`].access).toBe("push")
+      expect(Object.keys(rows)).toEqual([MENU_ACCESS_KEY])
+    } finally {
+      restore()
+    }
+  })
+
+  it("绑定全部档的会话给全部菜单", async () => {
+    const calls: Array<{ url: string; body: any }> = []
+    const restore = stubFetch(calls)
+    try {
+      const db = settingsDbStub({}, bindingOf("777", "full"))
+      await handleTelegramUpdate(
+        db,
+        {} as CloudflareEnv,
+        telegramChannel(),
+        { message: { text: "状态", chat: { id: 777 } } },
+        NOW,
+      )
+      const setCommands = menusOf(calls, "setMyCommands")
+      expect(setCommands).toHaveLength(1)
+      expect(setCommands[0].body.scope).toEqual({ type: "chat", chat_id: "777" })
+      expect(setCommands[0].body.commands).toEqual(TELEGRAM_COMMAND_MENU)
+    } finally {
+      restore()
+    }
+  })
+
+  it("渠道接收人本人按所有者给全部菜单", async () => {
+    const calls: Array<{ url: string; body: any }> = []
+    const restore = stubFetch(calls)
+    try {
+      const db = settingsDbStub({}, { channels: [telegramChannel()] })
+      await handleTelegramUpdate(
+        db,
+        {} as CloudflareEnv,
+        telegramChannel(),
+        { message: { text: "帮助", chat: { id: 555 } } },
+        NOW,
+      )
+      const setCommands = menusOf(calls, "setMyCommands")
+      expect(setCommands).toHaveLength(1)
+      expect(setCommands[0].body.scope).toEqual({ type: "chat", chat_id: "555" })
+      expect(setCommands[0].body.commands).toEqual(TELEGRAM_COMMAND_MENU)
+    } finally {
+      restore()
+    }
+  })
+
+  it("未绑定的会话与密钥失效的会话都恢复默认菜单", async () => {
+    const calls: Array<{ url: string; body: any }> = []
+    const restore = stubFetch(calls)
+    try {
+      const stranger = await handleTelegramUpdate(
+        settingsDbStub({}),
+        {} as CloudflareEnv,
+        telegramChannel(),
+        { message: { text: "帮助", chat: { id: 888 } } },
+        NOW,
+      )
+      expect(stranger).toEqual({ handled: false, reason: "not_bound" })
+      const strangerReset = menusOf(calls, "deleteMyCommands")
+      expect(strangerReset).toHaveLength(1)
+      expect(strangerReset[0].body.scope).toEqual({ type: "chat", chat_id: "888" })
+
+      calls.length = 0
+      const revoked = await handleTelegramUpdate(
+        settingsDbStub({}, bindingOf("777", "full", false)),
+        {} as CloudflareEnv,
+        telegramChannel(),
+        { message: { text: "状态", chat: { id: 777 } } },
+        NOW,
+      )
+      expect(revoked).toEqual({ handled: false, reason: "not_bound" })
+      const revokedReset = menusOf(calls, "deleteMyCommands")
+      expect(revokedReset).toHaveLength(1)
+      expect(revokedReset[0].body.scope).toEqual({ type: "chat", chat_id: "777" })
+      expect(menusOf(calls, "setMyCommands")).toHaveLength(0)
+    } finally {
+      restore()
+    }
+  })
+
+  it("菜单注册失败不影响指令回复", async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async (input: any) => {
+      const url = String(input)
+      if (url.endsWith("/setMyCommands")) {
+        return new Response(JSON.stringify({ ok: false, description: "Bad Request: menu too long" }), {
+          status: 400,
+        })
+      }
+      return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 })
+    }) as typeof fetch
+    try {
+      const db = settingsDbStub({}, { channels: [telegramChannel()] })
+      const outcome = await handleTelegramUpdate(
+        db,
+        {} as CloudflareEnv,
+        telegramChannel(),
+        { message: { text: "帮助", chat: { id: 555 } } },
+        NOW,
+      )
+      expect(outcome?.handled).toBe(true)
+      expect(outcome?.handled && outcome.reply).toContain("可用指令")
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  it("绑定成功后立即把该会话换成对应档位菜单", async () => {
+    const calls: Array<{ url: string; body: any }> = []
+    const restore = stubFetch(calls)
+    try {
+      const fullKey = "opm_fullkey0000000000000000000000000000bb"
+      const rows: Record<string, string> = {}
+      const db = settingsDbStub(rows, {
+        channels: [telegramChannel()],
+        key: { id: "k2", name: "全部密钥", tier: "full", enabled: true, keyValue: fullKey, keyHash: null },
+      })
+      const outcome = await handleTelegramUpdate(
+        db,
+        {} as CloudflareEnv,
+        telegramChannel(),
+        { message: { text: `/bind ${fullKey}`, chat: { id: 777 } } },
+        NOW,
+      )
+      expect(outcome?.handled && outcome.access).toBe("full")
+      const setCommands = menusOf(calls, "setMyCommands")
+      expect(setCommands).toHaveLength(1)
+      expect(setCommands[0].body.scope).toEqual({ type: "chat", chat_id: "777" })
+      expect(setCommands[0].body.commands).toEqual(TELEGRAM_COMMAND_MENU)
+    } finally {
+      restore()
+    }
   })
 })

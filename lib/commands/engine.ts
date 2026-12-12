@@ -44,9 +44,18 @@ export interface InboundRequest {
   now?: Date
 }
 
+export type CommandAccess = "owner" | "unbound" | McpKeyTier
+
 export type InboundOutcome =
   | { handled: false; reason: "not_bound" }
-  | { handled: true; command: string | null; reply: string; menu?: string; flushStash?: boolean }
+  | {
+      handled: true
+      command: string | null
+      reply: string
+      menu?: string
+      flushStash?: boolean
+      access?: CommandAccess
+    }
 
 export function isBoundRecipient(senderId: string, boundRecipientId: string): boolean {
   const sender = senderId.trim()
@@ -88,12 +97,13 @@ async function replyNoticeWithMenu(
   req: InboundRequest,
   text: string,
   commandName: string | null,
+  access: CommandAccess,
 ): Promise<InboundOutcome> {
   const menu = helpText()
   await req.reply(text).catch(() => {})
   await req.reply(menu).catch(() => {})
   await recordCommandHistory(req.db, req, commandName, text, true)
-  return { handled: true, command: commandName, reply: text, menu }
+  return { handled: true, command: commandName, reply: text, menu, access }
 }
 
 function needsAiClassification(command: ParsedCommand | null): boolean {
@@ -116,13 +126,13 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
     if (await isBindLocked(req.db, channelId, senderId, nowMs)) {
       const reply = "绑定尝试过于频繁，已锁定 10 分钟"
       await req.reply(reply).catch(() => {})
-      return { handled: true, command: "bind", reply }
+      return { handled: true, command: "bind", reply, access: "unbound" }
     }
     await startBindPending(req.db, channelId, senderId, nowMs)
     const reply = "已开始绑定，请在 5 分钟内发送 MCP 密钥完成绑定"
     await req.reply(reply).catch(() => {})
     await recordCommandHistory(req.db, req, "bind", reply, true)
-    return { handled: true, command: "bind", reply }
+    return { handled: true, command: "bind", reply, access: "unbound" }
   }
 
   const keyText = bindRequest?.kind === "key" ? bindRequest.key : pending ? req.text.trim() : null
@@ -133,7 +143,7 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
   if (await isBindLocked(req.db, channelId, senderId, nowMs)) {
     const reply = "密钥错误次数过多，绑定已锁定 10 分钟"
     await req.reply(reply).catch(() => {})
-    return { handled: true, command: "bind", reply }
+    return { handled: true, command: "bind", reply, access: "unbound" }
   }
 
   const key = await verifyMcpKeyConstantTime(req.db, keyText)
@@ -144,7 +154,7 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
       : `密钥无效，还可尝试 ${remaining} 次`
     await req.reply(reply).catch(() => {})
     await recordCommandHistory(req.db, req, "bind", reply, false)
-    return { handled: true, command: "bind", reply }
+    return { handled: true, command: "bind", reply, access: "unbound" }
   }
 
   await createChannelKeyBinding(req.db, channelId, senderId, key.id)
@@ -155,25 +165,27 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
   await req.reply(text).catch(() => {})
   await req.reply(menu).catch(() => {})
   await recordCommandHistory(req.db, req, "bind", text, true)
-  return { handled: true, command: "bind", reply: text, menu }
+  return { handled: true, command: "bind", reply: text, menu, access: key.tier }
 }
 
 export async function processInboundText(req: InboundRequest): Promise<InboundOutcome> {
   const now = req.now ?? new Date()
   await recordInbound(req.db, { channelId: req.channel.id, senderId: req.senderId, now })
   let tier: McpKeyTier | null = null
+  let access: CommandAccess = "owner"
   if (!isBoundRecipient(req.senderId, req.boundRecipientId)) {
     const existing = await getChannelKeyBinding(req.db, req.channel.id, req.senderId)
     if (!existing) {
       return processBindFlow(req, now)
     }
     tier = existing.key.tier
+    access = tier
   }
 
   if (await isRateLimited(req.db, req.channel.id, now.getTime())) {
     const reply = "指令过于频繁，请稍后再试"
     await req.reply(reply).catch(() => {})
-    return { handled: true, command: null, reply }
+    return { handled: true, command: null, reply, access }
   }
 
   const exact = parseCommand(req.text)
@@ -196,16 +208,17 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
         command = result.command
         viaAi = true
       } else if (exact) {
-        return replyNoticeWithMenu(req, muteDurationText(), exact.name)
+        return replyNoticeWithMenu(req, muteDurationText(), exact.name, access)
       } else {
         const text = result.kind === "error" ? aiUnavailableText() : unknownCommandText()
-        return replyNoticeWithMenu(req, text, null)
+        return replyNoticeWithMenu(req, text, null, access)
       }
     } else {
       return replyNoticeWithMenu(
         req,
         exact ? muteDurationText() : unknownCommandText(),
         exact ? exact.name : null,
+        access,
       )
     }
   }
@@ -215,7 +228,7 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
     const reply = `当前绑定密钥为${tierLabel(tier)}档，无权限执行「${commandDisplayName(resolved.name)}」`
     await req.reply(reply).catch(() => {})
     await recordCommandHistory(req.db, req, resolved.name, reply, false)
-    return { handled: true, command: resolved.name, reply }
+    return { handled: true, command: resolved.name, reply, access }
   }
   try {
     const result = await executeCommand(req.db, resolved, {
@@ -231,12 +244,13 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
       command: viaAi ? `${resolved.name}(ai)` : resolved.name,
       reply: result.text,
       flushStash: result.flushStash,
+      access,
     }
   } catch (error) {
     console.warn(`[commands] execute ${resolved.name} failed`, error)
     const reply = "指令执行失败，请稍后再试或回复「帮助」"
     await req.reply(reply).catch(() => {})
     await recordCommandHistory(req.db, req, resolved.name, reply, false)
-    return { handled: true, command: resolved.name, reply }
+    return { handled: true, command: resolved.name, reply, access }
   }
 }

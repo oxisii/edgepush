@@ -1,0 +1,171 @@
+import { and, eq } from "drizzle-orm"
+import { accounts, users } from "@/lib/db/schema"
+import { appSettings } from "@/lib/db/schema/push-history"
+import type { PushDb } from "@/lib/push"
+import { authSchema } from "@/lib/validation"
+import { comparePassword, hashPassword } from "@/lib/utils"
+import { revokeOtherSessions } from "@/lib/session-store"
+
+export const GITHUB_PROVIDER = "github"
+export const GITHUB_LOGIN_KEY = "github_login"
+export const DISPLAY_NAME_MAX = 30
+
+export type ProfileUser = typeof users.$inferSelect
+
+export type ProfileResult = { ok: true } | { ok: false; error: string }
+
+export async function findGithubBinding(db: PushDb) {
+  return db.query.accounts.findFirst({
+    where: eq(accounts.provider, GITHUB_PROVIDER),
+  })
+}
+
+export async function getGithubLogin(db: PushDb): Promise<string | null> {
+  const row = await db.query.appSettings.findFirst({
+    where: eq(appSettings.key, GITHUB_LOGIN_KEY),
+  })
+  return row?.value ?? null
+}
+
+export async function setGithubLogin(db: PushDb, login: string): Promise<void> {
+  const now = new Date().toISOString()
+  await db
+    .insert(appSettings)
+    .values({ key: GITHUB_LOGIN_KEY, value: login, updatedAt: now })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: login, updatedAt: now } })
+}
+
+export async function clearGithubLogin(db: PushDb): Promise<void> {
+  await db.delete(appSettings).where(eq(appSettings.key, GITHUB_LOGIN_KEY))
+}
+
+export async function hasAnyUser(db: PushDb): Promise<boolean> {
+  const user = await db.query.users.findFirst()
+  return user != null
+}
+
+export function resolveGithubSigninDecision(
+  state: { anyUser: boolean; boundId: string | null },
+  githubId: string,
+): "allow" | "deny" {
+  if (!state.anyUser) return "allow"
+  if (state.boundId != null && state.boundId === githubId) return "allow"
+  return "deny"
+}
+
+export function canUnbindGithub(user: { password: string | null; username: string | null }): boolean {
+  return user.password != null && user.username != null
+}
+
+export function canPasswordLogin(user: { password: string | null; username: string | null }): boolean {
+  return user.password != null && user.username != null
+}
+
+export function validateDisplayName(name: string): { ok: true; name: string } | { ok: false; error: string } {
+  const trimmed = name.trim()
+  if (trimmed.length === 0) return { ok: false, error: "显示名不能为空" }
+  if (trimmed.length > DISPLAY_NAME_MAX) return { ok: false, error: `显示名不能超过${DISPLAY_NAME_MAX}个字符` }
+  return { ok: true, name: trimmed }
+}
+
+export async function updateProfile(
+  db: PushDb,
+  user: ProfileUser,
+  input: { name?: string; username?: string },
+): Promise<ProfileResult> {
+  const patch: { name?: string; username?: string } = {}
+
+  if (input.name != null) {
+    const parsed = validateDisplayName(input.name)
+    if (!parsed.ok) return parsed
+    if (parsed.name !== (user.name ?? "")) patch.name = parsed.name
+  }
+
+  if (input.username != null && input.username !== user.username) {
+    const parsed = authSchema.shape.username.safeParse(input.username)
+    if (!parsed.success) {
+      return { ok: false, error: parsed.error.errors[0]?.message ?? "用户名格式不正确" }
+    }
+    const taken = await db.query.users.findFirst({
+      where: eq(users.username, input.username),
+    })
+    if (taken && taken.id !== user.id) return { ok: false, error: "用户名已被占用" }
+    patch.username = input.username
+  }
+
+  if (Object.keys(patch).length === 0) return { ok: true }
+  await db.update(users).set(patch).where(eq(users.id, user.id))
+  return { ok: true }
+}
+
+export async function updatePassword(
+  db: PushDb,
+  user: ProfileUser,
+  input: { currentPassword?: string; newPassword: string },
+  currentSessionId?: string,
+  revokeOthers: (db: PushDb, userId: string, keepId: string) => Promise<number> = revokeOtherSessions,
+): Promise<ProfileResult> {
+  if (user.password != null) {
+    if (!input.currentPassword) return { ok: false, error: "请填写当前密码" }
+    const valid = await comparePassword(input.currentPassword, user.password)
+    if (!valid) return { ok: false, error: "当前密码不正确" }
+    if (input.newPassword === input.currentPassword) return { ok: false, error: "新密码不能与当前密码相同" }
+  }
+  const parsed = authSchema.shape.password.safeParse(input.newPassword)
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.errors[0]?.message ?? "密码格式不正确" }
+  }
+  const hashed = await hashPassword(input.newPassword)
+  await db.update(users).set({ password: hashed }).where(eq(users.id, user.id))
+  if (currentSessionId) {
+    await revokeOthers(db, user.id, currentSessionId)
+  }
+  return { ok: true }
+}
+
+export async function unbindGithub(db: PushDb): Promise<void> {
+  await db.delete(accounts).where(eq(accounts.provider, GITHUB_PROVIDER))
+  await clearGithubLogin(db)
+}
+
+export type GithubIdentity = {
+  id: string
+  login: string
+  avatarUrl: string | null
+  name: string | null
+  email: string | null
+}
+
+export async function saveGithubBinding(
+  db: PushDb,
+  user: ProfileUser,
+  identity: GithubIdentity,
+): Promise<void> {
+  await db.delete(accounts).where(eq(accounts.provider, GITHUB_PROVIDER))
+  await db.insert(accounts).values({
+    userId: user.id,
+    type: "oauth",
+    provider: GITHUB_PROVIDER,
+    providerAccountId: identity.id,
+  })
+  await setGithubLogin(db, identity.login)
+  const patch: { image?: string; email?: string; name?: string } = {}
+  if (identity.avatarUrl && !(user.image ?? "").startsWith("data:")) {
+    patch.image = identity.avatarUrl
+  }
+  if (identity.email && !user.email) {
+    patch.email = identity.email
+  }
+  if (!user.name && identity.name) {
+    patch.name = identity.name
+  }
+  if (Object.keys(patch).length > 0) {
+    await db.update(users).set(patch).where(eq(users.id, user.id))
+  }
+}
+
+export async function findBoundGithubAccount(db: PushDb, userId: string) {
+  return db.query.accounts.findFirst({
+    where: and(eq(accounts.provider, GITHUB_PROVIDER), eq(accounts.userId, userId)),
+  })
+}

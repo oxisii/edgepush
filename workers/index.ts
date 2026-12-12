@@ -15,7 +15,7 @@ import { runScheduledPushes } from "../lib/schedules/run"
 import { runFollowingSweep } from "../lib/following/run"
 import { readRsshubConfig } from "../lib/following/rsshub-config"
 import { cleanupExpiredPushHistory } from "../lib/push-history"
-import { runDigestDelivery } from "../lib/digest"
+import { runDailyReportDelivery } from "../lib/daily-report"
 import { runWeeklyReportTask } from "../lib/weekly-report"
 import {
   getTaskIntervals,
@@ -70,7 +70,7 @@ export default {
     ctx.waitUntil(task("heartbeat", () => runHeartbeatSweep(db, now)))
     ctx.waitUntil(task("scheduled_push", () => runScheduledPushes(db, now)))
     ctx.waitUntil(task("history_cleanup", () => cleanupExpiredPushHistory(db, now)))
-    ctx.waitUntil(task("digest_delivery", () => runDigestDelivery(db, now)))
+    ctx.waitUntil(task("digest_delivery", () => runDailyReportDelivery(db, now)))
     ctx.waitUntil(task("weekly_report", () => runWeeklyReportTask(db, now)))
     ctx.waitUntil(task("weixin_poll", () => pollWeixinChannels(env)))
     ctx.waitUntil(task("cmcc_poll", () => pollCmccChannels(env)))

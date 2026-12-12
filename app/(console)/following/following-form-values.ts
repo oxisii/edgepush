@@ -18,7 +18,6 @@ export interface FollowingFormState {
   channelIds: string[]
   notify: boolean
   includePrerelease: boolean
-  digestEnabled: boolean
 }
 
 export function isRsshubFormType(type: string): boolean {
@@ -36,7 +35,7 @@ export function defaultFieldValues(target: RssHubTarget): string[] {
 }
 
 export function emptyFollowingForm(): FollowingFormState {
-  return { name: "", type: "github", source: "", channelIds: [], notify: true, includePrerelease: false, digestEnabled: false }
+  return { name: "", type: "github", source: "", channelIds: [], notify: true, includePrerelease: false }
 }
 
 export interface FollowingFormSeed {
@@ -58,7 +57,6 @@ export function followingFormFromRow(f: FollowingWithChannels): FollowingFormSee
       channelIds: (f.channels ?? []).map((c) => c.id),
       notify: f.notify,
       includePrerelease: f.includePrerelease,
-      digestEnabled: f.digestEnabled,
     },
     category: def ? def.category : "",
     fieldValues: def ? splitSourceFields(def, f.sourceLabel) : [],

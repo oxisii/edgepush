@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -21,6 +20,7 @@ import {
   type TaskIntervals,
 } from "@/lib/task-schedule"
 import { WEEKDAY_LABELS, type WeeklyReportConfig } from "@/lib/weekly-report"
+import type { DailyReportConfig } from "@/lib/daily-report"
 import { setActiveTimezone, timezoneChoices } from "@/lib/timezone"
 import {
   AI_MODEL_PRESETS,
@@ -37,7 +37,7 @@ export function SettingsManager({
   initialRetentionDays,
   initialTaskIntervals,
   tickIntervalMinutes,
-  initialDigestTime,
+  initialDailyReport,
   initialWeeklyReport,
   channels,
   initialAiCommandEnabled,
@@ -48,7 +48,7 @@ export function SettingsManager({
   initialRetentionDays: number
   initialTaskIntervals: TaskIntervals
   tickIntervalMinutes: number
-  initialDigestTime: string
+  initialDailyReport: DailyReportConfig
   initialWeeklyReport: WeeklyReportConfig
   channels: { id: string; name: string; type: string }[]
   initialAiCommandEnabled: boolean
@@ -60,7 +60,7 @@ export function SettingsManager({
   const { toast } = useToast()
   const [days, setDays] = useState(String(initialRetentionDays))
   const [intervals, setIntervals] = useState<TaskIntervals>(initialTaskIntervals)
-  const [digestTime, setDigestTime] = useState(initialDigestTime)
+  const [daily, setDaily] = useState<DailyReportConfig>(initialDailyReport)
   const [weekly, setWeekly] = useState<WeeklyReportConfig>(initialWeeklyReport)
   const [aiCommandEnabled, setAiCommandEnabled] = useState(initialAiCommandEnabled)
   const [aiModel, setAiModel] = useState(initialAiCommandModel)
@@ -117,6 +117,13 @@ export function SettingsManager({
     }
   }
 
+  function toggleDailyChannel(id: string, checked: boolean) {
+    setDaily((prev) => ({
+      ...prev,
+      channelIds: checked ? [...prev.channelIds, id] : prev.channelIds.filter((x) => x !== id),
+    }))
+  }
+
   function toggleWeeklyChannel(id: string, checked: boolean) {
     setWeekly((prev) => ({
       ...prev,
@@ -144,7 +151,11 @@ export function SettingsManager({
         body: JSON.stringify({
           pushHistoryRetentionDays: value,
           taskIntervals: intervals,
-          digestTime,
+          dailyReport: {
+            enabled: daily.enabled,
+            time: daily.time,
+            channelIds: daily.channelIds,
+          },
           aiCommandEnabled,
           aiCommandModel: model,
           aiCommandPrompt: aiPrompt,
@@ -280,24 +291,50 @@ export function SettingsManager({
             </span>
           </SettingsRow>
         </SettingsSection>
-        <SettingsSection title="摘要与报告">
+        <SettingsSection title="报告">
           <SettingsRow
-            label="每日摘要时间"
-            htmlFor="digest-time"
+            label="系统日报"
+            htmlFor="daily-report"
             hint={
               <>
-                <p>开启「每日摘要」的追踪把新条目攒到该时间，每条追踪合成一条推送</p>
-                <p>按设置时区判断，无新条目不推送</p>
+                <p>到点把前一个自然日的推送成败、监控故障恢复、心跳超时与追踪新条目汇总成一条</p>
+                <p>按设置时区判定，数据全空也发一条平安概览</p>
               </>
             }
           >
-            <Input
-              id="digest-time"
-              type="time"
-              className="h-9 w-32"
-              value={digestTime}
-              onChange={(e) => setDigestTime(e.target.value)}
+            <Switch
+              id="daily-report"
+              checked={daily.enabled}
+              onCheckedChange={(v) => setDaily((prev) => ({ ...prev, enabled: v }))}
             />
+          </SettingsRow>
+          <SettingsRow label="推送时间">
+            <Input
+              type="time"
+              className="h-9 w-28"
+              value={daily.time}
+              onChange={(e) => setDaily((prev) => ({ ...prev, time: e.target.value }))}
+            />
+          </SettingsRow>
+          <SettingsRow label="目标通道">
+            {channels.length === 0 ? (
+              <p className="text-xs text-muted-foreground">还没有通知通道，请先在「通道」页创建</p>
+            ) : (
+              <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+                {channels.map((c) => (
+                  <label
+                    key={c.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
+                  >
+                    <Checkbox
+                      checked={daily.channelIds.includes(c.id)}
+                      onCheckedChange={(checked) => toggleDailyChannel(c.id, checked === true)}
+                    />
+                    <span className="min-w-0 truncate text-sm">{c.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </SettingsRow>
           <SettingsRow
             label="每周报告"

@@ -22,7 +22,7 @@ export const CHANNEL_EVENT_LABELS: Record<ChannelEventType, string> = {
   heartbeat_timeout: "心跳超时",
   cert_expiry: "证书到期",
   following_update: "追踪更新",
-  daily_digest: "每日摘要",
+  daily_digest: "系统日报",
   weekly_report: "每周报告",
   integration: "集成事件",
   scheduled_push: "定时推送",

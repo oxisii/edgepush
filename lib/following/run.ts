@@ -30,19 +30,17 @@ export interface CheckResult {
   newItems: number
   /** 实际推送的条目数 */
   pushed: number
-  queued: number
   /** 预发布被跳过的条目数 */
   skippedPrerelease: number
   error: string | null
 }
 
-export type FollowingDeliveryMode = "mute" | "digest" | "immediate"
+export type FollowingDeliveryMode = "mute" | "immediate"
 
 export function followingDeliveryMode(
-  following: Pick<Following, "notify" | "digestEnabled">,
+  following: Pick<Following, "notify">,
 ): FollowingDeliveryMode {
-  if (!following.notify) return "mute"
-  return following.digestEnabled ? "digest" : "immediate"
+  return following.notify ? "immediate" : "mute"
 }
 
 function buildPushPayload(following: Following, item: FeedItem, now: Date, displayUrl: string) {
@@ -96,7 +94,6 @@ async function insertSeenItem(
   item: FeedItem,
   seenAt: string,
   pushedAt: string | null,
-  digestQueuedAt: string | null = null,
 ) {
   await db
     .insert(followingItems)
@@ -109,7 +106,6 @@ async function insertSeenItem(
       publishedAt: item.publishedAt,
       seenAt,
       pushedAt,
-      digestQueuedAt,
     })
     .onConflictDoNothing()
 }
@@ -149,7 +145,6 @@ export async function checkFollowing(
     notModified: false,
     newItems: 0,
     pushed: 0,
-    queued: 0,
     skippedPrerelease: 0,
     error: null,
   }
@@ -198,7 +193,6 @@ export async function checkFollowing(
 
     const seenAt = iso(now)
     const deliveryMode = followingDeliveryMode(following)
-    const useDigest = deliveryMode === "digest"
     // 直推通道：关注所挂的通道一次性解析，多个通道逐条目并发直发
     const channelRows =
       deliveryMode === "immediate" && fresh.length > 0 ? await resolveFollowingChannels(db, following) : []
@@ -214,13 +208,9 @@ export async function checkFollowing(
       }
 
       // 先记已见再推送：同一条目绝不重复推
-      await insertSeenItem(db, following.id, item, seenAt, null, useDigest ? seenAt : null)
+      await insertSeenItem(db, following.id, item, seenAt, null)
 
       if (deliveryMode === "mute") continue
-      if (useDigest) {
-        result.queued += 1
-        continue
-      }
       try {
         const pushResult = await sendToChannels(
           db,

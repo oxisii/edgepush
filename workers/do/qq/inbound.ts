@@ -49,7 +49,6 @@ export async function handleDispatch(connection: QqConnection, t: string | null,
   }
 }
 
-// webhook 回调入站（与网关 Dispatch 走同样的人库逻辑，额外带 msg_id 供被动回复）
 export async function handleWebhookC2c(
   connection: QqConnection,
   values: { msgId: string; from: string; content: string },

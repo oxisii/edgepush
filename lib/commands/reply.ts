@@ -19,7 +19,6 @@ import {
 
 type ChannelRow = typeof channels.$inferSelect
 
-/** 通过指定 Claw 渠道回复一条文本 */
 export async function replyViaChannel(env: CloudflareEnv, channel: ChannelRow, text: string): Promise<void> {
   if (channel.type === CHANNEL_TYPES.WEIXIN) {
     const account = weixinAccountFromChannel(channel)
@@ -70,7 +69,6 @@ function buildStashMessage(list: StashedPush[]): string {
   return lines.join("\n")
 }
 
-/** 静默到期或「恢复」指令触发：清除静默并把暂存推送合并补发到各 Claw 渠道 */
 export async function flushMutedStash(db: PushDb, env: CloudflareEnv): Promise<number> {
   const stash = await takeMutedStash(db)
   await clearMute(db)
@@ -88,14 +86,12 @@ export async function flushMutedStash(db: PushDb, env: CloudflareEnv): Promise<n
   return stash.length
 }
 
-/** 每个 cron tick 调用：静默到期则自动恢复并补发暂存 */
 export async function maybeAutoResumeMute(db: PushDb, env: CloudflareEnv, now = Date.now()): Promise<void> {
   const until = await getMuteUntil(db)
   if (until === null || until > now) return
   await flushMutedStash(db, env)
 }
 
-/** 推送主路径调用：全局静默中则暂存并跳过真实发送 */
 export async function stashIfMuted(db: PushDb, messageObj: Record<string, any>, sourceLabel: string, now = Date.now()): Promise<boolean> {
   if (!(await isGlobalMuted(db, now))) return false
   const title = typeof messageObj?.title === "string" ? messageObj.title : ""

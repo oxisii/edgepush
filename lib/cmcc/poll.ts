@@ -21,7 +21,6 @@ interface ShortConnectResult {
   messages?: ShortConnectMessage[]
 }
 
-/** cron 短连：逐个 CMCC 通道短连网关取入站指令处理后断开；失败退避停损由 DO 内状态兜底 */
 export async function pollCmccChannels(env: CloudflareEnv) {
   const db = drizzle(env.DB, { schema })
   const list = await db.query.channels.findMany({

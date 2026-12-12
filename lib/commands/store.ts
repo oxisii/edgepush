@@ -105,7 +105,6 @@ export async function getConfirmedIncidents(db: PushDb): Promise<Record<string, 
     const parsed = JSON.parse(raw)
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, string>
   } catch {
-    // 落空则视为无记录
   }
   return {}
 }

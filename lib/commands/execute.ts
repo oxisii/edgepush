@@ -105,7 +105,6 @@ async function buildConfirmText(db: PushDb, now: Date): Promise<string> {
 
 export interface ExecuteResult {
   text: string
-  /** 恢复指令解除静默后需要补发暂存推送 */
   flushStash: boolean
 }
 

@@ -112,7 +112,6 @@ async function healthResponse(host: CmccHost): Promise<Response> {
   })
 }
 
-// cron 短连：连上网关、等一小段时间让入站帧落入收件箱、取出后断开；失败按退避停损
 async function handleShortConnect(host: CmccHost): Promise<Response> {
   const now = Date.now()
   const state = await getShortConnectState(host.storage)

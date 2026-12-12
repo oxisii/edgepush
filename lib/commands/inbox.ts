@@ -14,7 +14,6 @@ interface GatewayInboundMessage {
   content?: string
 }
 
-/** 推送完成后顺带拉取该 Claw 渠道的积压入站并按指令处理 */
 export async function drainAndProcessInbox(
   db: PushDb,
   channel: ChannelRow,

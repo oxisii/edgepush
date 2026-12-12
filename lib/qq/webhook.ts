@@ -15,7 +15,6 @@ export function hexToBytes(hex: string): Uint8Array {
   return bytes
 }
 
-/** QQ 官方机器人回调验签：Ed25519 签名，公钥为机器人的 AppSecret（hex），签名内容为 timestamp + 原始 body */
 export async function verifyQqWebhookSignature(
   appSecret: string,
   timestamp: string,
@@ -59,7 +58,6 @@ export function parseC2cEvent(payload: unknown): QqWebhookC2c | null {
   return { msgId: typeof data.id === "string" ? data.id : "", from, content }
 }
 
-/** webhook 入站后的被动回复：优先带 msg_id 走被动回复窗口，窗口过期则退化为主动消息 */
 export async function sendQqWebhookReply(
   credentials: { appId: string; appSecret: string },
   to: string,

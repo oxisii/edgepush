@@ -9,6 +9,7 @@ import {
 import { TablePanel } from "@/components/shell/table-panel"
 import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { formatDate } from "@/lib/utils"
 import { CHANNEL_LABELS } from "@/lib/channels"
 import { stripPlatformSuffix } from "@/lib/following/name"
@@ -68,10 +69,10 @@ export function FollowingTable({
           return (
             <TableRow key={f.id}>
               <TableCell className="font-medium text-foreground">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate">{stripPlatformSuffix(f.name)}</span>
-                  <span className={`${meta.cls} lg:hidden`}>{meta.label}</span>
-                </div>
+                <RowTitle
+                  name={stripPlatformSuffix(f.name)}
+                  badge={<span className={`${meta.cls} lg:hidden`}>{meta.label}</span>}
+                />
                 <RowMeta>
                   <span>{followingTypeLabel(f)}</span>
                   <span>{f.lastCheckedAt ? formatDate(f.lastCheckedAt) : "未检查"}</span>

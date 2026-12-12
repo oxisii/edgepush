@@ -31,6 +31,7 @@ import {
 import { TablePanel } from "@/components/shell/table-panel"
 import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { formatDate } from "@/lib/utils"
 import type { Heartbeat } from "@/lib/db/schema/monitors"
 import { EmptyPanel } from "@/components/shell/empty-screen"
@@ -143,9 +144,7 @@ export function HeartbeatsManager({
             {list.map((h) => (
               <TableRow key={h.id}>
                 <TableCell className="font-medium text-foreground">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate">{h.name}</span>
-                  </div>
+                  <RowTitle name={h.name} />
                   <RowMeta>
                     <span className="font-mono">{h.cron}</span>
                     <span>{formatDate(h.nextDueAt)}</span>

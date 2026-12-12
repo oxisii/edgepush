@@ -25,8 +25,20 @@ import {
   unknownCommandText,
 } from "./execute"
 import { getAiCommandModel } from "./model"
-import { commandDisplayName, helpText, parseCommand, type ParsedCommand } from "./parser"
-import { isAiCommandEnabled, isRateLimited, getAiCommandPrompt, recordInbound } from "./store"
+import {
+  commandDisplayName,
+  commandLang,
+  helpText,
+  parseCommand,
+  type ParsedCommand,
+} from "./parser"
+import {
+  claimUnknownHelpMenu,
+  getAiCommandPrompt,
+  isAiCommandEnabled,
+  isRateLimited,
+  recordInbound,
+} from "./store"
 
 interface InboundChannel {
   id: string
@@ -43,6 +55,7 @@ export interface InboundRequest {
   senderChatId?: string
   boundRecipientId: string
   text: string
+  languageCode?: string | null
   reply: (text: string) => Promise<void>
   now?: Date
 }
@@ -102,11 +115,29 @@ async function replyNoticeWithMenu(
   commandName: string | null,
   access: CommandAccess,
 ): Promise<InboundOutcome> {
-  const menu = helpText()
+  const menu = helpText(commandLang(req.languageCode))
   await req.reply(text).catch(() => {})
   await req.reply(menu).catch(() => {})
   await recordCommandHistory(req.db, req, commandName, text, true)
   return { handled: true, command: commandName, reply: text, menu, access }
+}
+
+async function replyUnrecognized(
+  req: InboundRequest,
+  text: string,
+  access: CommandAccess,
+  now: Date,
+): Promise<InboundOutcome> {
+  const withMenu = await claimUnknownHelpMenu(req.db, {
+    channelId: req.channel.id,
+    senderId: req.senderId,
+    now,
+  })
+  const menu = withMenu ? helpText(commandLang(req.languageCode)) : undefined
+  await req.reply(text).catch(() => {})
+  if (menu) await req.reply(menu).catch(() => {})
+  await recordCommandHistory(req.db, req, null, text, true)
+  return { handled: true, command: null, reply: text, menu, access }
 }
 
 function needsAiClassification(command: ParsedCommand | null): boolean {
@@ -118,7 +149,11 @@ function tierLabel(tier: McpKeyTier): string {
   return tier === "full" ? "全部" : "推送"
 }
 
-async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundOutcome> {
+async function processBindFlow(
+  req: InboundRequest,
+  now: Date,
+  access: CommandAccess,
+): Promise<InboundOutcome> {
   const channelId = req.channel.id
   const senderId = req.senderId
   const nowMs = now.getTime()
@@ -132,13 +167,13 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
     ) {
       const reply = "绑定尝试过于频繁，已锁定 10 分钟"
       await req.reply(reply).catch(() => {})
-      return { handled: true, command: "bind", reply, access: "unbound" }
+      return { handled: true, command: "bind", reply, access }
     }
     await startBindPending(req.db, channelId, senderId, nowMs)
     const reply = "已开始绑定，请在 5 分钟内发送 MCP 密钥完成绑定"
     await req.reply(reply).catch(() => {})
     await recordCommandHistory(req.db, req, "bind", reply, true)
-    return { handled: true, command: "bind", reply, access: "unbound" }
+    return { handled: true, command: "bind", reply, access }
   }
 
   const keyText = bindRequest?.kind === "key" ? bindRequest.key : pending ? req.text.trim() : null
@@ -152,7 +187,7 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
   ) {
     const reply = "密钥错误次数过多，绑定已锁定 10 分钟"
     await req.reply(reply).catch(() => {})
-    return { handled: true, command: "bind", reply, access: "unbound" }
+    return { handled: true, command: "bind", reply, access }
   }
 
   const key = await verifyMcpKeyConstantTime(req.db, keyText)
@@ -163,14 +198,14 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
       : `密钥无效，还可尝试 ${remaining} 次`
     await req.reply(reply).catch(() => {})
     await recordCommandHistory(req.db, req, "bind", reply, false)
-    return { handled: true, command: "bind", reply, access: "unbound" }
+    return { handled: true, command: "bind", reply, access }
   }
 
   await createChannelKeyBinding(req.db, channelId, senderId, key.id)
   await clearBindPending(req.db, channelId, senderId)
   await clearBindFailures(req.db, channelId, senderId)
   const text = `绑定成功，已获得「${key.name}」${tierLabel(key.tier)}档能力`
-  const menu = helpText()
+  const menu = helpText(commandLang(req.languageCode))
   await req.reply(text).catch(() => {})
   await req.reply(menu).catch(() => {})
   await recordCommandHistory(req.db, req, "bind", text, true)
@@ -188,11 +223,14 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
   ) {
     const existing = await getChannelKeyBinding(req.db, req.channel.id, req.senderId)
     if (!existing) {
-      return processBindFlow(req, now)
+      return processBindFlow(req, now, "unbound")
     }
     tier = existing.key.tier
     access = tier
   }
+
+  const bindOutcome = await processBindFlow(req, now, access)
+  if (bindOutcome.handled) return bindOutcome
 
   if (await isRateLimited(req.db, req.channel.id, now.getTime())) {
     const reply = "指令过于频繁，请稍后再试"
@@ -201,6 +239,12 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
   }
 
   const exact = parseCommand(req.text)
+  if (exact && tier && !commandAllowedForTier(exact.name, tier)) {
+    const reply = `当前绑定密钥为${tierLabel(tier)}档，无权限执行「${commandDisplayName(exact.name)}」`
+    await req.reply(reply).catch(() => {})
+    await recordCommandHistory(req.db, req, exact.name, reply, false)
+    return { handled: true, command: exact.name, reply, access }
+  }
   let command = exact
   let viaAi = false
 
@@ -224,15 +268,11 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
         return replyNoticeWithMenu(req, muteDurationText(), exact.name, access)
       } else {
         const text = result.kind === "error" ? aiUnavailableText() : unknownCommandText()
-        return replyNoticeWithMenu(req, text, null, access)
+        return replyUnrecognized(req, text, access, now)
       }
     } else {
-      return replyNoticeWithMenu(
-        req,
-        exact ? muteDurationText() : unknownCommandText(),
-        exact ? exact.name : null,
-        access,
-      )
+      if (exact) return replyNoticeWithMenu(req, muteDurationText(), exact.name, access)
+      return replyUnrecognized(req, unknownCommandText(), access, now)
     }
   }
 
@@ -252,6 +292,7 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
       channelName: req.channel.name,
       now,
       globalMuteAllowed,
+      lang: commandLang(req.languageCode),
     })
     await req.reply(result.text).catch(() => {})
     await recordCommandHistory(req.db, req, resolved.name, result.text, true)

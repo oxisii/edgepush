@@ -13,6 +13,10 @@ export const LAST_INBOUND_KEY = "command_last_inbound"
 export const INBOUND_THROTTLE_MS = 60_000
 export const MAX_INBOUND_CHANNELS = 50
 
+export const UNKNOWN_MENU_KEY = "command_unknown_menu"
+export const UNKNOWN_MENU_COOLDOWN_MS = 10 * 60_000
+export const MAX_UNKNOWN_MENU_SENDERS = 100
+
 export const MAX_STASHED_PUSHES = 20
 export const MAX_AI_CUSTOM_PROMPT = 500
 const RATE_LIMIT_WINDOW_MS = 60_000
@@ -286,4 +290,49 @@ export async function isRateLimited(db: PushDb, channelId: string, now = Date.no
   recent.push(now)
   await writeSetting(db, rateLimitKey(channelId), JSON.stringify(recent))
   return false
+}
+
+type UnknownMenuMap = Record<string, string>
+
+function unknownMenuSenderKey(channelId: string, senderId: string): string {
+  return `${channelId}:${senderId.trim()}`
+}
+
+async function getUnknownMenuMap(db: PushDb): Promise<UnknownMenuMap> {
+  const raw = await readSetting(db, UNKNOWN_MENU_KEY)
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
+    const map: UnknownMenuMap = {}
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === "string" && Number.isFinite(Date.parse(value))) map[key] = value
+    }
+    return map
+  } catch {
+    return {}
+  }
+}
+
+export async function claimUnknownHelpMenu(
+  db: PushDb,
+  opts: { channelId: string; senderId: string; now?: Date; cooldownMs?: number },
+): Promise<boolean> {
+  const now = opts.now ?? new Date()
+  const cooldown = opts.cooldownMs ?? UNKNOWN_MENU_COOLDOWN_MS
+  try {
+    const map = await getUnknownMenuMap(db)
+    const key = unknownMenuSenderKey(opts.channelId, opts.senderId)
+    const previous = map[key] ? Date.parse(map[key]) : NaN
+    if (Number.isFinite(previous) && now.getTime() - previous < cooldown) return false
+    map[key] = now.toISOString()
+    const kept = Object.entries(map)
+      .sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]))
+      .slice(-MAX_UNKNOWN_MENU_SENDERS)
+    await writeSetting(db, UNKNOWN_MENU_KEY, JSON.stringify(Object.fromEntries(kept)))
+    return true
+  } catch (error) {
+    console.warn("[commands] claim unknown help menu failed", error)
+    return true
+  }
 }

@@ -21,13 +21,18 @@ export interface ParsedCommand {
 
 export const MAX_MUTE_MINUTES = 7 * 24 * 60
 
-const HELP_WORDS = ["帮助", "帮助一下", "help", "h", "?", "？"]
-const STATUS_WORDS = ["状态", "status"]
-const MONITOR_WORDS = ["监控", "监控列表", "monitor", "monitors"]
-const TRACK_WORDS = ["追踪", "追踪列表", "track", "following", "followings"]
-const CONFIRM_WORDS = ["最近", "最近告警", "确认", "确认告警", "confirm", "ack", "recent"]
-const TEST_WORDS = ["测试", "测试推送", "测试推送一下", "test", "testpush", "test push"]
-const RESUME_WORDS = ["恢复", "解除静默", "取消静默", "resume"]
+export type CommandLang = "zh" | "en"
+
+export const COMMAND_ALIASES: ReadonlyArray<{ name: CommandName; words: readonly string[] }> = [
+  { name: "confirm", words: ["最近告警", "确认告警", "recent", "confirm", "ack", "最近", "确认"] },
+  { name: "monitor", words: ["监控列表", "monitors", "monitor", "监控"] },
+  { name: "track", words: ["追踪列表", "followings", "following", "track", "追踪"] },
+  { name: "test", words: ["测试推送一下", "测试推送", "test push", "testpush", "test", "测试"] },
+  { name: "resume", words: ["解除静默", "取消静默", "resume", "恢复"] },
+  { name: "status", words: ["status", "状态"] },
+  { name: "help", words: ["帮助一下", "help", "帮助", "h", "?", "？"] },
+]
+
 const MUTE_WORDS = ["静默", "mute"]
 const CHANNEL_SCOPE_WORDS = [
   "此通道",
@@ -107,7 +112,7 @@ function stripScopeWords(text: string): string {
 
 export function parseMuteMinutes(text: string): number | null {
   const lower = normalize(text)
-  if (!MUTE_WORDS.some((w) => lower.startsWith(w))) return null
+  if (!MUTE_WORDS.some((w) => aliasMatches(lower, w))) return null
   const duration = stripScopeWords(lower)
 
   const hourAndHalf = duration.match(
@@ -154,27 +159,40 @@ export function parseMuteMinutes(text: string): number | null {
   return null
 }
 
+function aliasMatches(text: string, word: string): boolean {
+  if (text === word) return true
+  if (!text.startsWith(word)) return false
+  const rest = text.charAt(word.length)
+  if (!rest) return true
+  if (/\s/.test(rest)) return true
+  const tail = word.charAt(word.length - 1)
+  return /[\u4e00-\u9fff]/.test(tail) && !/[A-Za-z]/.test(rest)
+}
+
+export function matchCommandName(text: string): CommandName | null {
+  for (const entry of COMMAND_ALIASES) {
+    for (const word of entry.words) {
+      if (aliasMatches(text, word)) return entry.name
+    }
+  }
+  return null
+}
+
 export function parseCommand(raw: string): ParsedCommand | null {
   const text = normalize(raw)
   if (!text) return null
 
-  if (MUTE_WORDS.some((w) => text.startsWith(w))) {
+  if (MUTE_WORDS.some((w) => aliasMatches(text, w))) {
     const command: ParsedCommand = { name: "mute", minutes: parseMuteMinutes(text) ?? undefined }
     if (parseScope(text) === "channel") command.scope = "channel"
     return command
   }
 
-  if (HELP_WORDS.includes(text)) return { name: "help" }
-  if (STATUS_WORDS.includes(text)) return { name: "status" }
-  if (MONITOR_WORDS.includes(text)) return { name: "monitor" }
-  if (TRACK_WORDS.includes(text)) return { name: "track" }
-  if (CONFIRM_WORDS.includes(text)) return { name: "confirm" }
-  if (TEST_WORDS.includes(text)) return { name: "test" }
-  if (RESUME_WORDS.includes(text)) return { name: "resume" }
-  if (RESUME_WORDS.some((w) => text.startsWith(w)) && parseScope(text) === "channel") {
-    return { name: "resume", scope: "channel" }
-  }
-  return null
+  const name = matchCommandName(text)
+  if (!name) return null
+  const command: ParsedCommand = { name }
+  if (name === "resume" && parseScope(text) === "channel") command.scope = "channel"
+  return command
 }
 
 export function commandDisplayName(name: CommandName): string {
@@ -191,8 +209,12 @@ export function commandDisplayName(name: CommandName): string {
   return map[name]
 }
 
-export function helpText(): string {
-  return [
+export function commandLang(languageCode?: string | null): CommandLang {
+  return String(languageCode ?? "").trim().toLowerCase().startsWith("zh") ? "zh" : "en"
+}
+
+const HELP_LINES: Record<CommandLang, string[]> = {
+  en: [
     "OnPush commands",
     "/status - monitors and trackers overview",
     "/monitors - monitor list and status",
@@ -204,7 +226,24 @@ export function helpText(): string {
     "/resume - end mute early",
     "/bind <key> - bind an MCP key",
     "/help - this list",
-    "中文别名：状态 监控 追踪 最近 确认 测试 静默 恢复 绑定 帮助",
+  ],
+  zh: [
+    "OnPush 指令",
+    "/status - 监控与追踪概览",
+    "/monitors - 监控列表与状态",
+    "/following - 追踪列表与最新更新",
+    "/recent - 最近告警，确认最新一条",
+    "/ack - 同 /recent",
+    "/test - 向本通道发送测试推送",
+    "/mute 30 - 静默 30 分钟，/mute 2h 也可以",
+    "/resume - 提前解除静默",
+    "/bind <密钥> - 绑定 MCP 密钥",
+    "/help - 本列表",
+    "中文别名同样可用：状态 监控 追踪 最近 确认 测试 静默 恢复 绑定 帮助",
     "静默示例：静默 30 分钟、静默此通道十分钟",
-  ].join("\n")
+  ],
+}
+
+export function helpText(lang: CommandLang = "en"): string {
+  return HELP_LINES[lang].join("\n")
 }

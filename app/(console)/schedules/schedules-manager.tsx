@@ -32,6 +32,7 @@ import {
 import { TablePanel } from "@/components/shell/table-panel"
 import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { formatDate } from "@/lib/utils"
 import { useAppTimezone } from "@/components/providers/timezone-provider"
 import { formatWallInput, zonedDateTimeToUtc } from "@/lib/timezone"
@@ -166,10 +167,10 @@ export function SchedulesManager({
               return (
                 <TableRow key={s.id}>
                   <TableCell className="font-medium text-foreground">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate">{s.title || "（无标题）"}</span>
-                      <span className={`${meta.cls} lg:hidden`}>{meta.label}</span>
-                    </div>
+                    <RowTitle
+                      name={s.title || "（无标题）"}
+                      badge={<span className={`${meta.cls} lg:hidden`}>{meta.label}</span>}
+                    />
                     <RowMeta>
                       <span>{formatDate(s.fireAt)}</span>
                       <span>{s.repeat === "daily" ? "每天" : "一次"}</span>

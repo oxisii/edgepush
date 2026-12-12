@@ -32,6 +32,7 @@ import {
 import { TablePanel } from "@/components/shell/table-panel"
 import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import type { Integration } from "@/lib/db/schema/integrations"
 import { EmptyPanel } from "@/components/shell/empty-screen"
 
@@ -180,14 +181,16 @@ export function IntegrationsManager({
             {list.map((i) => (
               <TableRow key={i.id}>
                 <TableCell className="font-medium text-foreground">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate">{i.name}</span>
-                    {i.isActive ? (
-                      <span className="kumo-badge kumo-badge-success lg:hidden">启用</span>
-                    ) : (
-                      <span className="kumo-badge kumo-badge-neutral lg:hidden">停用</span>
-                    )}
-                  </div>
+                  <RowTitle
+                    name={i.name}
+                    badge={
+                      i.isActive ? (
+                        <span className="kumo-badge kumo-badge-success lg:hidden">启用</span>
+                      ) : (
+                        <span className="kumo-badge kumo-badge-neutral lg:hidden">停用</span>
+                      )
+                    }
+                  />
                   <RowMeta>
                     <span>{PROVIDER_LABELS[i.provider] ?? i.provider}</span>
                     <span className="min-w-0 truncate font-mono">{i.secret.slice(0, 6)}…</span>

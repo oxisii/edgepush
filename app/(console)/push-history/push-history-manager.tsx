@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
 import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { PageHeader } from "@/components/shell/page-header"
 import { EmptyScreen } from "@/components/shell/empty-screen"
 import { formatDate } from "@/lib/utils"
@@ -208,18 +209,19 @@ export function PushHistoryManager({
                 </div>
               </TableCell>
               <TableCell>
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-sm">
-                    {row.title || row.summary || "（无内容）"}
-                  </span>
-                  <span
-                    className={`kumo-badge lg:hidden ${
-                      row.ok ? "kumo-badge-success" : "kumo-badge-neutral"
-                    }`}
-                  >
-                    {row.ok ? "成功" : "失败"}
-                  </span>
-                </div>
+                <RowTitle
+                  name={row.title || row.summary || "（无内容）"}
+                  nameClassName="text-sm"
+                  badge={
+                    <span
+                      className={`kumo-badge lg:hidden ${
+                        row.ok ? "kumo-badge-success" : "kumo-badge-neutral"
+                      }`}
+                    >
+                      {row.ok ? "成功" : "失败"}
+                    </span>
+                  }
+                />
                 <RowMeta>
                   <span>{formatDate(row.createdAt)}</span>
                   <span className="kumo-badge kumo-badge-neutral">

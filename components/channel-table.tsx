@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
 import { PageToolbar } from "@/components/shell/page-toolbar"
+import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -28,7 +30,7 @@ import { deleteChannel, testChannel } from "@/lib/services/channels"
 import { EmptyScreen } from "@/components/shell/empty-screen"
 import { matchesKeywords } from "@/lib/utils"
 import { relativeTimeText } from "@/lib/relative-time"
-import { ChannelStatusChipList, ChannelStatusChips } from "@/components/channel-status-chips"
+import { ChannelStatusChips } from "@/components/channel-status-chips"
 import type { ChannelStatus } from "@/lib/channel-status"
 
 interface ChannelTableProps {
@@ -166,14 +168,19 @@ export function ChannelTable({ channels, statuses, lastPushAt, timezone }: Chann
                   <TableRow key={channel.id}>
                     <TableCell className="hidden truncate font-mono text-xs md:table-cell">{channel.id}</TableCell>
                     <TableCell className="font-medium">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate">{channel.name}</span>
-                      </div>
-                      <ChannelStatusChipList chips={chips} className="mt-1 sm:hidden" />
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
+                      <RowTitle
+                        name={channel.name}
+                        badge={
+                          <ChannelStatusChips
+                            chips={chips}
+                            className="w-auto max-w-[60%] flex-none sm:hidden"
+                          />
+                        }
+                      />
+                      <RowMeta>
                         <span className="sm:hidden">{getChannelText(channel.type)}</span>
                         <span>{push}</span>
-                      </div>
+                      </RowMeta>
                     </TableCell>
                     <TableCell className="hidden truncate whitespace-nowrap sm:table-cell">{getChannelText(channel.type)}</TableCell>
                     <TableCell className="hidden sm:table-cell">

@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db"
 import { requireOwner, zodErrorResponse } from "@/lib/api-auth"
 import { mcpKeys, MCP_KEY_TIERS, type McpKeyTier } from "@/lib/db/schema/mcp-keys"
 import { createMcpKey } from "@/lib/mcp/keys"
+import { NO_STORE_HEADERS } from "@/lib/no-store"
 import { z } from "zod"
 
 const createSchema = z.object({
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
         hasKeyValue: true,
         rawKey,
       },
-      { status: 201 },
+      { status: 201, headers: { ...NO_STORE_HEADERS } },
     )
   } catch (error) {
     if (error instanceof z.ZodError) return zodErrorResponse(error)

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { customAlphabet } from "nanoid"
 import { channelKeyBindings } from "@/lib/db/schema/channel-key-bindings"
 import { mcpKeys, type McpKey, type McpKeyTier } from "@/lib/db/schema/mcp-keys"
@@ -12,7 +12,7 @@ export function generateMcpKey(): string {
   return `opm_${genKeyBody()}`
 }
 
-async function hashMcpKey(key: string): Promise<string> {
+export async function hashMcpKey(key: string): Promise<string> {
   const data = new TextEncoder().encode(key)
   const digest = await crypto.subtle.digest("SHA-256", data)
   return Array.from(new Uint8Array(digest))
@@ -20,15 +20,32 @@ async function hashMcpKey(key: string): Promise<string> {
     .join("")
 }
 
-export async function verifyMcpKey(db: PushDb, key: string): Promise<McpKey | null> {
-  if (!key) return null
-  let row = await db.query.mcpKeys.findFirst({ where: eq(mcpKeys.keyValue, key) })
-  if (!row) {
-    row = await db.query.mcpKeys.findFirst({
-      where: eq(mcpKeys.keyHash, await hashMcpKey(key)),
-    })
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
   }
-  if (!row || !row.enabled) return null
+  return diff === 0
+}
+
+export async function verifyMcpKey(db: PushDb, key: string): Promise<McpKey | null> {
+  const trimmed = key.trim()
+  if (!trimmed) return null
+  const hash = await hashMcpKey(trimmed)
+  let row = await db.query.mcpKeys.findFirst({ where: eq(mcpKeys.keyHash, hash) })
+  if (!row) {
+    row = await db.query.mcpKeys.findFirst({ where: eq(mcpKeys.keyValue, trimmed) })
+  }
+  if (!row) return null
+  const stored = row.keyHash ?? (row.keyValue ? await hashMcpKey(row.keyValue) : "")
+  if (!timingSafeEqualHex(hash, stored) || !row.enabled) return null
+  if (!row.keyHash) {
+    await db
+      .update(mcpKeys)
+      .set({ keyHash: hash })
+      .where(and(eq(mcpKeys.id, row.id), isNull(mcpKeys.keyHash)))
+  }
   return row
 }
 
@@ -42,7 +59,7 @@ export async function createMcpKey(
     id: generateId(),
     name,
     keyValue: rawKey,
-    keyHash: null,
+    keyHash: await hashMcpKey(rawKey),
     tier,
     enabled: true,
     createdAt: new Date().toISOString(),
@@ -53,7 +70,10 @@ export async function createMcpKey(
 
 export async function regenerateMcpKey(db: PushDb, id: string): Promise<string> {
   const rawKey = generateMcpKey()
-  await db.update(mcpKeys).set({ keyValue: rawKey, keyHash: null }).where(eq(mcpKeys.id, id))
+  await db
+    .update(mcpKeys)
+    .set({ keyValue: rawKey, keyHash: await hashMcpKey(rawKey) })
+    .where(eq(mcpKeys.id, id))
   await db.delete(channelKeyBindings).where(eq(channelKeyBindings.mcpKeyId, id))
   return rawKey
 }

@@ -6,6 +6,7 @@ import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { targetOwnedByUser } from "@/lib/target-ownership"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
+import { NO_STORE_HEADERS } from "@/lib/no-store"
 
 const createSchema = z.object({
   name: z.string().min(1, "名称不能为空").max(100),
@@ -25,7 +26,7 @@ export async function GET() {
     where: eq(integrations.userId, userId),
     orderBy: [desc(integrations.createdAt)],
   })
-  return NextResponse.json(list)
+  return NextResponse.json(list, { headers: { ...NO_STORE_HEADERS } })
 }
 
 export async function POST(request: NextRequest) {
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
       updatedAt: now,
     }
     await db.insert(integrations).values(row)
-    return NextResponse.json(row, { status: 201 })
+    return NextResponse.json(row, { status: 201, headers: { ...NO_STORE_HEADERS } })
   } catch (error) {
     if (error instanceof z.ZodError) return zodErrorResponse(error)
     console.error("[INTEGRATIONS_POST]", error)

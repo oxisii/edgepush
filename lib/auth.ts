@@ -16,6 +16,7 @@ import {
     verifyCredentialsAndUpgrade,
 } from "./profile-service";
 import { consumeRateLimit, LOGIN_RATE_LIMIT, LOGIN_IP_RATE_LIMIT } from "./rate-limit";
+import { AUTH_SESSION_MAX_AGE, authCookies } from "./auth-cookies";
 
 export const {
     handlers: { GET, POST },
@@ -28,7 +29,9 @@ export const {
         }),
         session: {
             strategy: "jwt",
+            maxAge: AUTH_SESSION_MAX_AGE,
         },
+        cookies: authCookies(),
         pages: {
             error: "/login",
         },

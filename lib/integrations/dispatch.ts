@@ -4,7 +4,7 @@ import { integrations, type Integration, type IntegrationProvider } from "@/lib/
 import { pushToTarget, type PushDb } from "@/lib/push"
 import { readRequestBodyLimited, HttpBodyLimitError, WEBHOOK_BODY_LIMIT_BYTES } from "@/lib/http-body"
 import { normalizeEvent } from "./events"
-import { verifyBearerToken, verifyGithubSignature, verifyStripeSignature, verifyTokenParam } from "./verify"
+import { verifyBearerToken, verifyGithubSignature, verifySentryToken, verifyStripeSignature } from "./verify"
 
 export interface DispatchResult {
   status: number
@@ -18,6 +18,7 @@ function headerObj(request: Request): Record<string, string | null> {
     "x-github-delivery": request.headers.get("x-github-delivery"),
     "stripe-signature": request.headers.get("stripe-signature"),
     authorization: request.headers.get("authorization"),
+    "x-onpush-token": request.headers.get("x-onpush-token"),
   }
 }
 
@@ -100,7 +101,7 @@ export async function handleIntegrationWebhook(
       return { status: 401, body: { error: "签名校验失败" } }
     }
   } else if (provider === "sentry") {
-    if (!verifyTokenParam(url.searchParams.get("token"), integration.secret)) {
+    if (!verifySentryToken(headers["x-onpush-token"], url.searchParams.get("token"), integration.secret)) {
       return { status: 401, body: { error: "token 校验失败" } }
     }
   } else if (provider === "vercel") {

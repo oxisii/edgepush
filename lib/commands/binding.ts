@@ -1,13 +1,15 @@
-import { and, eq } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { appSettings } from "@/lib/db/schema/push-history"
 import { channelKeyBindings } from "@/lib/db/schema/channel-key-bindings"
 import { mcpKeys, type McpKey, type McpKeyTier } from "@/lib/db/schema/mcp-keys"
+import { verifyMcpKey } from "@/lib/mcp/keys"
 import type { PushDb } from "@/lib/push"
 import { generateId } from "@/lib/utils"
 import type { CommandName } from "./parser"
 
 export const BIND_PENDING_TIMEOUT_MS = 5 * 60_000
 export const BIND_MAX_FAILS = 5
+export const BIND_CHANNEL_FAILS_MAX = 20
 export const BIND_FAIL_WINDOW_MS = 10 * 60_000
 export const BIND_LOCK_MS = 10 * 60_000
 
@@ -19,6 +21,10 @@ function pendingKey(channelId: string, senderId: string): string {
 
 function failKey(channelId: string, senderId: string): string {
   return `bind_fail.${channelId}.${senderId}`
+}
+
+function channelFailKey(channelId: string): string {
+  return `bind_fail_chan.${channelId}`
 }
 
 async function readJsonSetting(db: PushDb, key: string): Promise<any | null> {
@@ -55,27 +61,7 @@ export async function timingSafeEqual(a: string, b: string): Promise<boolean> {
   return diff === 0
 }
 
-async function hashMcpKey(key: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")
-}
-
-export async function verifyMcpKeyConstantTime(db: PushDb, key: string): Promise<McpKey | null> {
-  const trimmed = key.trim()
-  if (!trimmed) return null
-  const hash = await hashMcpKey(trimmed)
-  let row = await db.query.mcpKeys.findFirst({ where: eq(mcpKeys.keyValue, trimmed) })
-  if (!row) {
-    row = await db.query.mcpKeys.findFirst({ where: eq(mcpKeys.keyHash, hash) })
-  }
-  const stored = row ? (row.keyValue ?? row.keyHash ?? "") : ""
-  const candidate = row?.keyValue ? row!.keyValue! : hash
-  const equal = await timingSafeEqual(candidate, stored || "0".repeat(64))
-  if (!row || !equal || !row.enabled) return null
-  return row
-}
+export const verifyMcpKeyConstantTime = verifyMcpKey
 
 export interface ChannelKeyBindingInfo {
   binding: typeof channelKeyBindings.$inferSelect
@@ -154,21 +140,65 @@ export async function clearBindPending(db: PushDb, channelId: string, senderId: 
 }
 
 interface BindFailState {
-  stamps: number[]
-  lockedUntil: number
+  s: number
+  c: number
+  l: number
+  lockedUntil?: number
 }
 
 async function readBindFail(db: PushDb, key: string): Promise<BindFailState> {
   const raw = await readJsonSetting(db, key)
-  if (raw && Array.isArray(raw.stamps) && typeof raw.lockedUntil === "number") {
-    return { stamps: raw.stamps.filter((n: unknown) => typeof n === "number"), lockedUntil: raw.lockedUntil }
+  if (raw && typeof raw.l === "number" && typeof raw.c === "number" && typeof raw.s === "number") {
+    return { s: raw.s, c: raw.c, l: raw.l }
   }
-  return { stamps: [], lockedUntil: 0 }
+  if (raw && typeof raw.lockedUntil === "number") {
+    return { s: 0, c: 0, l: raw.lockedUntil }
+  }
+  return { s: 0, c: 0, l: 0 }
+}
+
+function isLockedState(state: BindFailState, now: number): boolean {
+  return state.l > now
 }
 
 export async function isBindLocked(db: PushDb, channelId: string, senderId: string, now = Date.now()): Promise<boolean> {
-  const state = await readBindFail(db, failKey(channelId, senderId))
-  return state.lockedUntil > now
+  return isLockedState(await readBindFail(db, failKey(channelId, senderId)), now)
+}
+
+export async function isChannelBindLocked(db: PushDb, channelId: string, now = Date.now()): Promise<boolean> {
+  return isLockedState(await readBindFail(db, channelFailKey(channelId)), now)
+}
+
+async function consumeBindFailCount(
+  db: PushDb,
+  key: string,
+  max: number,
+  now: number,
+): Promise<{ count: number; locked: boolean; remaining: number }> {
+  const bucket = Math.floor(now / BIND_FAIL_WINDOW_MS)
+  const rows = await db.all<{ c: number; l: number }>(sql`
+    INSERT INTO app_settings (key, value, updated_at)
+    VALUES (${key}, json_object('s', ${bucket}, 'c', 1, 'l', 0), ${new Date(now).toISOString()})
+    ON CONFLICT (key) DO UPDATE SET
+      value = CASE
+        WHEN json_extract(app_settings.value, '$.l') > ${now} THEN app_settings.value
+        WHEN json_extract(app_settings.value, '$.s') = ${bucket}
+          THEN json_set(
+            json_set(app_settings.value, '$.c', json_extract(app_settings.value, '$.c') + 1),
+            '$.l', CASE WHEN json_extract(app_settings.value, '$.c') + 1 >= ${max}
+              THEN ${now + BIND_LOCK_MS} ELSE json_extract(app_settings.value, '$.l') END)
+        ELSE json_object('s', ${bucket}, 'c', 1, 'l', 0)
+      END,
+      updated_at = excluded.updated_at
+    RETURNING json_extract(value, '$.c') AS c, json_extract(value, '$.l') AS l
+  `)
+  const count = Number(rows[0]?.c ?? 1)
+  const lockedUntil = Number(rows[0]?.l ?? 0)
+  return {
+    count,
+    locked: lockedUntil > now || count >= max,
+    remaining: Math.max(0, max - count),
+  }
 }
 
 export async function recordBindFailure(
@@ -177,17 +207,9 @@ export async function recordBindFailure(
   senderId: string,
   now = Date.now(),
 ): Promise<{ locked: boolean; remaining: number }> {
-  const key = failKey(channelId, senderId)
-  const state = await readBindFail(db, key)
-  if (state.lockedUntil > now) return { locked: true, remaining: 0 }
-  const stamps = state.stamps.filter((t) => now - t < BIND_FAIL_WINDOW_MS)
-  stamps.push(now)
-  const locked = stamps.length >= BIND_MAX_FAILS
-  await writeJsonSetting(db, key, {
-    stamps,
-    lockedUntil: locked ? now + BIND_LOCK_MS : 0,
-  })
-  return { locked, remaining: Math.max(0, BIND_MAX_FAILS - stamps.length) }
+  const sender = await consumeBindFailCount(db, failKey(channelId, senderId), BIND_MAX_FAILS, now)
+  const channel = await consumeBindFailCount(db, channelFailKey(channelId), BIND_CHANNEL_FAILS_MAX, now)
+  return { locked: sender.locked || channel.locked, remaining: sender.remaining }
 }
 
 export async function clearBindFailures(db: PushDb, channelId: string, senderId: string): Promise<void> {

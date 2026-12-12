@@ -19,8 +19,15 @@
 ## 验收
 - `tsc --noEmit`：0 错误。
 - `pnpm build`：通过（40 静态页生成）。
-- `vitest run`：36 文件 477 例全通过。
+- `vitest run`：37 文件 512 例全通过。
 - 真浏览器（Chromium 154，CDP 驱动本地 wrangler dev 实例）逐渠道截图自查：11 种渠道 × 桌面 1280px / 390px × 浅色 / 深色，共 48 张，无重复文字、无注释堆砌、布局对齐（截图留存 /tmp/uxshots，未入仓）。
+
+## rebase 解冲突（2026-12-12，onto origin/main b37f5df）
+- 5 个冲突文件（cmcc / event-subscription / qq / telegram / weixin fields）逐文件手解，两边功能均保留：
+  - main 新语义保留：事件订阅合并为 6 组（`CHANNEL_EVENT_GROUPS`，含新增的分组说明文案并入「推送设置」ⓘ）；TG 面板按钮为「设置菜单」、菜单按绑定密钥档位动态展示的说明文案保留；渠道状态徽标扩展未受影响。
+  - 标题层级规格对齐 main：`shared.tsx` 的 `FormSection` 组标题改用 `.kumo-title-group`（14px/600）。
+  - 本线人性化布局与文案保留：共用层 shared.tsx、去重复、ⓘ 注释、多列布局。
+- 解冲突后 rebase --continue 完成；`tsc --noEmit` 0 错误、`vitest run` 37 文件 512 例全通过、`pnpm build` 通过。
 
 ## 备注
 - 本地自查用的临时 `/ux-preview` 页面已删除；`wrangler.jsonc` / `.dev.vars` 为 gitignore 的本地配置，未提交。

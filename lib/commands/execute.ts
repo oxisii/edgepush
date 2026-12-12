@@ -9,19 +9,20 @@ import {
   markIncidentsConfirmed,
   setMuteUntil,
 } from "./store"
+import { getTimezone, zoneParts } from "@/lib/timezone"
 
 const LIST_LIMIT = 10
 
-function formatTime(iso: string | null | undefined): string {
+function formatTime(timeZone: string, iso: string | null | undefined): string {
   if (!iso) return "未检查"
   const time = Date.parse(iso)
   if (!Number.isFinite(time)) return iso
-  const d = new Date(time)
+  const parts = zoneParts(timeZone, new Date(time))
   const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return `${parts.month}/${parts.day} ${pad(parts.hour)}:${pad(parts.minute)}`
 }
 
-async function buildStatusText(db: PushDb, userId: string, now: Date): Promise<string> {
+async function buildStatusText(db: PushDb, userId: string, timeZone: string, now: Date): Promise<string> {
   const monitorList = await db.query.monitors.findMany({
     where: eq(monitors.isActive, true),
   })
@@ -44,7 +45,7 @@ async function buildStatusText(db: PushDb, userId: string, now: Date): Promise<s
   if (recentIncidents.length > 0) {
     lines.push("最近 24 小时动态：")
     for (const inc of recentIncidents) {
-      lines.push(`- ${monitorNameById.get(inc.monitorId) ?? "监控"} ${inc.status === "open" ? "故障中" : "已恢复"}（${formatTime(inc.startedAt)}）`)
+      lines.push(`- ${monitorNameById.get(inc.monitorId) ?? "监控"} ${inc.status === "open" ? "故障中" : "已恢复"}（${formatTime(timeZone, inc.startedAt)}）`)
     }
   } else {
     lines.push("最近 24 小时无告警动态")
@@ -52,7 +53,7 @@ async function buildStatusText(db: PushDb, userId: string, now: Date): Promise<s
   return lines.join("\n")
 }
 
-async function buildMonitorText(db: PushDb): Promise<string> {
+async function buildMonitorText(db: PushDb, timeZone: string): Promise<string> {
   const list = await db.query.monitors.findMany({
     where: eq(monitors.isActive, true),
     orderBy: [desc(monitors.lastCheckAt)],
@@ -62,7 +63,7 @@ async function buildMonitorText(db: PushDb): Promise<string> {
   const statusLabel: Record<string, string> = { up: "正常", down: "故障", pending: "待确认", unknown: "未知" }
   const lines = [`共 ${list.length} 个监控：`]
   for (const m of list) {
-    lines.push(`- ${m.name}：${statusLabel[m.status] ?? m.status}（最近 ${formatTime(m.lastCheckAt)}）`)
+    lines.push(`- ${m.name}：${statusLabel[m.status] ?? m.status}（最近 ${formatTime(timeZone, m.lastCheckAt)}）`)
   }
   return lines.join("\n")
 }
@@ -83,7 +84,7 @@ async function buildTrackText(db: PushDb, userId: string): Promise<string> {
   return lines.join("\n")
 }
 
-async function buildConfirmText(db: PushDb, now: Date): Promise<string> {
+async function buildConfirmText(db: PushDb, timeZone: string, now: Date): Promise<string> {
   const open = await db.query.incidents.findMany({
     where: eq(incidents.status, "open"),
     orderBy: [desc(incidents.startedAt)],
@@ -98,7 +99,7 @@ async function buildConfirmText(db: PushDb, now: Date): Promise<string> {
   const monitorNameById = new Map(monitorList.map((m) => [m.id, m.name]))
   const lines = [`已确认 ${pending.length} 条告警：`]
   for (const inc of pending.slice(0, LIST_LIMIT)) {
-    lines.push(`- ${monitorNameById.get(inc.monitorId) ?? "监控"}（${formatTime(inc.startedAt)}）`)
+    lines.push(`- ${monitorNameById.get(inc.monitorId) ?? "监控"}（${formatTime(timeZone, inc.startedAt)}）`)
   }
   return lines.join("\n")
 }
@@ -115,27 +116,28 @@ export interface ExecuteContext {
 
 export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: ExecuteContext): Promise<ExecuteResult> {
   const now = ctx.now ?? new Date()
+  const timeZone = await getTimezone(db)
   switch (command.name) {
     case "help":
       return { text: helpText(), flushStash: false }
     case "status":
-      return { text: await buildStatusText(db, ctx.userId, now), flushStash: false }
+      return { text: await buildStatusText(db, ctx.userId, timeZone, now), flushStash: false }
     case "monitor":
-      return { text: await buildMonitorText(db), flushStash: false }
+      return { text: await buildMonitorText(db, timeZone), flushStash: false }
     case "track":
       return { text: await buildTrackText(db, ctx.userId), flushStash: false }
     case "confirm":
-      return { text: await buildConfirmText(db, now), flushStash: false }
+      return { text: await buildConfirmText(db, timeZone, now), flushStash: false }
     case "mute": {
       if (typeof command.minutes !== "number") {
         return { text: "请带上时长，如「静默 30 分钟」「静默 1 小时」", flushStash: false }
       }
       const until = now.getTime() + command.minutes * 60_000
       await setMuteUntil(db, until)
-      const d = new Date(until)
+      const parts = zoneParts(timeZone, new Date(until))
       const pad = (n: number) => String(n).padStart(2, "0")
       return {
-        text: `已全局静默 ${command.minutes >= 60 ? `${command.minutes / 60} 小时` : `${command.minutes} 分钟`}，截至 ${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())} 自动恢复，期间推送暂存补发`,
+        text: `已全局静默 ${command.minutes >= 60 ? `${command.minutes / 60} 小时` : `${command.minutes} 分钟`}，截至 ${parts.month}/${parts.day} ${pad(parts.hour)}:${pad(parts.minute)} 自动恢复，期间推送暂存补发`,
         flushStash: false,
       }
     }

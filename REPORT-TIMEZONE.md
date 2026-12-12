@@ -1,6 +1,6 @@
 # REPORT-TIMEZONE
 
-分支 `feat/timezone-setting`（基底 origin/main 995a01a）。本线交付系统设置可改的 IANA 时区基础设施与现有时刻逻辑的时区化；摘要/静默/每周报告等新时刻功能在另两条线开发，合并时按下文接线点接入共用工具。
+分支 `feat/timezone-setting`（已 rebase 到 origin/main 56c45ff，摘要线与指令线合并接线完成）。本线交付系统设置可改的 IANA 时区基础设施，并把摘要/静默/每周报告/指令线的时刻逻辑全部接到共用时区工具上。
 
 ## 实现
 
@@ -48,7 +48,7 @@
 
 ## 验证
 
-- `tsc --noEmit` 0 错误；`pnpm build` 通过；`pnpm vitest run` 22 文件 295 例全过（含新 24 例）
+- `tsc --noEmit` 0 错误；`pnpm build` 通过；`pnpm vitest run` 28 文件 360 例全过（含时区层 24 例与接线用例）
 - 本地 D1（wrangler --local，未触碰生产）实测：
   - 服务端渲染：fireAt `2026-12-13T02:00:00Z` 在 SG 显示 `2026-12-13 10:00`，切 `America/New_York` 后显示 `2026-12-12 21:00`，mcp-keys 与公共 /status 页同步变化，切回 SG 显示复原一致
   - 数据不变：切换前后 `/api/schedules` 返回的 `fireAt` 恒为 `2026-12-13T02:00:00.000Z`
@@ -57,15 +57,36 @@
   - 视口：设置页 1280 与 390px（scrollWidth=clientWidth=390，无横向溢出）均正常
   - 非法时区 POST 返回 400
 
-## 合并接线点（供协调员 rebase 后接线复验）
+## 合并接线（rebase origin/main 56c45ff 后，已完成）
 
-摘要时间线、事件订阅线新增的时刻逻辑一律调 `lib/timezone.ts`，运行入口先 `const tz = await getTimezone(db)`：
+### 冲突解决
 
-- 每日摘要时间（HH:mm）：`zonedDateTimeToUtc(tz, wall)` 算当日触发点，或 `nextDailyOccurrenceUtc(tz, hour, minute, after)` 取下次触发；巡检比较用 `minutesOfDayInZone(tz, now) === 目标分钟`（分钟粒度）或与换算后的 UTC 瞬时比较
-- 静默时段起止（HH:mm–HH:mm）：`minutesOfDayInZone(tz, now)` 得当前本地分钟，`isInDailyWindow(nowMinutes, startMinutes, endMinutes)` 判断（跨午夜自动回绕，start==end 视为不静默；若需要「全天」请显式用开关布尔）
-- 每周报告星期与时间：`nextWeeklyOccurrenceUtc(tz, weekday(0=周日)…6, hour, minute, after)` 取下次 UTC 触发点，存库建议存算好的 UTC ISO，或存 wall + 每次现算
-- 展示层：新增页面直接用 `formatDate`（走活动时区，需在 console 布局下）或 `formatZoneDate(x, tz)`；RSC 页面显式传 `tz`
-- 用户在设置页改时区后无需迁移：wall 时刻的本地含义不变，运行时用新时区现算 UTC 触发点即自动随之换算；已存的 UTC ISO（如定时推送 fireAt）不动
+`app/(console)/settings/page.tsx`、`settings-manager.tsx`、`app/api/settings/route.ts` 三处冲突两边功能全保留：摘要时间、每周报告（开关/星期/时间/目标通道）、AI 指令开关、任务频率与「时区」面板/字段共存，GET/POST 两边字段都在，POST 空更新校验合并双方条件。
+
+### 时刻接线（全部走 lib/timezone.ts，运行入口先 `getTimezone(db)`）
+
+- `lib/channels/events.ts`：删除 `SGT_OFFSET_MINUTES`/`sgtMinutesOfDay`/`sgtDayOfWeek`/`sgtDateKey`，新增 `zoneMinutesOfDay`/`zoneDayOfWeek`/`zoneDateKey`（基于 `zoneParts`）；`isInSilentPeriod`/`resolveChannelSendDecision`/`isDailyTimeDue`/`isWeeklyTimeDue` 首参改为 timeZone。静默窗口改用 `minutesOfDayInZone` + `isInDailyWindow`（跨午夜回绕、start==end 零长度、起点含终点不含，语义与原实现一致）
+- `lib/push.ts` `sendToChannels`：`getTimezone(db)` 后传入发送决策，静默暂存按用户时区判定
+- `lib/hold-queue.ts` `flushChannelHolds`：同上，补发窗口判定按用户时区
+- `lib/digest.ts`：`runDigestDelivery` 按库中时区做 `isDailyTimeDue`，`markDigestDelivered` 落库 `zoneDateKey(tz, now)`（交付标记为用户时区日）
+- `lib/weekly-report.ts`：标题日期区间改 `zoneParts` + `addLocalDaysUtc(tz, now, -7)`；`runWeeklyReportTask` 的星期/到点判定与 last_date 均按用户时区
+- `lib/commands/execute.ts`：状态/监控/确认/静默回复里的时刻展示改 `zoneParts`（用户时区墙钟）；「静默 X」与确认的存储仍是 UTC 瞬时（时长语义，无时区换算需求），不受影响
+- 用户可见文案：设置页摘要/每周提示、通道表单静默提示、MCP 静默字段描述从「新加坡时间」改为「按设置时区」
+
+### 默认行为一致性
+
+默认时区 Asia/Singapore 时：`minutesOfDayInZone`/`zoneDateKey`/`zoneDayOfWeek` 与原 `sgtMinutesOfDay`/`sgtDateKey`/`sgtDayOfWeek` 逐位一致（+8 无夏令时），静默窗口、摘要到点、每周到点、报告区间标签的判定结果与现状相同。已知边界：交付标记（digest/weekly last_date）存的是当时时区的日字符串，切时区当天若新旧时区当日日期相同则该本地日不重复触发，与原 dateKey 语义一致的既有设计，不迁移不重写。
+
+### 接线单测
+
+- `tests/channel-events.test.ts`：全部改新签名，保留默认 SG 行为断言；新增切换 NY 后同一 UTC 时刻的本地日期/星期变化、09:00 触发点换算为 14:00Z、跨午夜静默窗口按 NY 墙钟判定、同一时刻两时区判定不同
+- `tests/weekly-report.test.ts`：`buildWeeklyReportMessage` 加 timeZone 参数，新增标题区间换算用例（SG `12/05 ~ 12/12`、NY 同一时刻 `12/04 ~ 12/11`）
+- `tests/push-filter.test.ts`：stub db 支持 app_settings，新增「设置时区后静默窗口按新时区墙钟判定」全链路用例（`getZoneOffsetMs` 现算偏移，夏令时季节不 flake）；原默认 SG 用例不变
+- 全量：`pnpm vitest run` 28 文件 360 例全过
+
+### 本地 D1 实测（wrangler --local，未触碰生产、未发真实推送）
+
+`wrangler d1 migrations apply onpush --local` 建本地库后，用一次性 vitest 脚本（node:sqlite 实现 D1 shim，跑完即删）直连本地 D1 实测：默认回落 Asia/Singapore 且摘要到点/静默/每周判定与原 SG 行为一致；`setTimezone` 落库 `app_settings.app_timezone`；切 America/New_York 后摘要 09:00 触发点换算为 14:00:00Z（13:59Z 不触发）、静默 22:00–08:00 按 NY 墙钟回绕判定、`runDigestDelivery` 实际读库判定并按新时区写 `digest_last_date`、每周报告未启用路径正常。测试键已从本地库清理。
 
 ## 口径说明与偏离
 

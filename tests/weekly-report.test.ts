@@ -20,11 +20,12 @@ function stats(partial: Partial<WeeklyStats>): WeeklyStats {
 
 describe("每周报告合成", () => {
   it("数据全空不推", () => {
-    expect(buildWeeklyReportMessage(stats({}), NOW)).toBeNull()
+    expect(buildWeeklyReportMessage("Asia/Singapore", stats({}), NOW)).toBeNull()
   })
 
   it("按来源分成败统计", () => {
     const message = buildWeeklyReportMessage(
+      "Asia/Singapore",
       stats({
         pushes: [
           { sourceType: "endpoint", total: 10, ok: 8, failed: 2 },
@@ -44,6 +45,7 @@ describe("每周报告合成", () => {
 
   it("监控故障与恢复合并一行，零值不显示空行", () => {
     const message = buildWeeklyReportMessage(
+      "Asia/Singapore",
       stats({ monitorDown: 3, monitorUp: 2, heartbeatTimeouts: 4, followingItems: 9 }),
       NOW,
     )!
@@ -54,9 +56,17 @@ describe("每周报告合成", () => {
   })
 
   it("只有恢复没有故障时不显示故障零值", () => {
-    const message = buildWeeklyReportMessage(stats({ monitorUp: 1 }), NOW)!
+    const message = buildWeeklyReportMessage("Asia/Singapore", stats({ monitorUp: 1 }), NOW)!
     expect(message.body).toContain("恢复 1 次")
     expect(message.body).not.toContain("监控故障 0")
+  })
+
+  it("标题区间按设置时区换算，默认新加坡与原行为一致", () => {
+    const at = new Date("2026-12-12T03:30:00.000Z")
+    const sg = buildWeeklyReportMessage("Asia/Singapore", stats({ monitorUp: 1 }), at)!
+    expect(sg.title).toBe("【每周报告】12/05 ~ 12/12")
+    const us = buildWeeklyReportMessage("America/New_York", stats({ monitorUp: 1 }), at)!
+    expect(us.title).toBe("【每周报告】12/04 ~ 12/11")
   })
 })
 

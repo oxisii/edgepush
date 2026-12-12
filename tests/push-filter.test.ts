@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest"
 import { sendToChannels } from "@/lib/push"
 import type { PushDb } from "@/lib/push"
+import { getZoneOffsetMs } from "@/lib/timezone"
 
 interface Captured {
   table: string
   values: Record<string, any>
 }
 
-function pushDbStub() {
+function pushDbStub(timezone?: string) {
   const inserts: Captured[] = []
   const db = {
+    query: {
+      appSettings: {
+        findFirst: async () => (timezone ? { key: "app_timezone", value: timezone } : undefined),
+      },
+    },
     insert: (table: any) => ({
       values: (values: any) => ({
         async onConflictDoUpdate() {
@@ -54,16 +60,17 @@ function fmt(minutes: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 }
 
-function nowSilentWindow(): { start: string; end: string } {
+function nowSilentWindow(zone: string): { start: string; end: string } {
   const now = new Date()
-  const sgtMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 8 * 60) % 1440
-  return { start: fmt(sgtMinutes - 10), end: fmt(sgtMinutes + 10) }
+  const offsetMinutes = Math.round(getZoneOffsetMs(zone, now) / 60000)
+  const zoneMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + offsetMinutes) % 1440
+  return { start: fmt(zoneMinutes - 10), end: fmt(zoneMinutes + 10) }
 }
 
 describe("发送层统一过滤", () => {
   it("未订阅的通道跳过且不外发，静默通道暂存，正常通道才尝试发送", async () => {
     const { db, inserts } = pushDbStub()
-    const window = nowSilentWindow()
+    const window = nowSilentWindow("Asia/Singapore")
     const result = await sendToChannels(
       db,
       [
@@ -90,5 +97,24 @@ describe("发送层统一过滤", () => {
 
     expect(result.successCount).toBe(0)
     expect(result.details.length).toBe(3)
+  })
+
+  it("设置时区后静默窗口按新时区墙钟判定", async () => {
+    const { db } = pushDbStub("America/New_York")
+    const nyWindow = nowSilentWindow("America/New_York")
+    const sgWindow = nowSilentWindow("Asia/Singapore")
+    const result = await sendToChannels(
+      db,
+      [
+        channelRow("ny-hold", { silentEnabled: true, silentStart: nyWindow.start, silentEnd: nyWindow.end }),
+        channelRow("sg-send", { silentEnabled: true, silentStart: sgWindow.start, silentEnd: sgWindow.end }),
+      ],
+      { event: "monitor.down", title: "【监控故障】站点", body: "挂了" },
+      { type: "monitor", label: "站点", userId: "user-1" },
+    )
+
+    const byId = Object.fromEntries(result.details.map((d) => [d.channelId, d]))
+    expect(byId["ny-hold"].status).toBe("hold")
+    expect(byId["sg-send"].status).toBe("send")
   })
 })

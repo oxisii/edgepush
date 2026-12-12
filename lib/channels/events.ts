@@ -1,4 +1,5 @@
 import type { PushSourceMeta } from "@/lib/push-history"
+import { isInDailyWindow, minutesOfDayInZone, zoneParts } from "@/lib/timezone"
 
 export const CHANNEL_EVENT_TYPES = [
   "monitor_down",
@@ -29,8 +30,6 @@ export const CHANNEL_EVENT_LABELS: Record<ChannelEventType, string> = {
   mcp_push: "MCP 推送",
 }
 
-const SGT_OFFSET_MINUTES = 8 * 60
-
 export function isValidHHMM(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 }
@@ -44,19 +43,19 @@ export function hhmmToMinutes(value: string): number {
   return h * 60 + m
 }
 
-export function sgtMinutesOfDay(now: Date): number {
-  const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes()
-  return (utcMinutes + SGT_OFFSET_MINUTES) % (24 * 60)
+export function zoneMinutesOfDay(timeZone: string, now: Date): number {
+  return minutesOfDayInZone(timeZone, now)
 }
 
-export function sgtDayOfWeek(now: Date): number {
-  const shifted = new Date(now.getTime() + SGT_OFFSET_MINUTES * 60_000)
-  return shifted.getUTCDay()
+export function zoneDayOfWeek(timeZone: string, now: Date): number {
+  const parts = zoneParts(timeZone, now)
+  return new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay()
 }
 
-export function sgtDateKey(now: Date): string {
-  const shifted = new Date(now.getTime() + SGT_OFFSET_MINUTES * 60_000)
-  return shifted.toISOString().slice(0, 10)
+export function zoneDateKey(timeZone: string, now: Date): string {
+  const parts = zoneParts(timeZone, now)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`
 }
 
 export function channelEventFromPayload(
@@ -129,21 +128,20 @@ export function isChannelSubscribed(raw: string | null | undefined, event: Chann
 }
 
 export function isInSilentPeriod(
+  timeZone: string,
   now: Date,
   config: Pick<ChannelEventConfig, "silentEnabled" | "silentStart" | "silentEnd">,
 ): boolean {
   if (!config.silentEnabled) return false
   const start = hhmmToMinutes(parseHHMM(config.silentStart, "22:00"))
   const end = hhmmToMinutes(parseHHMM(config.silentEnd, "08:00"))
-  if (start === end) return false
-  const current = sgtMinutesOfDay(now)
-  if (start < end) return current >= start && current < end
-  return current >= start || current < end
+  return isInDailyWindow(minutesOfDayInZone(timeZone, now), start, end)
 }
 
 export type ChannelSendDecision = "send" | "skip" | "hold"
 
 export function resolveChannelSendDecision(
+  timeZone: string,
   config: ChannelEventConfig,
   event: ChannelEventType,
   now: Date,
@@ -151,25 +149,27 @@ export function resolveChannelSendDecision(
 ): ChannelSendDecision {
   if (opts?.test) return "send"
   if (!isChannelSubscribed(config.subscribedEvents, event)) return "skip"
-  if (isInSilentPeriod(now, config)) return "hold"
+  if (isInSilentPeriod(timeZone, now, config)) return "hold"
   return "send"
 }
 
 export function isDailyTimeDue(
+  timeZone: string,
   now: Date,
   timeHHMM: string,
   lastDateKey: string | null,
 ): boolean {
   const time = hhmmToMinutes(parseHHMM(timeHHMM, "09:00"))
-  return sgtMinutesOfDay(now) >= time && sgtDateKey(now) !== lastDateKey
+  return minutesOfDayInZone(timeZone, now) >= time && zoneDateKey(timeZone, now) !== lastDateKey
 }
 
 export function isWeeklyTimeDue(
+  timeZone: string,
   now: Date,
   weekday: number,
   timeHHMM: string,
   lastDateKey: string | null,
 ): boolean {
-  if (sgtDayOfWeek(now) !== weekday) return false
-  return isDailyTimeDue(now, timeHHMM, lastDateKey)
+  if (zoneDayOfWeek(timeZone, now) !== weekday) return false
+  return isDailyTimeDue(timeZone, now, timeHHMM, lastDateKey)
 }

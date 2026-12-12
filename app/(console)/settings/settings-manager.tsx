@@ -147,7 +147,7 @@ export function SettingsManager({
               <Label htmlFor="digest-time">每日摘要时间</Label>
               <InfoHint>
                 <p>开启「每日摘要」的追踪把新条目攒到该时间，每条追踪合成一条推送</p>
-                <p>按新加坡时间判断，无新条目不推送</p>
+                <p>按设置时区判断，无新条目不推送</p>
               </InfoHint>
             </div>
             <Input
@@ -170,7 +170,7 @@ export function SettingsManager({
               <Label htmlFor="weekly-report">每周报告</Label>
               <InfoHint>
                 <p>到点把本周推送成败、追踪新条目、监控故障恢复与心跳超时汇总成一条</p>
-                <p>按新加坡时间判断，数据全空不推送</p>
+                <p>按设置时区判断，数据全空不推送</p>
               </InfoHint>
             </div>
             <div className="flex items-center gap-2">

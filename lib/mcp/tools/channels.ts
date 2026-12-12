@@ -48,8 +48,8 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
         config: z.string().optional(),
         subscribedEvents: z.string().optional().describe("事件订阅（JSON 数组，缺省为全订阅）"),
         silentEnabled: z.boolean().optional().describe("静默时段开关"),
-        silentStart: z.string().optional().describe("静默开始 HH:MM（新加坡时间）"),
-        silentEnd: z.string().optional().describe("静默结束 HH:MM（新加坡时间，可跨午夜）"),
+        silentStart: z.string().optional().describe("静默开始 HH:MM（按用户设置时区）"),
+        silentEnd: z.string().optional().describe("静默结束 HH:MM（按设置时区，可跨午夜）"),
       },
     },
     async (args) => {
@@ -86,8 +86,8 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
         status: z.enum(["active", "inactive"]).optional(),
         subscribedEvents: z.string().nullable().optional().describe("事件订阅（JSON 数组，空为全订阅）"),
         silentEnabled: z.boolean().optional().describe("静默时段开关"),
-        silentStart: z.string().nullable().optional().describe("静默开始 HH:MM（新加坡时间）"),
-        silentEnd: z.string().nullable().optional().describe("静默结束 HH:MM（新加坡时间，可跨午夜）"),
+        silentStart: z.string().nullable().optional().describe("静默开始 HH:MM（按用户设置时区）"),
+        silentEnd: z.string().nullable().optional().describe("静默结束 HH:MM（按设置时区，可跨午夜）"),
       },
     },
     async ({ id, ...rest }) => {

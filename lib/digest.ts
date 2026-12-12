@@ -6,8 +6,9 @@ import { sendToChannels, type PushDb } from "@/lib/push"
 import {
   isDailyTimeDue,
   parseHHMM,
-  sgtDateKey,
+  zoneDateKey,
 } from "@/lib/channels/events"
+import { getTimezone } from "@/lib/timezone"
 import { flushChannelHolds } from "@/lib/hold-queue"
 
 export const DIGEST_TIME_KEY = "digest_time"
@@ -49,8 +50,8 @@ export async function getDigestLastDate(db: PushDb): Promise<string | null> {
   return row?.value ?? null
 }
 
-export async function markDigestDelivered(db: PushDb, now: Date): Promise<void> {
-  const value = sgtDateKey(now)
+export async function markDigestDelivered(db: PushDb, timeZone: string, now: Date): Promise<void> {
+  const value = zoneDateKey(timeZone, now)
   await db
     .insert(appSettings)
     .values({ key: DIGEST_LAST_DATE_KEY, value, updatedAt: now.toISOString() })
@@ -172,13 +173,14 @@ export async function runDigestDelivery(
   itemsDelivered: number
 }> {
   const flushed = await flushChannelHolds(db, now)
+  const timeZone = await getTimezone(db)
   const time = await getDigestTime(db)
   const lastDate = await getDigestLastDate(db)
-  if (!isDailyTimeDue(now, time, lastDate)) {
+  if (!isDailyTimeDue(timeZone, now, time, lastDate)) {
     return { ...flushed, digestDue: false, followingsDelivered: 0, itemsDelivered: 0 }
   }
   const delivered = await deliverPendingDigests(db, now)
-  await markDigestDelivered(db, now)
+  await markDigestDelivered(db, timeZone, now)
   return { ...flushed, digestDue: true, ...delivered }
 }
 

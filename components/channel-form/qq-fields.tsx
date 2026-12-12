@@ -363,6 +363,13 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         )}
       </FormSection>
 
+    </>
+  )
+}
+
+export function QqAdvancedFields({ form }: QqFieldsProps) {
+  return (
+    <FormSection title="高级" collapsible>
       <TextField
         form={form}
         name="chatId"
@@ -372,6 +379,6 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         hintLabel="接收人 openid"
         hint="填用户的 user_openid（一串字符），不是 QQ 号"
       />
-    </>
+    </FormSection>
   )
 }

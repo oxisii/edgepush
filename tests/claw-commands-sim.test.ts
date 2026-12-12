@@ -146,7 +146,7 @@ describe("本地模拟：三渠道入站指令与回复", () => {
       })
     }
     expect(replies.length).toBe(1)
-    expect(replies[0]).toContain("可用指令")
+    expect(replies[0]).toContain("OnPush commands")
   })
 
   it("CMCC：短连取积压指令处理后断开，失败退避停损", async () => {

@@ -3,10 +3,8 @@
 import { useEffect, useState } from "react"
 import { UseFormReturn } from "react-hook-form"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form"
-import { InfoHint } from "@/components/shell/info-hint"
 import { FieldGrid, FormSection, TextField } from "./shared"
 import {
   CHANNEL_EVENT_GROUP_LABELS,
@@ -22,7 +20,6 @@ function parseSubscribedForForm(raw: string | null | undefined): ChannelEventGro
 
 export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelFormData> }) {
   const subscribedRaw = form.watch("subscribedEvents")
-  const silentEnabled = form.watch("silentEnabled")
   const [selected, setSelected] = useState<ChannelEventGroup[]>(() =>
     parseSubscribedForForm(subscribedRaw),
   )
@@ -44,7 +41,7 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
 
   return (
     <FormSection
-      title="推送设置"
+      title="事件订阅"
       hintLabel="事件订阅说明"
       hint={
         <>
@@ -54,23 +51,38 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
         </>
       }
     >
-      <div className="grid gap-1.5">
-        <Label>事件订阅</Label>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {CHANNEL_EVENT_GROUPS.map((event) => (
-            <label
-              key={event}
-              className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
-            >
-              <Checkbox
-                checked={selected.includes(event)}
-                onCheckedChange={(checked) => toggle(event, checked === true)}
-              />
-              <span className="min-w-0 truncate text-sm">{CHANNEL_EVENT_GROUP_LABELS[event]}</span>
-            </label>
-          ))}
-        </div>
+      <div className="grid grid-cols-2 gap-2">
+        {CHANNEL_EVENT_GROUPS.map((event) => (
+          <label
+            key={event}
+            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-2.5 py-1.5"
+          >
+            <Checkbox
+              checked={selected.includes(event)}
+              onCheckedChange={(checked) => toggle(event, checked === true)}
+            />
+            <span className="min-w-0 truncate text-sm">{CHANNEL_EVENT_GROUP_LABELS[event]}</span>
+          </label>
+        ))}
       </div>
+    </FormSection>
+  )
+}
+
+export function SilentWindowFields({ form }: { form: UseFormReturn<ChannelFormData> }) {
+  const silentEnabled = form.watch("silentEnabled")
+
+  return (
+    <FormSection
+      title="静默时段"
+      hintLabel="静默时段说明"
+      hint={
+        <>
+          <p>静默期间消息暂存，时段结束后合并一条补发（按设置时区，可跨午夜）</p>
+          <p>静默会延迟告警，重要告警请谨慎开启</p>
+        </>
+      }
+    >
       <FormField
         control={form.control}
         name="silentEnabled"
@@ -80,11 +92,7 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
               <FormControl>
                 <Switch checked={field.value ?? false} onCheckedChange={field.onChange} />
               </FormControl>
-              <FormLabel className="mt-0">静默时段</FormLabel>
-              <InfoHint>
-                <p>静默期间消息暂存，时段结束后合并一条补发（按设置时区，可跨午夜）</p>
-                <p>静默会延迟告警，重要告警请谨慎开启</p>
-              </InfoHint>
+              <FormLabel className="mt-0">启用</FormLabel>
             </div>
             <FormMessage />
           </FormItem>

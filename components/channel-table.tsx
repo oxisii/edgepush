@@ -26,22 +26,26 @@ import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import { useRouter } from "next/navigation"
 import { deleteChannel, testChannel } from "@/lib/services/channels"
 import { EmptyScreen } from "@/components/shell/empty-screen"
-import { formatDate, matchesKeywords } from "@/lib/utils"
+import { matchesKeywords } from "@/lib/utils"
+import { relativeTimeText } from "@/lib/relative-time"
 import { ChannelStatusChipList, ChannelStatusChips } from "@/components/channel-status-chips"
 import type { ChannelStatus } from "@/lib/channel-status"
 
 interface ChannelTableProps {
   channels: Channel[]
   statuses: Record<string, ChannelStatus>
+  lastPushAt: Record<string, string | null>
+  timezone: string
 }
 
-export function ChannelTable({ channels, statuses }: ChannelTableProps) {
+export function ChannelTable({ channels, statuses, lastPushAt, timezone }: ChannelTableProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [channelsState, setChannels] = useState(channels)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [channelToDelete, setChannelToDelete] = useState<Channel | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [testingId, setTestingId] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const { toast } = useToast()
   const router = useRouter()
 
@@ -74,19 +78,16 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
     }
   }
 
-  const getStatusBadgeClass = (status: Channel["status"]) => {
-      return status === "active"
-        ? "kumo-badge kumo-badge-success"
-        : "kumo-badge kumo-badge-neutral"
-  }
-
-  const getStatusText = (status: Channel["status"]) => {
-    return status === "active" ? "正常" : "禁用"
-  }
-
   const getChannelText = (type: Channel["type"]) => {
     return CHANNEL_LABELS[type]
   }
+
+  const editingChannel = editingId
+    ? channelsState.find((channel) => channel.id === editingId) ?? null
+    : null
+
+  const pushText = (channelId: string) =>
+    relativeTimeText(lastPushAt[channelId] ?? null, timezone) ?? "从未推送"
 
   const handleTest = async (channel: Channel) => {
     if (channel.status !== "active") {
@@ -145,8 +146,8 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
               <TableHead className="hidden w-[9rem] md:table-cell">ID</TableHead>
               <TableHead>名称</TableHead>
               <TableHead className="hidden w-[9rem] sm:table-cell">类型</TableHead>
-              <TableHead className="hidden w-[16rem] sm:table-cell">状态</TableHead>
-              <TableHead className="hidden w-[7.5rem] lg:table-cell">创建时间</TableHead>
+              <TableHead className="hidden w-[18rem] sm:table-cell">状态</TableHead>
+              <TableHead className="hidden w-[8rem] lg:table-cell">上次推送</TableHead>
               <TableHead className="w-[56px] sm:w-[80px]">操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -160,37 +161,29 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
             ) : (
               filteredChannels.map((channel) => {
                 const chips = statuses[channel.id]?.chips ?? []
-                const headline = chips.filter((chip) => chip.key === "connection" || chip.key === "silent")
-                const details = chips.filter((chip) => chip.key !== "connection" && chip.key !== "silent")
+                const push = pushText(channel.id)
                 return (
                   <TableRow key={channel.id}>
                     <TableCell className="hidden truncate font-mono text-xs md:table-cell">{channel.id}</TableCell>
                     <TableCell className="font-medium">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate">{channel.name}</span>
-                        <span className={`${getStatusBadgeClass(channel.status)} sm:hidden`}>
-                          {getStatusText(channel.status)}
-                        </span>
                       </div>
                       <ChannelStatusChipList chips={chips} className="mt-1 sm:hidden" />
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
                         <span className="sm:hidden">{getChannelText(channel.type)}</span>
-                        <span>{formatDate(channel.createdAt)}</span>
+                        <span>{push}</span>
                       </div>
                     </TableCell>
                     <TableCell className="hidden truncate whitespace-nowrap sm:table-cell">{getChannelText(channel.type)}</TableCell>
                     <TableCell className="hidden sm:table-cell">
-                      <div className="flex min-h-[2.75rem] min-w-0 flex-col justify-center gap-1">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className={getStatusBadgeClass(channel.status)}>
-                            {getStatusText(channel.status)}
-                          </span>
-                          <ChannelStatusChips chips={headline} className="w-full" />
-                        </div>
-                        <ChannelStatusChips chips={details} className="w-full" />
+                      <div className="flex min-h-[2.75rem] min-w-0 items-center">
+                        <ChannelStatusChips chips={chips} className="w-full" />
                       </div>
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap lg:table-cell">{formatDate(channel.createdAt)}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
+                      {push}
+                    </TableCell>
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -198,7 +191,7 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                        <DropdownMenuContent align="end" onCloseAutoFocus={(event) => event.preventDefault()}>
                           <DropdownMenuItem
                             disabled={testingId === channel.id}
                             onClick={() => handleTest(channel)}
@@ -208,10 +201,9 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
                             )}
                             测试
                           </DropdownMenuItem>
-                          <ChannelDialog 
-                            mode="edit"
-                            channel={channel}
-                          />
+                          <DropdownMenuItem onSelect={() => setEditingId(channel.id)}>
+                            编辑
+                          </DropdownMenuItem>
                           <DropdownMenuItem 
                             className="text-kumo-text-danger"
                             onClick={() => {
@@ -231,6 +223,21 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
           </TableBody>
       </TablePanel>
       )}
+
+      {editingChannel ? (
+        <ChannelDialog
+          mode="edit"
+          channel={editingChannel}
+          status={statuses[editingChannel.id]}
+          lastPushAt={lastPushAt[editingChannel.id] ?? null}
+          timezone={timezone}
+          open
+          showTrigger={false}
+          onOpenChange={(next) => {
+            if (!next) setEditingId(null)
+          }}
+        />
+      ) : null}
 
       <ConfirmDeleteDialog
         open={deleteDialogOpen}

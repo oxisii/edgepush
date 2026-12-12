@@ -124,7 +124,7 @@ describe("F10 推送档绑定不读全局监控与告警", () => {
     const help = req(db, "帮助", { tier: "push" })
     const outcome = await processInboundText(help.inbound)
     expect(outcome.handled).toBe(true)
-    expect(help.replies[0]).toContain("可用指令")
+    expect(help.replies[0]).toContain("OnPush commands")
   })
 
   it("全部档可以读取监控概览", async () => {

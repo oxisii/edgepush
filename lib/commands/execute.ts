@@ -190,7 +190,7 @@ interface ExecuteContext {
 
 const GLOBAL_MUTE_DENIED_TEXT = "全局静默需要实例所有者或全部档密钥"
 
-const MUTE_DURATION_HINT = "请带上时长，如「静默 30 分钟」「静默此通道 10 分钟」"
+const MUTE_DURATION_HINT = "请带上时长，如「静默 30 分钟」「静默此通道十分钟」"
 
 export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: ExecuteContext): Promise<ExecuteResult> {
   const now = ctx.now ?? new Date()
@@ -259,11 +259,11 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
 }
 
 export function unknownCommandText(): string {
-  return "没有识别到指令，回复「帮助」查看全部指令"
+  return "没有识别到指令，回复 /help 查看全部指令"
 }
 
 export function aiUnavailableText(): string {
-  return "识别服务暂时不可用，回复「帮助」查看全部指令"
+  return "识别服务暂时不可用，回复 /help 查看全部指令"
 }
 
 export function muteDurationText(): string {

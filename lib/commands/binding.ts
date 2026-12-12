@@ -104,7 +104,7 @@ type BindRequest =
   | null
 
 export function parseBindRequest(raw: string): BindRequest {
-  const text = raw.trim()
+  const text = raw.trim().replace(/^(\/[a-z]+)@[A-Za-z0-9_]+/i, "$1")
   if (!text) return null
   const oneStep = text.match(/^\/\s*bind\s+(\S+)\s*$/i) ?? text.match(new RegExp(`^${BIND_WORD}\\s+(\\S+)\\s*$`))
   if (oneStep) return { kind: "key", key: oneStep[1] }

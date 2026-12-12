@@ -1,14 +1,14 @@
-import { DingtalkFields } from "./dingtalk-fields"
+import { DingtalkAdvancedFields, DingtalkFields } from "./dingtalk-fields"
 import { WecomAppFields } from "./wecom-app-fields"
 import { TelegramFields } from "./telegram-fields"
 import { WecomFields } from "./wecom-fields"
-import { FeishuFields } from "./feishu-fields"
+import { FeishuAdvancedFields, FeishuFields } from "./feishu-fields"
 import { DiscordFields } from "./discord-fields"
 import { BarkFields } from "./bark-fields"
 import { WebhookFields } from "./webhook-fields"
 import { WeixinFields } from "./weixin-fields"
-import { CmccFields } from "./cmcc-fields"
-import { QqFields } from "./qq-fields"
+import { CmccAdvancedFields, CmccFields } from "./cmcc-fields"
+import { QqAdvancedFields, QqFields } from "./qq-fields"
 import { CHANNEL_TYPES } from "@/lib/channels"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
@@ -57,4 +57,23 @@ export function ChannelFormFields({ type, form, channelId }: ChannelFormFieldsPr
         default:
             return null
     }
-} 
+}
+
+export function ChannelAdvancedFields({ type, form }: ChannelFormFieldsProps) {
+    switch (type) {
+        case CHANNEL_TYPES.DINGTALK:
+            return <DingtalkAdvancedFields form={form} />
+
+        case CHANNEL_TYPES.FEISHU:
+            return <FeishuAdvancedFields form={form} />
+
+        case CHANNEL_TYPES.CMCC:
+            return <CmccAdvancedFields form={form} />
+
+        case CHANNEL_TYPES.QQ:
+            return <QqAdvancedFields form={form} />
+
+        default:
+            return null
+    }
+}

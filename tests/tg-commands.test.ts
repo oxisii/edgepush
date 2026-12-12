@@ -202,7 +202,7 @@ describe("最近指令改名", () => {
     expect(parseCommand("最近告警")).toEqual({ name: "confirm" })
     expect(parseCommand("确认")).toEqual({ name: "confirm" })
     expect(commandDisplayName("confirm")).toBe("最近")
-    expect(helpText()).toContain("最近：查看最近告警并确认最近未确认一条")
+    expect(helpText()).toContain("/recent - latest alerts, acknowledge the newest")
     expect(helpText().endsWith("。")).toBe(false)
   })
 
@@ -454,7 +454,7 @@ describe("未识别回复与指令菜单", () => {
     expect(replies).toHaveLength(2)
     expect(replies[0]).toBe(unknownCommandText())
     expect(replies[1]).toBe(helpText())
-    expect(replies[1]).toContain("静默此通道 X")
+    expect(replies[1]).toContain("静默此通道十分钟")
   })
 
   it("精确指令解析不出时长时先问 AI，AI 也识别不了才让补时长", async () => {
@@ -766,7 +766,7 @@ describe("测试指令", () => {
     expect(parseCommand("/test")).toEqual({ name: "test" })
     expect(parseCommand("/test@onpush_bot")).toEqual({ name: "test" })
     expect(commandDisplayName("test")).toBe("测试")
-    expect(helpText()).toContain("测试：向本通道发一条测试推送")
+    expect(helpText()).toContain("/test - send a test push to this channel")
     expect(helpText().endsWith("。")).toBe(false)
   })
 
@@ -848,11 +848,23 @@ describe("指令菜单按密钥档位展示", () => {
     return calls.filter((c) => c.url.endsWith(`/${method}`))
   }
 
-  it("未绑定只有绑定与帮助，推送档少几项，全部档与所有者全给", () => {
+  it("菜单按使用频率排英文指令，未绑定只有绑定与帮助，推送档少几项", () => {
+    expect(TELEGRAM_COMMAND_MENU.map((e) => e.command)).toEqual([
+      "status",
+      "monitors",
+      "following",
+      "recent",
+      "test",
+      "mute",
+      "resume",
+      "help",
+    ])
+    expect(TELEGRAM_COMMAND_MENU.every((e) => /^[a-z][a-z0-9_]*$/.test(e.command))).toBe(true)
+    expect(TELEGRAM_COMMAND_MENU.every((e) => /^[A-Za-z0-9 ,./]+$/.test(e.description))).toBe(true)
     expect(telegramMenuFor("unbound").map((e) => e.command)).toEqual(["bind", "help"])
     expect(telegramMenuFor("push").map((e) => e.command)).toEqual([
-      "help",
       "test",
+      "help",
     ])
     expect(telegramMenuFor("full")).toEqual(TELEGRAM_COMMAND_MENU)
     expect(telegramMenuFor("owner")).toEqual(TELEGRAM_COMMAND_MENU)
@@ -1002,7 +1014,7 @@ describe("指令菜单按密钥档位展示", () => {
         NOW,
       )
       expect(outcome?.handled).toBe(true)
-      expect(outcome?.handled && outcome.reply).toContain("可用指令")
+      expect(outcome?.handled && outcome.reply).toContain("OnPush commands")
     } finally {
       globalThis.fetch = original
     }

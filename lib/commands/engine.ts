@@ -264,7 +264,7 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
     }
   } catch (error) {
     console.warn(`[commands] execute ${resolved.name} failed`, error)
-    const reply = "指令执行失败，请稍后再试或回复「帮助」"
+    const reply = "指令执行失败，请稍后再试或回复 /help"
     await req.reply(reply).catch(() => {})
     await recordCommandHistory(req.db, req, resolved.name, reply, false)
     return { handled: true, command: resolved.name, reply, access }

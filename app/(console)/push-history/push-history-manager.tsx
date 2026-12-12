@@ -52,12 +52,9 @@ const SOURCE_LABELS: Record<PushSourceType, string> = {
   schedule: "定时推送",
   integration: "集成",
   channel_test: "通道测试",
-<<<<<<< HEAD
   digest: "每日摘要",
   weekly_report: "每周报告",
-=======
   command: "渠道指令",
->>>>>>> 05332bc (feat: Claw 渠道指令体系（帮助/状态/监控/追踪/确认/静默/恢复）+ AI 意图识别 + QQ webhook 回调 + CMCC 短连轮询)
 }
 
 interface ChannelResult {

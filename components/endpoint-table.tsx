@@ -168,7 +168,7 @@ export function EndpointTable({
           <TableHeader>
             <TableRow>
               <TableHead className="w-auto sm:w-[12rem] lg:w-[15rem]">名称</TableHead>
-              <TableHead className="hidden sm:table-cell lg:w-[244px]">通知渠道</TableHead>
+              <TableHead className="hidden sm:table-cell">通知渠道</TableHead>
               <TableHead className="hidden w-[88px] sm:table-cell">状态</TableHead>
               <TableHead className="w-[56px] sm:w-[80px]">操作</TableHead>
             </TableRow>

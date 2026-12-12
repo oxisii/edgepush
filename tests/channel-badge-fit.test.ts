@@ -80,6 +80,19 @@ describe("fitChannelBadges：一行动态适配", () => {
     expect(fitChannelBadges(widths, 320, options)).toEqual(wide)
   })
 
+  it("宽度随列宽走：同一组徽章在列宽变宽后全部显示，不受固定上限限制", () => {
+    const widths = [84, 91, 95, 108, 36, 38]
+    const natural = widths.reduce((sum, width) => sum + width, 0) + CHANNEL_BADGE_GAP * (widths.length - 1)
+    const narrow = fitChannelBadges(widths, 176, options)
+    expect(narrow.ellipsis).toBe(true)
+    expect(narrow.hiddenCount).toBeGreaterThan(0)
+    const wide = fitChannelBadges(widths, 534, options)
+    expect(wide.widths).toEqual(widths)
+    expect(wide.hiddenCount).toBe(0)
+    expect(natural).toBeLessThanOrEqual(534)
+    expect(fitChannelBadges(widths, natural, options)).toEqual(wide)
+  })
+
   it("徽章之间的间距计入总宽", () => {
     const widths = [100, 100]
     expect(fitChannelBadges(widths, 206, options).widths).toEqual([100, 100])

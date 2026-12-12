@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { text, sqliteTable, index } from "drizzle-orm/sqlite-core"
+import { text, integer, sqliteTable, index } from "drizzle-orm/sqlite-core"
 import { createInsertSchema } from "drizzle-zod"
 import { z } from "zod"
 import { CHANNEL_TYPES } from "@/lib/channels"
@@ -16,6 +16,12 @@ export const channels = sqliteTable("channels", {
   chatId: text("chat_id"),
   config: text("config"),
   status: text("status", { enum: ["active", "inactive"] }).notNull().default("active"),
+  // 事件订阅：JSON 数组（CHANNEL_EVENT_TYPES 子集），空值视为全订阅
+  subscribedEvents: text("subscribed_events"),
+  // 静默时段（新加坡时间，可跨午夜）
+  silentEnabled: integer("silent_enabled", { mode: "boolean" }).notNull().default(false),
+  silentStart: text("silent_start"),
+  silentEnd: text("silent_end"),
   userId: text("user_id").notNull(),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => ({
@@ -34,6 +40,10 @@ export const insertChannelSchema = createInsertSchema(channels).extend({
   botToken: z.string().optional(),
   chatId: z.string().optional(),
   config: z.string().optional(),
+  subscribedEvents: z.string().nullable().optional(),
+  silentEnabled: z.boolean().optional(),
+  silentStart: z.string().nullable().optional(),
+  silentEnd: z.string().nullable().optional(),
 }).refine((data) => {
   if (data.type === CHANNEL_TYPES.WECOM_APP) {
     return !!data.corpId
@@ -186,4 +196,19 @@ export const insertChannelSchema = createInsertSchema(channels).extend({
 })
 
 export type Channel = typeof channels.$inferSelect
-export type ChannelFormData = z.infer<typeof insertChannelSchema> 
+export type ChannelFormData = z.infer<typeof insertChannelSchema>
+
+export const channelHoldQueue = sqliteTable("channel_hold_queue", {
+  id: text("id").primaryKey(),
+  channelId: text("channel_id").notNull().references(() => channels.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
+  // 渠道事件类型（CHANNEL_EVENT_TYPES）
+  eventType: text("event_type").notNull(),
+  // 完整消息体 JSON
+  payload: text("payload").notNull(),
+  // PushSourceMeta JSON
+  source: text("source"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  channelIdIdx: index("channel_hold_queue_channel_id_idx").on(table.channelId),
+}))

@@ -32,6 +32,8 @@ export const SCHEDULED_TASKS = [
   { key: "heartbeat", label: "心跳到期扫描" },
   { key: "scheduled_push", label: "定时推送巡检" },
   { key: "history_cleanup", label: "推送历史清理" },
+  { key: "digest_delivery", label: "每日摘要与暂存投递" },
+  { key: "weekly_report", label: "每周报告投递" },
 ] as const
 
 export type ScheduledTaskKey = (typeof SCHEDULED_TASKS)[number]["key"]
@@ -88,6 +90,8 @@ export function emptyTaskIntervals(): TaskIntervals {
     heartbeat: DEFAULT_TASK_INTERVAL_MINUTES,
     scheduled_push: DEFAULT_TASK_INTERVAL_MINUTES,
     history_cleanup: DEFAULT_TASK_INTERVAL_MINUTES,
+    digest_delivery: DEFAULT_TASK_INTERVAL_MINUTES,
+    weekly_report: DEFAULT_TASK_INTERVAL_MINUTES,
   }
 }
 

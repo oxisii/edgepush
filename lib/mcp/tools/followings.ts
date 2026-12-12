@@ -37,6 +37,7 @@ const followingCreateSchema = z.object({
   channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道"),
   notify: z.boolean().optional(),
   includePrerelease: z.boolean().optional(),
+  digestEnabled: z.boolean().optional(),
 })
 
 const followingPatchSchema = z.object({
@@ -44,6 +45,7 @@ const followingPatchSchema = z.object({
   channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道").optional(),
   notify: z.boolean().optional(),
   includePrerelease: z.boolean().optional(),
+  digestEnabled: z.boolean().optional(),
   resume: z.boolean().optional(),
   type: z.enum(FOLLOWING_TYPES).optional(),
   source: z.string().optional(),
@@ -56,7 +58,7 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "list_followings",
     {
-      description: "列出追踪的关注（id、名称、类型/来源、状态、推送开关、上次检查、所挂通道）",
+      description: "列出追踪的关注（id、名称、类型/来源、状态、推送开关、每日摘要开关、上次检查、所挂通道）",
       inputSchema: {},
     },
     async () => {
@@ -69,6 +71,7 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
           sourceLabel: sanitizeFollowingSourceUrl(f.sourceLabel),
           status: f.status,
           notify: f.notify,
+          digestEnabled: f.digestEnabled,
           lastCheckedAt: f.lastCheckedAt,
           channels: f.channels,
         })),
@@ -79,7 +82,7 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "get_following",
     {
-      description: "查询单个关注的详情（含最新条目、所挂通道、是否含预发布；源地址不含密钥）",
+      description: "查询单个关注的详情（含最新条目、所挂通道、是否含预发布、每日摘要开关；源地址不含密钥）",
       inputSchema: { id: z.string().describe("关注 id") },
     },
     async ({ id }) => {
@@ -107,6 +110,7 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
         channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道").describe("推送通道 id，多选"),
         notify: z.boolean().optional().describe("推送开关，默认开"),
         includePrerelease: z.boolean().optional().describe("是否含预发布（仅 GitHub）"),
+        digestEnabled: z.boolean().optional().describe("每日摘要开关，默认关；开启后新条目攒到摘要时间一起发"),
       },
     },
     async (args) => {
@@ -146,6 +150,7 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
           targetId: "",
           notify: parsed.notify ?? true,
           includePrerelease: parsed.includePrerelease ?? false,
+          digestEnabled: parsed.digestEnabled ?? false,
           status: "active" as const,
           createdAt: now,
           updatedAt: now,
@@ -174,7 +179,7 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
     "update_following",
     {
       description:
-        "更新关注（name / channelIds / notify / includePrerelease / resume / 源字段可选；改源时先拉取新源成功才重置已见记录并恢复追踪，源没变不碰已见记录）",
+        "更新关注（name / channelIds / notify / includePrerelease / digestEnabled / resume / 源字段可选；改源时先拉取新源成功才重置已见记录并恢复追踪，源没变不碰已见记录）",
       inputSchema: {
         id: z.string().describe("关注 id"),
         name: z.string().min(1, "名称不能为空").max(100).optional(),
@@ -185,6 +190,7 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
           .describe("整体替换所挂通道"),
         notify: z.boolean().optional().describe("推送开关"),
         includePrerelease: z.boolean().optional().describe("是否含预发布（仅 GitHub）"),
+        digestEnabled: z.boolean().optional().describe("每日摘要开关"),
         resume: z.boolean().optional().describe("恢复已暂停/失效的关注"),
         type: z.enum(FOLLOWING_TYPES).optional().describe("改源时的来源类型"),
         source: z.string().optional().describe("改源时的来源输入"),
@@ -214,6 +220,7 @@ export function registerFollowingTools(server: McpServer, ctx: McpContext) {
         }
         if (parsed.notify !== undefined) updates.notify = parsed.notify
         if (parsed.includePrerelease !== undefined) updates.includePrerelease = parsed.includePrerelease
+        if (parsed.digestEnabled !== undefined) updates.digestEnabled = parsed.digestEnabled
 
         const sourceTouched =
           parsed.type !== undefined || parsed.source !== undefined || parsed.rsshubTarget !== undefined

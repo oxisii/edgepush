@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { Checkbox } from "@/components/ui/checkbox"
+import { InfoHint } from "@/components/shell/info-hint"
 import { PageHeader } from "@/components/shell/page-header"
 import {
   formatIntervalMinutes,
@@ -12,21 +15,37 @@ import {
   taskIntervalOptions,
   type TaskIntervals,
 } from "@/lib/task-schedule"
+import { WEEKDAY_LABELS, type WeeklyReportConfig } from "@/lib/weekly-report"
 
 export function SettingsManager({
   initialRetentionDays,
   initialTaskIntervals,
   tickIntervalMinutes,
+  initialDigestTime,
+  initialWeeklyReport,
+  channels,
 }: {
   initialRetentionDays: number
   initialTaskIntervals: TaskIntervals
   tickIntervalMinutes: number
+  initialDigestTime: string
+  initialWeeklyReport: WeeklyReportConfig
+  channels: { id: string; name: string; type: string }[]
 }) {
   const [days, setDays] = useState(String(initialRetentionDays))
   const [intervals, setIntervals] = useState<TaskIntervals>(initialTaskIntervals)
+  const [digestTime, setDigestTime] = useState(initialDigestTime)
+  const [weekly, setWeekly] = useState<WeeklyReportConfig>(initialWeeklyReport)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const options = taskIntervalOptions(tickIntervalMinutes)
+
+  function toggleWeeklyChannel(id: string, checked: boolean) {
+    setWeekly((prev) => ({
+      ...prev,
+      channelIds: checked ? [...prev.channelIds, id] : prev.channelIds.filter((x) => x !== id),
+    }))
+  }
 
   async function save() {
     setBusy(true)
@@ -37,7 +56,17 @@ export function SettingsManager({
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pushHistoryRetentionDays: value, taskIntervals: intervals }),
+        body: JSON.stringify({
+          pushHistoryRetentionDays: value,
+          taskIntervals: intervals,
+          digestTime,
+          weeklyReport: {
+            enabled: weekly.enabled,
+            weekday: weekly.weekday,
+            time: weekly.time,
+            channelIds: weekly.channelIds,
+          },
+        }),
       })
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as any
@@ -75,6 +104,87 @@ export function SettingsManager({
                 onChange={(e) => setDays(e.target.value)}
               />
               <span className="text-sm text-muted-foreground">天，过期记录由定时任务自动清理</span>
+            </div>
+          </div>
+        </div>
+        <div className="kumo-panel max-w-md p-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="digest-time">每日摘要时间</Label>
+              <InfoHint>
+                <p>开启「每日摘要」的追踪把新条目攒到该时间，每条追踪合成一条推送</p>
+                <p>按新加坡时间判断，无新条目不推送</p>
+              </InfoHint>
+            </div>
+            <Input
+              id="digest-time"
+              type="time"
+              className="h-9 w-32"
+              value={digestTime}
+              onChange={(e) => setDigestTime(e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="kumo-panel max-w-md p-4">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="weekly-report"
+                checked={weekly.enabled}
+                onCheckedChange={(v) => setWeekly((prev) => ({ ...prev, enabled: v }))}
+              />
+              <Label htmlFor="weekly-report">每周报告</Label>
+              <InfoHint>
+                <p>到点把本周推送成败、追踪新条目、监控故障恢复与心跳超时汇总成一条</p>
+                <p>按新加坡时间判断，数据全空不推送</p>
+              </InfoHint>
+            </div>
+            <div className="flex items-center gap-2">
+              <Label className="w-14 shrink-0">时间</Label>
+              <Select
+                value={String(weekly.weekday)}
+                onValueChange={(v) =>
+                  setWeekly((prev) => ({ ...prev, weekday: Number.parseInt(v, 10) }))
+                }
+              >
+                <SelectTrigger className="h-9 w-28">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {WEEKDAY_LABELS.map((label, i) => (
+                    <SelectItem key={label} value={String(i)}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                type="time"
+                className="h-9 w-28"
+                value={weekly.time}
+                onChange={(e) => setWeekly((prev) => ({ ...prev, time: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>目标通道</Label>
+              {channels.length === 0 ? (
+                <p className="text-xs text-muted-foreground">还没有通知通道，请先在「通道」页创建</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {channels.map((c) => (
+                    <label
+                      key={c.id}
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
+                    >
+                      <Checkbox
+                        checked={weekly.channelIds.includes(c.id)}
+                        onCheckedChange={(checked) => toggleWeeklyChannel(c.id, checked === true)}
+                      />
+                      <span className="min-w-0 truncate text-sm">{c.name}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -41,7 +41,7 @@ export function registerEndpointTools(server: McpServer, ctx: McpContext) {
     {
       description: "查询推送历史记录（时间倒序），可按来源类型与成败筛选，不含任何密钥",
       inputSchema: {
-        sourceType: z.enum(PUSH_SOURCE_TYPES).optional().describe("来源类型：endpoint/bark/mcp/following/monitor/schedule/integration/channel_test"),
+        sourceType: z.enum(PUSH_SOURCE_TYPES).optional().describe("来源类型：endpoint/bark/mcp/following/monitor/schedule/integration/channel_test/digest/weekly_report"),
         ok: z.boolean().optional().describe("只看成功或失败"),
         limit: z.number().int().min(1).max(200).optional().describe("返回条数，默认 50"),
       },

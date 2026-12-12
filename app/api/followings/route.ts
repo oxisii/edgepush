@@ -24,6 +24,7 @@ const createSchema = z.object({
   channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道"),
   notify: z.boolean().optional(),
   includePrerelease: z.boolean().optional(),
+  digestEnabled: z.boolean().optional(),
 })
 
 export async function GET() {
@@ -85,6 +86,7 @@ export async function POST(request: NextRequest) {
       targetId: "",
       notify: parsed.notify ?? true,
       includePrerelease: parsed.includePrerelease ?? false,
+      digestEnabled: parsed.digestEnabled ?? false,
       status: "active" as const,
       createdAt: now,
       updatedAt: now,

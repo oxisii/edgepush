@@ -2,22 +2,38 @@ import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
 import { getRetentionDays } from "@/lib/push-history"
 import { getTaskIntervals, getTickIntervalMinutes } from "@/lib/task-schedule"
+import { getDigestTime } from "@/lib/digest"
+import { getWeeklyReportConfig, type WeeklyReportConfig } from "@/lib/weekly-report"
+import { channels } from "@/lib/db/schema/channels"
+import { eq } from "drizzle-orm"
 import { SettingsManager } from "./settings-manager"
 
 export const dynamic = "force-dynamic"
 
 export default async function SettingsPage() {
-  await auth()
+  const session = await auth()
   const db = getDb()
   const retentionDays = await getRetentionDays(db)
   const tickIntervalMinutes = getTickIntervalMinutes()
   const taskIntervals = await getTaskIntervals(db, tickIntervalMinutes)
+  const digestTime = await getDigestTime(db)
+  const weeklyReport: WeeklyReportConfig = await getWeeklyReportConfig(db)
+  const channelList = session?.user?.id
+    ? await db.query.channels.findMany({
+        where: eq(channels.userId, session.user.id),
+        columns: { id: true, name: true, type: true },
+        orderBy: (channels, { desc }) => [desc(channels.createdAt)],
+      })
+    : []
 
   return (
     <SettingsManager
       initialRetentionDays={retentionDays}
       initialTaskIntervals={taskIntervals}
       tickIntervalMinutes={tickIntervalMinutes}
+      initialDigestTime={digestTime}
+      initialWeeklyReport={weeklyReport}
+      channels={channelList}
     />
   )
 }

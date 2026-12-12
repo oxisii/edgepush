@@ -25,6 +25,7 @@ const patchSchema = z.object({
   channelIds: z.array(z.string().min(1)).min(1, "至少选择一个推送通道").optional(),
   notify: z.boolean().optional(),
   includePrerelease: z.boolean().optional(),
+  digestEnabled: z.boolean().optional(),
   /** 恢复已暂停/失效的关注 */
   resume: z.boolean().optional(),
   /** 源字段：改源时按创建逻辑校验并重置已见记录（只记不推） */
@@ -97,6 +98,7 @@ export async function PATCH(
     }
     if (parsed.notify !== undefined) updates.notify = parsed.notify
     if (parsed.includePrerelease !== undefined) updates.includePrerelease = parsed.includePrerelease
+    if (parsed.digestEnabled !== undefined) updates.digestEnabled = parsed.digestEnabled
 
     // 改源：与新建同一套校验；源变化时删已见记录并按创建逻辑重新记现状（只记不推）
     const sourceTouched =

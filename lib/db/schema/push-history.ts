@@ -10,6 +10,8 @@ export const PUSH_SOURCE_TYPES = [
   "schedule",
   "integration",
   "channel_test",
+  "digest",
+  "weekly_report",
 ] as const
 export type PushSourceType = (typeof PUSH_SOURCE_TYPES)[number]
 
@@ -18,6 +20,8 @@ export const pushHistory = sqliteTable("push_history", {
   userId: text("user_id").notNull(),
   sourceType: text("source_type", { enum: PUSH_SOURCE_TYPES }).notNull(),
   sourceLabel: text("source_label").notNull(),
+  // 渠道事件类型（CHANNEL_EVENT_TYPES），历史数据为空
+  eventType: text("event_type"),
   title: text("title"),
   summary: text("summary").notNull().default(""),
   ok: integer("ok", { mode: "boolean" }).notNull(),

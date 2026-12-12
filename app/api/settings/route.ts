@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from "next/server"
+import { and, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { getDb } from "@/lib/db"
 import { getRetentionDays, setRetentionDays } from "@/lib/push-history"
+import { channels } from "@/lib/db/schema/channels"
+import { isValidHHMM } from "@/lib/channels/events"
+import {
+  getDigestTime,
+  setDigestTime,
+} from "@/lib/digest"
+import {
+  getWeeklyReportConfig,
+  setWeeklyReportConfig,
+} from "@/lib/weekly-report"
 import {
   getTaskIntervals,
   getTickIntervalMinutes,
@@ -18,6 +29,7 @@ const intervalSchema = z
   .int()
   .min(1, "任务间隔至少 1 分钟")
   .max(MAX_TASK_INTERVAL_MINUTES, "任务间隔不能超过 43200 分钟")
+const timeSchema = z.string().refine(isValidHHMM, "时间格式应为 HH:MM")
 
 const taskIntervalsSchema = z.object(
   Object.fromEntries(SCHEDULED_TASK_KEYS.map((k) => [k, intervalSchema.optional()])) as Record<
@@ -26,9 +38,18 @@ const taskIntervalsSchema = z.object(
   >,
 )
 
+const weeklyReportSchema = z.object({
+  enabled: z.boolean().optional(),
+  weekday: z.number().int().min(0).max(6).optional(),
+  time: timeSchema.optional(),
+  channelIds: z.array(z.string().min(1)).optional(),
+})
+
 const updateSchema = z.object({
   pushHistoryRetentionDays: retentionSchema.optional(),
   taskIntervals: taskIntervalsSchema.optional(),
+  digestTime: timeSchema.optional(),
+  weeklyReport: weeklyReportSchema.optional(),
 })
 
 export async function GET() {
@@ -40,6 +61,8 @@ export async function GET() {
     pushHistoryRetentionDays: await getRetentionDays(db),
     tickIntervalMinutes,
     taskIntervals: await getTaskIntervals(db, tickIntervalMinutes),
+    digestTime: await getDigestTime(db),
+    weeklyReport: await getWeeklyReportConfig(db),
   })
 }
 
@@ -52,7 +75,9 @@ export async function POST(request: NextRequest) {
     const taskEntries = Object.entries(parsed.taskIntervals ?? {}).filter(
       (e): e is [ScheduledTaskKey, number] => typeof e[1] === "number",
     )
-    if (!hasRetention && taskEntries.length === 0) {
+    const weekly = parsed.weeklyReport
+    const weeklyChannelIds = weekly?.channelIds
+    if (!hasRetention && taskEntries.length === 0 && parsed.digestTime === undefined && !weekly) {
       return NextResponse.json({ error: "没有可保存的设置" }, { status: 400 })
     }
     const tickIntervalMinutes = getTickIntervalMinutes()
@@ -65,16 +90,39 @@ export async function POST(request: NextRequest) {
       }
     }
     const db = getDb()
+    if (weeklyChannelIds && weeklyChannelIds.length > 0) {
+      const owned = await db.query.channels.findMany({
+        where: and(inArray(channels.id, [...new Set(weeklyChannelIds)]), eq(channels.userId, userId)),
+        columns: { id: true },
+      })
+      if (owned.length !== new Set(weeklyChannelIds).size) {
+        return NextResponse.json({ error: "每周报告通道不存在" }, { status: 400 })
+      }
+    }
     if (hasRetention) {
       await setRetentionDays(db, parsed.pushHistoryRetentionDays!)
     }
     for (const [task, minutes] of taskEntries) {
       await setTaskInterval(db, task, minutes)
     }
+    if (parsed.digestTime !== undefined) {
+      await setDigestTime(db, parsed.digestTime)
+    }
+    if (weekly) {
+      const current = await getWeeklyReportConfig(db)
+      await setWeeklyReportConfig(db, {
+        enabled: weekly.enabled ?? current.enabled,
+        weekday: weekly.weekday ?? current.weekday,
+        time: weekly.time ?? current.time,
+        channelIds: weeklyChannelIds ?? current.channelIds,
+      })
+    }
     return NextResponse.json({
       pushHistoryRetentionDays: await getRetentionDays(db),
       tickIntervalMinutes,
       taskIntervals: await getTaskIntervals(db, tickIntervalMinutes),
+      digestTime: await getDigestTime(db),
+      weeklyReport: await getWeeklyReportConfig(db),
     })
   } catch (error) {
     if (error instanceof z.ZodError) return zodErrorResponse(error)

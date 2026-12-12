@@ -52,6 +52,8 @@ const SOURCE_LABELS: Record<PushSourceType, string> = {
   schedule: "定时推送",
   integration: "集成",
   channel_test: "通道测试",
+  digest: "每日摘要",
+  weekly_report: "每周报告",
 }
 
 interface ChannelResult {

@@ -2,12 +2,18 @@ import { eq } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type * as schema from "@/lib/db/schema"
 import { endpoints, endpointChannels, Endpoint } from "@/lib/db/schema/endpoints"
-import { channels } from "@/lib/db/schema/channels"
+import { channels, channelHoldQueue } from "@/lib/db/schema/channels"
 import { safeInterpolate } from "@/lib/template"
 import { CHANNEL_TYPES, getChannel, sendChannelMessage } from "@/lib/channels"
+import {
+  channelEventFromPayload,
+  resolveChannelSendDecision,
+  type ChannelEventType,
+} from "@/lib/channels/events"
 import { clearWeixinChannelContext, syncWeixinChannelRecord } from "@/lib/weixin/poll"
 import { normalizeMessageForTemplates } from "@/lib/message-normalize"
 import { recordPushHistory, type PushSourceMeta } from "@/lib/push-history"
+import { generateId } from "@/lib/utils"
 
 export type PushDb = DrizzleD1Database<typeof schema>
 export type { PushSourceMeta }
@@ -23,6 +29,8 @@ export interface ChannelPushDetail {
   channelName: string
   ok: boolean
   message: string
+  /** send=已尝试发送；skip=未订阅跳过；hold=静默时段暂存 */
+  status?: "send" | "skip" | "hold"
 }
 
 export interface DetailedPushResult extends PushResult {
@@ -30,6 +38,11 @@ export interface DetailedPushResult extends PushResult {
   successCount: number
   failedCount: number
   details: ChannelPushDetail[]
+}
+
+export interface SendOptions {
+  /** 显式指定渠道事件类型；缺省由消息体与来源推导 */
+  event?: ChannelEventType
 }
 
 type ChannelRow = typeof channels.$inferSelect
@@ -109,27 +122,104 @@ async function sendToChannel(
   }
 }
 
-/** 同一条消息逐个发给多个通道：Promise.allSettled，单个失败不拖垮其他 */
+/** 同一条消息逐个发给多个通道：Promise.allSettled，单个失败不拖垮其他；
+ * 未订阅事件的通道跳过，静默时段内的通道暂存到补发队列 */
 export async function sendToChannels(
   db: PushDb,
   channelList: ChannelRow[],
   messageObj: Record<string, any>,
   source?: PushSourceMeta,
+  opts?: SendOptions,
 ): Promise<DetailedPushResult> {
+  const event =
+    opts?.event ??
+    (source?.type === "channel_test"
+      ? "endpoint_push"
+      : channelEventFromPayload(source, messageObj))
+  const isTest = source?.type === "channel_test"
+  const now = new Date()
+
+  const attempted: Array<{ channel: ChannelRow; index: number }> = []
+  const details: ChannelPushDetail[] = []
+
+  for (const [index, channel] of channelList.entries()) {
+    const decision = resolveChannelSendDecision(
+      {
+        subscribedEvents: channel.subscribedEvents,
+        silentEnabled: channel.silentEnabled,
+        silentStart: channel.silentStart,
+        silentEnd: channel.silentEnd,
+      },
+      event,
+      now,
+      { test: isTest },
+    )
+    if (decision === "skip") {
+      details[index] = {
+        channelId: channel.id,
+        channelName: channel.name,
+        ok: false,
+        message: "未订阅该事件，已跳过",
+        status: "skip",
+      }
+      continue
+    }
+    if (decision === "hold") {
+      try {
+        await db.insert(channelHoldQueue).values({
+          id: generateId(),
+          channelId: channel.id,
+          userId: channel.userId,
+          eventType: event,
+          payload: JSON.stringify(messageObj),
+          source: source ? JSON.stringify(source) : null,
+          createdAt: now.toISOString(),
+        })
+        details[index] = {
+          channelId: channel.id,
+          channelName: channel.name,
+          ok: false,
+          message: "静默时段，已暂存待补发",
+          status: "hold",
+        }
+      } catch (error) {
+        console.warn("[push] hold queue insert failed", error)
+        details[index] = {
+          channelId: channel.id,
+          channelName: channel.name,
+          ok: false,
+          message: "静默时段，暂存失败",
+          status: "hold",
+        }
+      }
+      continue
+    }
+    attempted.push({ channel, index })
+  }
+
   const results = await Promise.allSettled(
-    channelList.map((channel) => sendToChannel(db, channel, messageObj)),
+    attempted.map(({ channel }) => sendToChannel(db, channel, messageObj)),
   )
 
-  const details = results.map((r, i) => ({
-    channelId: channelList[i].id,
-    channelName: channelList[i].name,
-    ok: r.status === "fulfilled",
-    message: r.status === "fulfilled" ? "推送成功" : (r.reason instanceof Error ? r.reason.message : "推送失败"),
-  }))
+  for (const [i, { channel, index }] of attempted.entries()) {
+    details[index] = {
+      channelId: channel.id,
+      channelName: channel.name,
+      ok: results[i].status === "fulfilled",
+      message:
+        results[i].status === "fulfilled"
+          ? "推送成功"
+          : results[i].reason instanceof Error
+            ? results[i].reason.message
+            : "推送失败",
+      status: "send",
+    }
+  }
+
   const successCount = details.filter((d) => d.ok).length
-  const failedCount = details.length - successCount
+  const failedCount = details.filter((d) => !d.ok && d.status !== "skip" && d.status !== "hold").length
   const total = details.length
-  const firstError = details.find((d) => !d.ok)?.message ?? "推送失败"
+  const firstError = details.find((d) => !d.ok && d.status === "send")?.message ?? "推送失败"
 
   const result: DetailedPushResult = failedCount === 0
     ? { ok: true, status: 200, message: "推送成功", total, successCount, failedCount, details }
@@ -142,7 +232,7 @@ export async function sendToChannels(
         failedCount,
         details,
       }
-  await recordPushHistory(db, { source, messageObj, details, ok: result.ok })
+  await recordPushHistory(db, { source, messageObj, details, ok: result.ok, eventType: event })
   return result
 }
 

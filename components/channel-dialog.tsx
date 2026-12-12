@@ -38,6 +38,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { useRouter } from "next/navigation"
 import { createChannel, updateChannel } from "@/lib/services/channels"
 import { ChannelFormFields } from "./channel-form"
+import { EventSubscriptionFields } from "./channel-form/event-subscription-fields"
 
 interface ChannelDialogProps {
   mode?: "create" | "edit"
@@ -63,6 +64,10 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
       botToken: channel?.botToken || "",
       chatId: channel?.chatId || "",
       config: channel?.config || "",
+      subscribedEvents: channel?.subscribedEvents || "",
+      silentEnabled: channel?.silentEnabled ?? false,
+      silentStart: channel?.silentStart || "",
+      silentEnd: channel?.silentEnd || "",
     },
   })
 
@@ -174,7 +179,8 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
                 channelId={channel?.id}
               />
             )}
-            
+            <EventSubscriptionFields form={form} />
+
             <DialogFooter>
               <Button variant="outline" onClick={() => setOpen(false)} type="button">
                 取消

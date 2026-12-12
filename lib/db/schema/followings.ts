@@ -57,6 +57,8 @@ export const followings = sqliteTable("followings", {
   notify: integer("notify", { mode: "boolean" }).notNull().default(true),
   // 是否含预发布（仅 GitHub）
   includePrerelease: integer("include_prerelease", { mode: "boolean" }).notNull().default(false),
+  // 每日摘要：开启后新条目不即时推送，攒到摘要时间合成一条
+  digestEnabled: integer("digest_enabled", { mode: "boolean" }).notNull().default(false),
   status: text("status", { enum: FOLLOWING_STATUSES }).notNull().default("active"),
   consecutiveFailures: integer("consecutive_failures").notNull().default(0),
   lastError: text("last_error"),
@@ -84,9 +86,12 @@ export const followingItems = sqliteTable("following_items", {
   publishedAt: text("published_at"),
   seenAt: text("seen_at").notNull(),
   pushedAt: text("pushed_at"),
+  // 摘要待发标记：该追踪开了每日摘要且条目尚未随摘要发出时非空
+  digestQueuedAt: text("digest_queued_at"),
 }, (t) => ({
   followingIdIdx: index("following_items_following_id_idx").on(t.followingId),
   uniqueIdx: uniqueIndex("following_items_following_item_unique").on(t.followingId, t.itemId),
+  digestQueueIdx: index("following_items_digest_queue_idx").on(t.digestQueuedAt),
 }))
 
 /** 关注 → 通知通道 直推关联（与 endpoint_channels 同形态） */

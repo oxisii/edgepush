@@ -12,6 +12,8 @@ import { runScheduledPushes } from "../lib/schedules/run"
 import { runFollowingSweep } from "../lib/following/run"
 import { readRsshubConfig } from "../lib/following/rsshub-config"
 import { cleanupExpiredPushHistory } from "../lib/push-history"
+import { runDigestDelivery } from "../lib/digest"
+import { runWeeklyReportTask } from "../lib/weekly-report"
 import {
   getTaskIntervals,
   getTaskLastRun,
@@ -67,6 +69,8 @@ export default {
     ctx.waitUntil(task("heartbeat", () => runHeartbeatSweep(db, now)))
     ctx.waitUntil(task("scheduled_push", () => runScheduledPushes(db, now)))
     ctx.waitUntil(task("history_cleanup", () => cleanupExpiredPushHistory(db, now)))
+    ctx.waitUntil(task("digest_delivery", () => runDigestDelivery(db, now)))
+    ctx.waitUntil(task("weekly_report", () => runWeeklyReportTask(db, now)))
     ctx.waitUntil(runTask(WEIXIN_POLL_TASK_KEY, WEIXIN_POLL_INTERVAL_MINUTES, () => pollWeixinChannels(env)))
   },
 } satisfies ExportedHandler<CloudflareEnv>

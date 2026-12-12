@@ -97,7 +97,7 @@ describe("任务到期判断", () => {
 })
 
 describe("任务间隔读写", () => {
-  it("默认值全部 5 分钟且覆盖五类任务", () => {
+  it("默认值全部 5 分钟且覆盖七类任务", () => {
     const intervals = emptyTaskIntervals()
     expect(SCHEDULED_TASK_KEYS).toEqual([
       "following",
@@ -105,6 +105,8 @@ describe("任务间隔读写", () => {
       "heartbeat",
       "scheduled_push",
       "history_cleanup",
+      "digest_delivery",
+      "weekly_report",
     ])
     for (const key of SCHEDULED_TASK_KEYS) {
       expect(intervals[key]).toBe(DEFAULT_TASK_INTERVAL_MINUTES)

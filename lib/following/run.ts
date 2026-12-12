@@ -30,9 +30,21 @@ export interface CheckResult {
   newItems: number
   /** 实际推送的条目数 */
   pushed: number
+  /** 攒进每日摘要待发队列的条目数 */
+  queued: number
   /** 预发布被跳过的条目数 */
   skippedPrerelease: number
   error: string | null
+}
+
+export type FollowingDeliveryMode = "mute" | "digest" | "immediate"
+
+/** 静音不推也不进摘要队列；摘要开关开则攒批，否则照旧即时推 */
+export function followingDeliveryMode(
+  following: Pick<Following, "notify" | "digestEnabled">,
+): FollowingDeliveryMode {
+  if (!following.notify) return "mute"
+  return following.digestEnabled ? "digest" : "immediate"
 }
 
 function buildPushPayload(following: Following, item: FeedItem, now: Date, displayUrl: string) {
@@ -80,13 +92,14 @@ function buildPushPayload(following: Following, item: FeedItem, now: Date, displ
   }
 }
 
-/** 已见于集合且未重复记录 */
+/** 已见于集合且未重复记录；digestQueuedAt 非空表示攒进每日摘要待发队列 */
 async function insertSeenItem(
   db: PushDb,
   followingId: string,
   item: FeedItem,
   seenAt: string,
   pushedAt: string | null,
+  digestQueuedAt: string | null = null,
 ) {
   await db
     .insert(followingItems)
@@ -99,6 +112,7 @@ async function insertSeenItem(
       publishedAt: item.publishedAt,
       seenAt,
       pushedAt,
+      digestQueuedAt,
     })
     .onConflictDoNothing()
 }
@@ -138,6 +152,7 @@ export async function checkFollowing(
     notModified: false,
     newItems: 0,
     pushed: 0,
+    queued: 0,
     skippedPrerelease: 0,
     error: null,
   }
@@ -185,10 +200,12 @@ export async function checkFollowing(
     const result: CheckResult = { ...baseResult, newItems: fresh.length }
 
     const seenAt = iso(now)
+    const deliveryMode = followingDeliveryMode(following)
+    const useDigest = deliveryMode === "digest"
     // 直推通道：关注所挂的通道一次性解析，多个通道逐条目并发直发
     const channelRows =
-      following.notify && fresh.length > 0 ? await resolveFollowingChannels(db, following) : []
-    if (following.notify && fresh.length > 0 && channelRows.length === 0) {
+      deliveryMode === "immediate" && fresh.length > 0 ? await resolveFollowingChannels(db, following) : []
+    if (deliveryMode === "immediate" && fresh.length > 0 && channelRows.length === 0) {
       console.warn(`[following] no channels for ${following.id}`)
     }
     for (const item of sortItems(fresh)) {
@@ -200,9 +217,13 @@ export async function checkFollowing(
       }
 
       // 先记已见再推送：同一条目绝不重复推
-      await insertSeenItem(db, following.id, item, seenAt, null)
+      await insertSeenItem(db, following.id, item, seenAt, null, useDigest ? seenAt : null)
 
-      if (!following.notify) continue
+      if (deliveryMode === "mute") continue
+      if (useDigest) {
+        result.queued += 1
+        continue
+      }
       try {
         const pushResult = await sendToChannels(
           db,

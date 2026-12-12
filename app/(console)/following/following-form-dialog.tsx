@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { formatDate } from "@/lib/utils"
+import { InfoHint } from "@/components/shell/info-hint"
 import {
   RSSHUB_SOURCE_CATEGORIES,
   joinSourceFields,
@@ -124,6 +125,7 @@ export function FollowingFormDialog({
       channelIds: form.channelIds,
       notify: form.notify,
       includePrerelease: form.type === "github" ? form.includePrerelease : false,
+      digestEnabled: form.digestEnabled,
     }
   }
 
@@ -325,6 +327,18 @@ export function FollowingFormDialog({
                 onCheckedChange={(v) => setForm({ ...form, notify: v })}
               />
               <Label htmlFor="following-notify">推送</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch
+                id="following-digest"
+                checked={form.digestEnabled}
+                onCheckedChange={(v) => setForm({ ...form, digestEnabled: v })}
+              />
+              <Label htmlFor="following-digest">每日摘要</Label>
+              <InfoHint>
+                <p>开启后新条目不即时推送，攒到每日摘要时间合成一条发送</p>
+                <p>摘要时间在系统设置里配置，切换开关不补推历史条目</p>
+              </InfoHint>
             </div>
             {form.type === "github" ? (
               <div className="flex items-center gap-2">

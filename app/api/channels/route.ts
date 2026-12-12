@@ -46,6 +46,10 @@ export async function POST(req: Request) {
       botToken: string | null
       chatId: string | null
       config: string | null
+      subscribedEvents?: string | null
+      silentEnabled?: boolean
+      silentStart?: string | null
+      silentEnd?: string | null
     }
 
     const body = insertChannelSchema.parse({

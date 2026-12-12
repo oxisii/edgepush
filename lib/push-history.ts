@@ -25,6 +25,7 @@ export interface PushHistoryChannelResult {
   channelName: string
   ok: boolean
   message: string
+  status?: "send" | "skip" | "hold"
 }
 
 const BODY_KEYS = ["text", "body", "markdown", "content"]
@@ -81,6 +82,7 @@ export async function recordPushHistory(
     messageObj: Record<string, any>
     details: PushHistoryChannelResult[]
     ok: boolean
+    eventType?: string | null
   },
 ): Promise<void> {
   try {
@@ -92,6 +94,7 @@ export async function recordPushHistory(
       userId: source.userId,
       sourceType: source.type,
       sourceLabel: source.label ?? source.type,
+      eventType: params.eventType ?? null,
       title,
       summary,
       ok: params.ok,

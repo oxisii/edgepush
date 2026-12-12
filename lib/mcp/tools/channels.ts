@@ -15,7 +15,7 @@ export function registerListChannelsTool(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "list_channels",
     {
-      description: "列出通知渠道（不返回任何 secret/token/凭据，webhook 只保留 origin）",
+      description: "列出通知渠道（含事件订阅与静默时段配置，不返回任何 secret/token/凭据，webhook 只保留 origin）",
       inputSchema: {},
     },
     async () => {
@@ -45,6 +45,10 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
         botToken: z.string().optional(),
         chatId: z.string().optional(),
         config: z.string().optional(),
+        subscribedEvents: z.string().optional().describe("事件订阅（JSON 数组，缺省为全订阅）"),
+        silentEnabled: z.boolean().optional().describe("静默时段开关"),
+        silentStart: z.string().optional().describe("静默开始 HH:MM（新加坡时间）"),
+        silentEnd: z.string().optional().describe("静默结束 HH:MM（新加坡时间，可跨午夜）"),
       },
     },
     async (args) => {
@@ -67,7 +71,7 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
   server.registerTool(
     "update_channel",
     {
-      description: "更新通知渠道（type 不可变，其余字段可选）",
+      description: "更新通知渠道（type 不可变，其余字段可选，含事件订阅与静默时段）",
       inputSchema: {
         id: z.string().describe("渠道 id"),
         name: z.string().min(1).max(50).optional(),
@@ -79,6 +83,10 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
         chatId: z.string().optional().nullable(),
         config: z.string().optional().nullable(),
         status: z.enum(["active", "inactive"]).optional(),
+        subscribedEvents: z.string().nullable().optional().describe("事件订阅（JSON 数组，空为全订阅）"),
+        silentEnabled: z.boolean().optional().describe("静默时段开关"),
+        silentStart: z.string().nullable().optional().describe("静默开始 HH:MM（新加坡时间）"),
+        silentEnd: z.string().nullable().optional().describe("静默结束 HH:MM（新加坡时间，可跨午夜）"),
       },
     },
     async ({ id, ...rest }) => {

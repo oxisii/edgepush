@@ -15,29 +15,21 @@ import {
 } from "@/components/ui/form"
 import { InfoHint } from "@/components/shell/info-hint"
 import {
-  CHANNEL_EVENT_LABELS,
-  CHANNEL_EVENT_TYPES,
-  type ChannelEventType,
+  CHANNEL_EVENT_GROUP_LABELS,
+  CHANNEL_EVENT_GROUPS,
+  parseSubscribedEvents,
+  type ChannelEventGroup,
 } from "@/lib/channels/events"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
 
-export function parseSubscribedForForm(raw: string | null | undefined): ChannelEventType[] {
-  if (!raw) return [...CHANNEL_EVENT_TYPES]
-  try {
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      return parsed.filter((x): x is ChannelEventType =>
-        (CHANNEL_EVENT_TYPES as readonly string[]).includes(x),
-      )
-    }
-  } catch {}
-  return [...CHANNEL_EVENT_TYPES]
+export function parseSubscribedForForm(raw: string | null | undefined): ChannelEventGroup[] {
+  return parseSubscribedEvents(raw) ?? [...CHANNEL_EVENT_GROUPS]
 }
 
 export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelFormData> }) {
   const subscribedRaw = form.watch("subscribedEvents")
   const silentEnabled = form.watch("silentEnabled")
-  const [selected, setSelected] = useState<ChannelEventType[]>(() =>
+  const [selected, setSelected] = useState<ChannelEventGroup[]>(() =>
     parseSubscribedForForm(subscribedRaw),
   )
 
@@ -45,11 +37,11 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
     setSelected(parseSubscribedForForm(subscribedRaw))
   }, [subscribedRaw])
 
-  function toggle(event: ChannelEventType, checked: boolean) {
+  function toggle(event: ChannelEventGroup, checked: boolean) {
     const next = checked
       ? [...selected, event]
       : selected.filter((x) => x !== event)
-    const all = next.length === CHANNEL_EVENT_TYPES.length
+    const all = next.length === CHANNEL_EVENT_GROUPS.length
     setSelected(next)
     form.setValue("subscribedEvents", all || next.length === 0 ? "" : JSON.stringify(next), {
       shouldDirty: true,
@@ -63,11 +55,12 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
           <Label>事件订阅</Label>
           <InfoHint>
             <p>只向该通道推送勾选的事件，通道测试不受限制</p>
+            <p>监控告警含故障与恢复，报告含系统日报与每周报告，推送含接口、定时、MCP 与集成</p>
             <p>全部勾选与不勾选等效，都视为全订阅</p>
           </InfoHint>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {CHANNEL_EVENT_TYPES.map((event) => (
+          {CHANNEL_EVENT_GROUPS.map((event) => (
             <label
               key={event}
               className="flex cursor-pointer items-center gap-2 rounded-md border border-kumo-hairline px-3 py-2"
@@ -76,7 +69,7 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
                 checked={selected.includes(event)}
                 onCheckedChange={(checked) => toggle(event, checked === true)}
               />
-              <span className="min-w-0 truncate text-sm">{CHANNEL_EVENT_LABELS[event]}</span>
+              <span className="min-w-0 truncate text-sm">{CHANNEL_EVENT_GROUP_LABELS[event]}</span>
             </label>
           ))}
         </div>

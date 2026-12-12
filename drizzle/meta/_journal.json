@@ -169,6 +169,13 @@
       "when": 1797085593266,
       "tag": "0023_nice_wendigo",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797087304739,
+      "tag": "0024_spotty_wallop",
+      "breakpoints": true
     }
   ]
 }

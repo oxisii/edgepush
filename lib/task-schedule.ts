@@ -32,7 +32,7 @@ export const SCHEDULED_TASKS = [
   { key: "heartbeat", label: "心跳到期扫描" },
   { key: "scheduled_push", label: "定时推送巡检" },
   { key: "history_cleanup", label: "推送历史清理" },
-  { key: "digest_delivery", label: "每日摘要与暂存投递" },
+  { key: "digest_delivery", label: "系统日报与暂存投递" },
   { key: "weekly_report", label: "每周报告投递" },
   { key: "weixin_poll", label: "微信轮询" },
   { key: "cmcc_poll", label: "CMCC 短连" },

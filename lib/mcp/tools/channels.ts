@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { channels, insertChannelSchema, type Channel } from "@/lib/db/schema/channels"
 import { CHANNEL_TYPES, sendChannelMessage, type ChannelType } from "@/lib/channels"
+import { normalizeSubscribedEventsJson } from "@/lib/channels/events"
 import { buildChannelTestMessage } from "@/lib/channels/test-payload"
 import { getTimezone } from "@/lib/timezone"
 import { generateId } from "@/lib/utils"
@@ -46,7 +47,7 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
         botToken: z.string().optional(),
         chatId: z.string().optional(),
         config: z.string().optional(),
-        subscribedEvents: z.string().optional().describe("事件订阅（JSON 数组，缺省为全订阅）"),
+        subscribedEvents: z.string().optional().describe("事件订阅（JSON 数组，可选组：monitor/heartbeat_timeout/cert_expiry/following_update/report/push，缺省为全订阅；旧事件名自动并入对应组）"),
         silentEnabled: z.boolean().optional().describe("静默时段开关"),
         silentStart: z.string().optional().describe("静默开始 HH:MM（按用户设置时区）"),
         silentEnd: z.string().optional().describe("静默结束 HH:MM（按设置时区，可跨午夜）"),
@@ -56,6 +57,10 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
       try {
         const body = insertChannelSchema.parse({
           ...args,
+          subscribedEvents:
+            args.subscribedEvents === undefined
+              ? undefined
+              : normalizeSubscribedEventsJson(args.subscribedEvents),
           id: generateId(),
           userId: ownerId,
           status: "active" as const,
@@ -84,7 +89,7 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
         chatId: z.string().optional().nullable(),
         config: z.string().optional().nullable(),
         status: z.enum(["active", "inactive"]).optional(),
-        subscribedEvents: z.string().nullable().optional().describe("事件订阅（JSON 数组，空为全订阅）"),
+        subscribedEvents: z.string().nullable().optional().describe("事件订阅（JSON 数组，可选组：monitor/heartbeat_timeout/cert_expiry/following_update/report/push，空为全订阅；旧事件名自动并入对应组）"),
         silentEnabled: z.boolean().optional().describe("静默时段开关"),
         silentStart: z.string().nullable().optional().describe("静默开始 HH:MM（按用户设置时区）"),
         silentEnd: z.string().nullable().optional().describe("静默结束 HH:MM（按设置时区，可跨午夜）"),
@@ -96,7 +101,13 @@ export function registerChannelWriteTools(server: McpServer, ctx: McpContext) {
           where: and(eq(channels.id, id), eq(channels.userId, ownerId)),
         })
         if (!ch) return fail("渠道不存在")
-        const { id: _id, type: _type, ...body } = insertChannelSchema.parse(rest)
+        const { id: _id, type: _type, ...body } = insertChannelSchema.parse({
+          ...rest,
+          subscribedEvents:
+            rest.subscribedEvents === undefined
+              ? undefined
+              : normalizeSubscribedEventsJson(rest.subscribedEvents),
+        })
         const [row] = await db.update(channels).set(body as any).where(eq(channels.id, id)).returning()
         return ok(sanitizeChannel(row as Channel))
       } catch (error) {

@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth"
 import { getDb } from "@/lib/db"
 import { getRetentionDays } from "@/lib/push-history"
 import { getTaskIntervals, getTickIntervalMinutes } from "@/lib/task-schedule"
-import { getDigestTime } from "@/lib/digest"
+import { getDailyReportConfig, type DailyReportConfig } from "@/lib/daily-report"
 import { getWeeklyReportConfig, type WeeklyReportConfig } from "@/lib/weekly-report"
 import { channels } from "@/lib/db/schema/channels"
 import { eq } from "drizzle-orm"
@@ -19,7 +19,7 @@ export default async function SettingsPage() {
   const retentionDays = await getRetentionDays(db)
   const tickIntervalMinutes = getTickIntervalMinutes()
   const taskIntervals = await getTaskIntervals(db, tickIntervalMinutes)
-  const digestTime = await getDigestTime(db)
+  const dailyReport: DailyReportConfig = await getDailyReportConfig(db)
   const weeklyReport: WeeklyReportConfig = await getWeeklyReportConfig(db)
   const channelList = session?.user?.id
     ? await db.query.channels.findMany({
@@ -38,7 +38,7 @@ export default async function SettingsPage() {
       initialRetentionDays={retentionDays}
       initialTaskIntervals={taskIntervals}
       tickIntervalMinutes={tickIntervalMinutes}
-      initialDigestTime={digestTime}
+      initialDailyReport={dailyReport}
       initialWeeklyReport={weeklyReport}
       channels={channelList}
       initialAiCommandEnabled={aiCommandEnabled}

@@ -2,6 +2,7 @@ import type { Channel } from "@/lib/db/schema/channels"
 import type { Following } from "@/lib/db/schema/followings"
 import type { Integration } from "@/lib/db/schema/integrations"
 import type { FollowingSourceAddress } from "@/lib/following/source"
+import { normalizeSubscribedEventsJson } from "@/lib/channels/events"
 
 export function maskUrl(url: string | null): string | null {
   if (!url) return null
@@ -24,7 +25,7 @@ export function sanitizeChannel(ch: Channel) {
     corpId: ch.corpId,
     agentId: ch.agentId,
     chatId: ch.chatId,
-    subscribedEvents: ch.subscribedEvents,
+    subscribedEvents: normalizeSubscribedEventsJson(ch.subscribedEvents),
     silentEnabled: ch.silentEnabled,
     silentStart: ch.silentStart,
     silentEnd: ch.silentEnd,
@@ -60,7 +61,6 @@ export function sanitizeFollowingRow(f: Following) {
     rsshubIdentifier: f.rsshubIdentifier,
     notify: f.notify,
     includePrerelease: f.includePrerelease,
-    digestEnabled: f.digestEnabled,
     status: f.status,
     consecutiveFailures: f.consecutiveFailures,
     lastError: f.lastError,

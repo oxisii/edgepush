@@ -7,9 +7,9 @@ import { getRetentionDays, setRetentionDays } from "@/lib/push-history"
 import { channels } from "@/lib/db/schema/channels"
 import { isValidHHMM } from "@/lib/channels/events"
 import {
-  getDigestTime,
-  setDigestTime,
-} from "@/lib/digest"
+  getDailyReportConfig,
+  setDailyReportConfig,
+} from "@/lib/daily-report"
 import {
   getWeeklyReportConfig,
   setWeeklyReportConfig,
@@ -53,6 +53,12 @@ const taskIntervalsSchema = z.object(
   >,
 )
 
+const dailyReportSchema = z.object({
+  enabled: z.boolean().optional(),
+  time: timeSchema.optional(),
+  channelIds: z.array(z.string().min(1)).optional(),
+})
+
 const weeklyReportSchema = z.object({
   enabled: z.boolean().optional(),
   weekday: z.number().int().min(0).max(6).optional(),
@@ -63,7 +69,7 @@ const weeklyReportSchema = z.object({
 const updateSchema = z.object({
   pushHistoryRetentionDays: retentionSchema.optional(),
   taskIntervals: taskIntervalsSchema.optional(),
-  digestTime: timeSchema.optional(),
+  dailyReport: dailyReportSchema.optional(),
   weeklyReport: weeklyReportSchema.optional(),
   aiCommandEnabled: z.boolean().optional(),
   aiCommandModel: z.string().optional(),
@@ -83,7 +89,7 @@ export async function GET() {
     pushHistoryRetentionDays: await getRetentionDays(db),
     tickIntervalMinutes,
     taskIntervals: await getTaskIntervals(db, tickIntervalMinutes),
-    digestTime: await getDigestTime(db),
+    dailyReport: await getDailyReportConfig(db),
     weeklyReport: await getWeeklyReportConfig(db),
     aiCommandEnabled: await isAiCommandEnabled(db),
     aiCommandModel: await getAiCommandModel(db),
@@ -105,6 +111,8 @@ export async function POST(request: NextRequest) {
     const taskEntries = Object.entries(parsed.taskIntervals ?? {}).filter(
       (e): e is [ScheduledTaskKey, number] => typeof e[1] === "number",
     )
+    const daily = parsed.dailyReport
+    const dailyChannelIds = daily?.channelIds
     const weekly = parsed.weeklyReport
     const weeklyChannelIds = weekly?.channelIds
     if (
@@ -114,7 +122,7 @@ export async function POST(request: NextRequest) {
       !hasAiPrompt &&
       !hasTimezone &&
       taskEntries.length === 0 &&
-      parsed.digestTime === undefined &&
+      !daily &&
       !weekly
     ) {
       return NextResponse.json({ error: "没有可保存的设置" }, { status: 400 })
@@ -142,6 +150,15 @@ export async function POST(request: NextRequest) {
       }
     }
     const db = getDb()
+    if (dailyChannelIds && dailyChannelIds.length > 0) {
+      const owned = await db.query.channels.findMany({
+        where: and(inArray(channels.id, [...new Set(dailyChannelIds)]), eq(channels.userId, userId)),
+        columns: { id: true },
+      })
+      if (owned.length !== new Set(dailyChannelIds).size) {
+        return NextResponse.json({ error: "日报通道不存在" }, { status: 400 })
+      }
+    }
     if (weeklyChannelIds && weeklyChannelIds.length > 0) {
       const owned = await db.query.channels.findMany({
         where: and(inArray(channels.id, [...new Set(weeklyChannelIds)]), eq(channels.userId, userId)),
@@ -169,8 +186,13 @@ export async function POST(request: NextRequest) {
     for (const [task, minutes] of taskEntries) {
       await setTaskInterval(db, task, minutes)
     }
-    if (parsed.digestTime !== undefined) {
-      await setDigestTime(db, parsed.digestTime)
+    if (daily) {
+      const currentDaily = await getDailyReportConfig(db)
+      await setDailyReportConfig(db, {
+        enabled: daily.enabled ?? currentDaily.enabled,
+        time: daily.time ?? currentDaily.time,
+        channelIds: dailyChannelIds ?? currentDaily.channelIds,
+      })
     }
     if (weekly) {
       const current = await getWeeklyReportConfig(db)
@@ -185,7 +207,7 @@ export async function POST(request: NextRequest) {
       pushHistoryRetentionDays: await getRetentionDays(db),
       tickIntervalMinutes,
       taskIntervals: await getTaskIntervals(db, tickIntervalMinutes),
-      digestTime: await getDigestTime(db),
+      dailyReport: await getDailyReportConfig(db),
       weeklyReport: await getWeeklyReportConfig(db),
       aiCommandEnabled: await isAiCommandEnabled(db),
       aiCommandModel: await getAiCommandModel(db),

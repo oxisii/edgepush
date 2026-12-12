@@ -3,6 +3,7 @@ import { channelHoldQueue, channels } from "@/lib/db/schema/channels"
 import { PUSH_SOURCE_TYPES, type PushSourceType } from "@/lib/db/schema/push-history"
 import { sendToChannels, type PushDb } from "@/lib/push"
 import { isInSilentPeriod, CHANNEL_EVENT_LABELS, type ChannelEventType } from "@/lib/channels/events"
+import { getTimezone } from "@/lib/timezone"
 
 export interface HeldMessage {
   eventType: string
@@ -73,11 +74,12 @@ export async function flushChannelHolds(db: PushDb, now = new Date()): Promise<{
     where: inArray(channels.id, channelIds),
   })
   const channelById = new Map(channelRows.map((c) => [c.id, c]))
+  const timeZone = await getTimezone(db)
 
   let flushedChannels = 0
   let flushedMessages = 0
   for (const [channelId, channel] of channelById) {
-    if (isInSilentPeriod(now, channel)) continue
+    if (isInSilentPeriod(timeZone, now, channel)) continue
     const held = rows.filter((r) => r.channelId === channelId)
     const first = held[0]
     const source = parseSource(first.source, channel.userId)

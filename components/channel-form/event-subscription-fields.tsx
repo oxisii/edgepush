@@ -92,7 +92,7 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
               </FormControl>
               <FormLabel className="mt-0">静默时段</FormLabel>
               <InfoHint>
-                <p>静默期间消息暂存，时段结束后合并一条补发（新加坡时间，可跨午夜）</p>
+                <p>静默期间消息暂存，时段结束后合并一条补发（按设置时区，可跨午夜）</p>
                 <p>静默会延迟告警，重要告警请谨慎开启</p>
               </InfoHint>
             </div>

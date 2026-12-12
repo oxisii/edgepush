@@ -4,7 +4,8 @@ import { followings, followingItems } from "@/lib/db/schema/followings"
 import { channels } from "@/lib/db/schema/channels"
 import { incidents, monitors } from "@/lib/db/schema/monitors"
 import { sendToChannels, type PushDb } from "@/lib/push"
-import { isWeeklyTimeDue, isValidHHMM, parseHHMM, sgtDateKey } from "@/lib/channels/events"
+import { isWeeklyTimeDue, isValidHHMM, parseHHMM, zoneDateKey } from "@/lib/channels/events"
+import { addLocalDaysUtc, getTimezone, zoneParts } from "@/lib/timezone"
 
 export const WEEKLY_REPORT_ENABLED_KEY = "weekly_report_enabled"
 export const WEEKLY_REPORT_WEEKDAY_KEY = "weekly_report_weekday"
@@ -167,14 +168,16 @@ export async function collectWeeklyStats(
   }
 }
 
-function sgtRangeLabel(now: Date): string {
-  const shifted = new Date(now.getTime() + 8 * 60 * 60_000)
-  const end = shifted.toISOString().slice(5, 10).replace("-", "/")
-  const start = new Date(shifted.getTime() - 7 * 86_400_000).toISOString().slice(5, 10).replace("-", "/")
-  return `${start} ~ ${end}`
+function zoneRangeLabel(timeZone: string, now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const end = zoneParts(timeZone, now)
+  const startInstant = addLocalDaysUtc(timeZone, now, -7)
+  const start = startInstant ? zoneParts(timeZone, startInstant) : end
+  return `${pad(start.month)}/${pad(start.day)} ~ ${pad(end.month)}/${pad(end.day)}`
 }
 
 export function buildWeeklyReportMessage(
+  timeZone: string,
   stats: WeeklyStats,
   now: Date,
 ): Record<string, any> | null {
@@ -205,7 +208,7 @@ export function buildWeeklyReportMessage(
   }
   if (stats.heartbeatTimeouts > 0) lines.push(`心跳超时 ${stats.heartbeatTimeouts} 次`)
 
-  const title = `【每周报告】${sgtRangeLabel(now)}`
+  const title = `【每周报告】${zoneRangeLabel(timeZone, now)}`
   const body = lines.join("\n")
   return {
     event: "weekly_report",
@@ -231,7 +234,8 @@ export async function runWeeklyReportTask(
   if (config.channelIds.length === 0) return { sent: false, reason: "no_channels" }
   if (!isValidHHMM(config.time)) return { sent: false, reason: "not_due" }
   const lastDate = await getWeeklyReportLastDate(db)
-  if (!isWeeklyTimeDue(now, config.weekday, config.time, lastDate)) {
+  const timeZone = await getTimezone(db)
+  if (!isWeeklyTimeDue(timeZone, now, config.weekday, config.time, lastDate)) {
     return { sent: false, reason: "not_due" }
   }
   const channelRows = await db.query.channels.findMany({
@@ -240,7 +244,7 @@ export async function runWeeklyReportTask(
   if (channelRows.length === 0) return { sent: false, reason: "no_channels" }
   const userId = channelRows[0].userId
   const stats = await collectWeeklyStats(db, userId, now)
-  const message = buildWeeklyReportMessage(stats, now)
+  const message = buildWeeklyReportMessage(timeZone, stats, now)
   if (message) {
     const result = await sendToChannels(
       db,
@@ -253,6 +257,6 @@ export async function runWeeklyReportTask(
       console.warn("[weekly-report] send failed", result.message)
     }
   }
-  await writeSetting(db, WEEKLY_REPORT_LAST_DATE_KEY, sgtDateKey(now))
+  await writeSetting(db, WEEKLY_REPORT_LAST_DATE_KEY, zoneDateKey(timeZone, now))
   return { sent: true, reason: "ok" }
 }

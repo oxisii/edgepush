@@ -10,10 +10,13 @@ import {
   parseHHMM,
   parseSubscribedEvents,
   resolveChannelSendDecision,
-  sgtDateKey,
-  sgtDayOfWeek,
-  sgtMinutesOfDay,
+  zoneDateKey,
+  zoneDayOfWeek,
+  zoneMinutesOfDay,
 } from "@/lib/channels/events"
+
+const SG = "Asia/Singapore"
+const NY = "America/New_York"
 
 const ALL_EVENTS = [...CHANNEL_EVENT_TYPES]
 
@@ -58,38 +61,52 @@ describe("事件订阅过滤", () => {
   })
 })
 
-describe("静默时段（新加坡时间，可跨午夜）", () => {
+describe("静默时段（按设置时区，可跨午夜）", () => {
   const sgtHalfPastMidnight = new Date("2026-12-11T16:30:00.000Z")
   const sgtNoon = new Date("2026-12-12T04:00:00.000Z")
   const sgtTenPm = new Date("2026-12-12T14:00:00.000Z")
 
-  it("新加坡时间换算", () => {
-    expect(sgtMinutesOfDay(sgtHalfPastMidnight)).toBe(30)
-    expect(sgtMinutesOfDay(sgtNoon)).toBe(12 * 60)
-    expect(sgtDateKey(sgtHalfPastMidnight)).toBe("2026-12-12")
-    expect(sgtDayOfWeek(new Date("2026-12-13T16:00:00.000Z"))).toBe(1)
+  it("时区换算：默认新加坡与原行为逐位一致", () => {
+    expect(zoneMinutesOfDay(SG, sgtHalfPastMidnight)).toBe(30)
+    expect(zoneMinutesOfDay(SG, sgtNoon)).toBe(12 * 60)
+    expect(zoneDateKey(SG, sgtHalfPastMidnight)).toBe("2026-12-12")
+    expect(zoneDayOfWeek(SG, new Date("2026-12-13T16:00:00.000Z"))).toBe(1)
+  })
+
+  it("切换时区后同一时刻的本地日期与星期随之变化", () => {
+    expect(zoneMinutesOfDay(NY, sgtHalfPastMidnight)).toBe(11 * 60 + 30)
+    expect(zoneDateKey(NY, sgtHalfPastMidnight)).toBe("2026-12-11")
+    expect(zoneDayOfWeek(NY, new Date("2026-12-13T16:00:00.000Z"))).toBe(0)
   })
 
   it("未开启静默恒为 false", () => {
-    expect(isInSilentPeriod(sgtNoon, { silentEnabled: false, silentStart: "00:00", silentEnd: "23:59" })).toBe(false)
+    expect(isInSilentPeriod(SG, sgtNoon, { silentEnabled: false, silentStart: "00:00", silentEnd: "23:59" })).toBe(false)
   })
 
   it("不跨午夜的时段", () => {
     const cfg = { silentEnabled: true, silentStart: "09:00", silentEnd: "18:00" }
-    expect(isInSilentPeriod(new Date("2026-12-12T01:00:00.000Z"), cfg)).toBe(true)
-    expect(isInSilentPeriod(new Date("2026-12-12T10:30:00.000Z"), cfg)).toBe(false)
+    expect(isInSilentPeriod(SG, new Date("2026-12-12T01:00:00.000Z"), cfg)).toBe(true)
+    expect(isInSilentPeriod(SG, new Date("2026-12-12T10:30:00.000Z"), cfg)).toBe(false)
   })
 
   it("跨午夜时段（22:00–08:00）", () => {
     const cfg = { silentEnabled: true, silentStart: "22:00", silentEnd: "08:00" }
-    expect(isInSilentPeriod(sgtTenPm, cfg)).toBe(true)
-    expect(isInSilentPeriod(sgtHalfPastMidnight, cfg)).toBe(true)
-    expect(isInSilentPeriod(sgtNoon, cfg)).toBe(false)
-    expect(isInSilentPeriod(new Date("2026-12-12T00:00:00.000Z"), cfg)).toBe(false)
+    expect(isInSilentPeriod(SG, sgtTenPm, cfg)).toBe(true)
+    expect(isInSilentPeriod(SG, sgtHalfPastMidnight, cfg)).toBe(true)
+    expect(isInSilentPeriod(SG, sgtNoon, cfg)).toBe(false)
+    expect(isInSilentPeriod(SG, new Date("2026-12-12T00:00:00.000Z"), cfg)).toBe(false)
+  })
+
+  it("切换到纽约后同一时刻跨午夜判定按纽约墙钟解释", () => {
+    const cfg = { silentEnabled: true, silentStart: "22:00", silentEnd: "08:00" }
+    expect(isInSilentPeriod(NY, new Date("2026-12-12T03:00:00.000Z"), cfg)).toBe(true)
+    expect(isInSilentPeriod(NY, new Date("2026-12-12T12:00:00.000Z"), cfg)).toBe(true)
+    expect(isInSilentPeriod(NY, new Date("2026-12-12T13:00:00.000Z"), cfg)).toBe(false)
+    expect(isInSilentPeriod(SG, new Date("2026-12-12T12:00:00.000Z"), cfg)).toBe(false)
   })
 
   it("起止相同视为全天不静默", () => {
-    expect(isInSilentPeriod(sgtNoon, { silentEnabled: true, silentStart: "08:00", silentEnd: "08:00" })).toBe(false)
+    expect(isInSilentPeriod(SG, sgtNoon, { silentEnabled: true, silentStart: "08:00", silentEnd: "08:00" })).toBe(false)
   })
 
   it("非法时间回落默认段", () => {
@@ -111,35 +128,52 @@ describe("发送过滤决策", () => {
 
   it("未订阅跳过、静默暂存、正常发送", () => {
     expect(
-      resolveChannelSendDecision({ ...silentConfig, silentEnabled: false, subscribedEvents: '["mcp_push"]' }, "monitor_down", night),
+      resolveChannelSendDecision(SG, { ...silentConfig, silentEnabled: false, subscribedEvents: '["mcp_push"]' }, "monitor_down", night),
     ).toBe("skip")
-    expect(resolveChannelSendDecision(silentConfig, "monitor_down", night)).toBe("hold")
-    expect(resolveChannelSendDecision({ ...silentConfig, silentEnabled: false }, "monitor_down", night)).toBe("send")
+    expect(resolveChannelSendDecision(SG, silentConfig, "monitor_down", night)).toBe("hold")
+    expect(resolveChannelSendDecision(SG, { ...silentConfig, silentEnabled: false }, "monitor_down", night)).toBe("send")
   })
 
   it("通道测试永远放行，不受订阅与静默限制", () => {
     expect(
-      resolveChannelSendDecision({ ...silentConfig, subscribedEvents: "[]" }, "monitor_down", night, { test: true }),
+      resolveChannelSendDecision(SG, { ...silentConfig, subscribedEvents: "[]" }, "monitor_down", night, { test: true }),
     ).toBe("send")
   })
 })
 
-describe("到点判定（新加坡时间）", () => {
+describe("到点判定（按设置时区）", () => {
   const beforeNine = new Date("2026-12-12T00:59:00.000Z")
   const atNine = new Date("2026-12-12T01:00:00.000Z")
   const nextDay = new Date("2026-12-13T01:00:00.000Z")
 
-  it("每日到点：到点即到期，当天跑过不再到期", () => {
-    expect(isDailyTimeDue(beforeNine, "09:00", null)).toBe(false)
-    expect(isDailyTimeDue(atNine, "09:00", null)).toBe(true)
-    expect(isDailyTimeDue(atNine, "09:00", "2026-12-12")).toBe(false)
-    expect(isDailyTimeDue(nextDay, "09:00", "2026-12-12")).toBe(true)
+  it("每日到点：默认新加坡与原行为一致，到点即到期，当天跑过不再到期", () => {
+    expect(isDailyTimeDue(SG, beforeNine, "09:00", null)).toBe(false)
+    expect(isDailyTimeDue(SG, atNine, "09:00", null)).toBe(true)
+    expect(isDailyTimeDue(SG, atNine, "09:00", "2026-12-12")).toBe(false)
+    expect(isDailyTimeDue(SG, nextDay, "09:00", "2026-12-12")).toBe(true)
   })
 
-  it("每周到点：星期不匹配不到期", () => {
-    expect(isWeeklyTimeDue(atNine, 6, "09:00", null)).toBe(true)
-    expect(isWeeklyTimeDue(atNine, 1, "09:00", null)).toBe(false)
-    expect(isWeeklyTimeDue(atNine, 6, "09:00", "2026-12-12")).toBe(false)
+  it("切换到纽约后 09:00 按 UTC-5 换算触发", () => {
+    expect(isDailyTimeDue(NY, new Date("2026-12-12T13:59:00.000Z"), "09:00", null)).toBe(false)
+    expect(isDailyTimeDue(NY, new Date("2026-12-12T14:00:00.000Z"), "09:00", null)).toBe(true)
+    expect(isDailyTimeDue(NY, new Date("2026-12-12T14:00:00.000Z"), "09:00", "2026-12-12")).toBe(false)
+    expect(isDailyTimeDue(NY, new Date("2026-12-13T14:00:00.000Z"), "09:00", "2026-12-12")).toBe(true)
+  })
+
+  it("同一时刻两时区判定可不同，跨日界时刻按各自墙钟解释", () => {
+    const at = new Date("2026-12-12T13:30:00.000Z")
+    expect(isDailyTimeDue(SG, at, "09:00", null)).toBe(true)
+    expect(isDailyTimeDue(NY, at, "09:00", null)).toBe(false)
+  })
+
+  it("每周到点：星期不匹配不到期，星期按设置时区判定", () => {
+    expect(isWeeklyTimeDue(SG, atNine, 6, "09:00", null)).toBe(true)
+    expect(isWeeklyTimeDue(SG, atNine, 1, "09:00", null)).toBe(false)
+    expect(isWeeklyTimeDue(SG, atNine, 6, "09:00", "2026-12-12")).toBe(false)
+    const fridayNightNy = new Date("2026-12-12T02:00:00.000Z")
+    expect(isWeeklyTimeDue(NY, fridayNightNy, 6, "09:00", null)).toBe(false)
+    expect(isWeeklyTimeDue(NY, fridayNightNy, 5, "09:00", null)).toBe(true)
+    expect(isWeeklyTimeDue(SG, fridayNightNy, 6, "09:00", null)).toBe(true)
   })
 
   it("覆盖全部事件类型", () => {

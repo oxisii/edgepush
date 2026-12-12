@@ -16,6 +16,7 @@ import { recordPushHistory, type PushSourceMeta } from "@/lib/push-history"
 import { generateId } from "@/lib/utils"
 import { drainAndProcessInbox } from "@/lib/commands/inbox"
 import { stashIfMuted } from "@/lib/commands/reply"
+import { getTimezone } from "@/lib/timezone"
 
 export type PushDb = DrizzleD1Database<typeof schema>
 export type { PushSourceMeta }
@@ -165,12 +166,14 @@ export async function sendToChannels(
       : channelEventFromPayload(source, messageObj))
   const isTest = source?.type === "channel_test"
   const now = new Date()
+  const timeZone = await getTimezone(db)
 
   const attempted: Array<{ channel: ChannelRow; index: number }> = []
   const details: ChannelPushDetail[] = []
 
   for (const [index, channel] of channelList.entries()) {
     const decision = resolveChannelSendDecision(
+      timeZone,
       {
         subscribedEvents: channel.subscribedEvents,
         silentEnabled: channel.silentEnabled,

@@ -10,7 +10,7 @@ import {
 } from "@/lib/channel-badge-fit"
 import { cn } from "@/lib/utils"
 
-export interface ChannelBadgeItem {
+interface ChannelBadgeItem {
   id: string
   name: string
 }

@@ -10,7 +10,7 @@ import { pushToEndpointId } from "@/lib/push"
 
 const BODY_ALIASES = ["body", "content", "desp", "text", "msg", "message"] as const
 
-export function buildOpushPayload(
+function buildOpushPayload(
   params: URLSearchParams,
   extra?: Record<string, any>,
 ): Record<string, any> {
@@ -50,7 +50,7 @@ export function buildOpushPayload(
   return payload
 }
 
-export async function readPostPayload(request: Request): Promise<Record<string, any>> {
+async function readPostPayload(request: Request): Promise<Record<string, any>> {
   const contentType = request.headers.get("content-type") || ""
   if (contentType.includes("application/json")) {
     try {

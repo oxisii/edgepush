@@ -37,8 +37,8 @@ export async function consumeRateLimit(
 export const LOGIN_RATE_LIMIT: RateLimitRule = { max: 10, windowMs: 5 * 60_000 }
 export const LOGIN_IP_RATE_LIMIT: RateLimitRule = { max: 30, windowMs: 5 * 60_000 }
 export const MCP_RATE_LIMIT: RateLimitRule = { max: 120, windowMs: 60_000 }
-export const HEARTBEAT_RATE_LIMIT: RateLimitRule = { max: 30, windowMs: 5 * 60_000 }
-export const PUSH_ENTRY_RATE_LIMIT: RateLimitRule = { max: 120, windowMs: 60_000 }
+const HEARTBEAT_RATE_LIMIT: RateLimitRule = { max: 30, windowMs: 5 * 60_000 }
+const PUSH_ENTRY_RATE_LIMIT: RateLimitRule = { max: 120, windowMs: 60_000 }
 
 export async function allowPushEntry(db: PushDb, endpointId: string, now = Date.now()): Promise<boolean> {
   return consumeRateLimit(db, `rl:push:${endpointId}`, PUSH_ENTRY_RATE_LIMIT, now)

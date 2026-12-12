@@ -6,7 +6,7 @@ export const AI_COMMAND_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fas
 export const AI_MODEL_KEY = "ai_command_model"
 export const MAX_AI_MODEL_NAME = 80
 
-export interface AiModelPreset {
+interface AiModelPreset {
   value: string
   label: string
 }
@@ -24,7 +24,7 @@ export function isValidAiModelName(value: string): boolean {
   return /^[@a-zA-Z0-9][a-zA-Z0-9@/._:\-]*$/.test(name)
 }
 
-export function normalizeAiModelName(value: string | null | undefined): string {
+function normalizeAiModelName(value: string | null | undefined): string {
   const name = String(value ?? "").trim()
   return isValidAiModelName(name) ? name : AI_COMMAND_DEFAULT_MODEL
 }

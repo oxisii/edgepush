@@ -137,7 +137,7 @@ interface NormalizeOptions {
   fallback: boolean
 }
 
-export function normalizeMessageForTemplate(
+function normalizeMessageForTemplate(
   message: Record<string, any>,
   template: MessageTemplate,
   options: NormalizeOptions,

@@ -13,6 +13,7 @@ import { stripPlatformSuffix } from "@/lib/following/name"
 import { filterFollowingsByName } from "@/lib/following/search"
 import type { FollowingWithChannels } from "@/lib/db/schema/followings"
 import { FollowingTable } from "./following-table"
+import { EmptyPanel } from "@/components/shell/empty-screen"
 import {
   FollowingFormDialog,
   type ChannelOption,
@@ -126,16 +127,14 @@ export function FollowingManager({
               >
                 测试连接
               </ToolbarSecondaryButton>
-              <ToolbarButton onClick={() => setDialog({ kind: "create" })}>新建追踪</ToolbarButton>
+              <ToolbarButton onClick={() => setDialog({ kind: "create" })}>新建</ToolbarButton>
             </div>
           </div>
         }
       />
 
       {list.length === 0 ? (
-        <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
-          还没有追踪，点击右上角新建一个
-        </div>
+        <EmptyPanel text="还没有追踪，点击右上角新建一个" />
       ) : (
         <FollowingTable
           list={filteredList}

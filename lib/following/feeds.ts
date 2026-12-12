@@ -251,14 +251,14 @@ export function discoverFeedUrl(html: string, pageUrl: string): string | null {
 
 // ---------- 拉取 ----------
 
-export interface FetchFeedOptions {
+interface FetchFeedOptions {
   etag?: string | null
   lastModified?: string | null
 }
 
 
 
-export interface FetchFeedResult {
+interface FetchFeedResult {
   /** 200 = 有内容；304 = 未变更（条件请求生效） */
   notModified: boolean
   etag: string | null

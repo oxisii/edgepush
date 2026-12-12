@@ -2,7 +2,7 @@ import { eq, like } from "drizzle-orm"
 import { appSettings } from "@/lib/db/schema/push-history"
 import type { PushDb } from "@/lib/push"
 
-export const CRON_INTERVAL_MINUTES_ENV = "CRON_INTERVAL_MINUTES"
+const CRON_INTERVAL_MINUTES_ENV = "CRON_INTERVAL_MINUTES"
 export const DEFAULT_CRON_INTERVAL_MINUTES = 5
 export const ALLOWED_CRON_INTERVALS = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60]
 
@@ -46,18 +46,15 @@ export const SCHEDULED_TASK_KEYS = SCHEDULED_TASKS.map((t) => t.key) as Schedule
 export const DEFAULT_TASK_INTERVAL_MINUTES = 5
 export const MAX_TASK_INTERVAL_MINUTES = 43200
 
-export const WEIXIN_POLL_INTERVAL_MINUTES = 5
-export const WEIXIN_POLL_TASK_KEY: ScheduledTaskKey = "weixin_poll"
-export const CMCC_POLL_INTERVAL_MINUTES = 5
-export const CMCC_POLL_TASK_KEY: ScheduledTaskKey = "cmcc_poll"
-export const QQ_POLL_INTERVAL_MINUTES = 5
-export const QQ_POLL_TASK_KEY: ScheduledTaskKey = "qq_poll"
+const WEIXIN_POLL_INTERVAL_MINUTES = 5
+const CMCC_POLL_INTERVAL_MINUTES = 5
+const QQ_POLL_INTERVAL_MINUTES = 5
 
 export function taskIntervalSettingKey(task: string): string {
   return `task_interval_min.${task}`
 }
 
-export function taskLastRunSettingKey(task: string): string {
+function taskLastRunSettingKey(task: string): string {
   return `task_last_run.${task}`
 }
 

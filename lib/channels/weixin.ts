@@ -70,10 +70,10 @@ export class WeixinChannel extends BaseChannel {
       return pushSuccessResponse({ messageId: result.messageId })
     } catch (error) {
       if (error instanceof Error && error.message === "weixin_context_missing") {
-        throw new Error("会话尚未就绪。请让收件人先给这个微信发一条消息，然后点击「刷新会话」，或等待最多 5 分钟。")
+        throw new Error("会话尚未就绪。请让收件人先给这个微信发一条消息，然后点击「刷新会话」，或等待最多 5 分钟")
       }
       if (error instanceof WeixinSendError && error.upstreamRet === -2) {
-        throw new Error("微信会话已失效。请让收件人再发一条消息，然后点击「刷新会话」。")
+        throw new Error("微信会话已失效。请让收件人再发一条消息，然后点击「刷新会话」")
       }
       if (error instanceof Error) {
         throw new Error(`个人微信推送失败: ${error.message}`)

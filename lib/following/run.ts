@@ -36,7 +36,7 @@ export interface CheckResult {
   error: string | null
 }
 
-export type FollowingDeliveryMode = "mute" | "immediate"
+type FollowingDeliveryMode = "mute" | "immediate"
 
 export function followingDeliveryMode(
   following: Pick<Following, "notify">,

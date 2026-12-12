@@ -9,12 +9,12 @@ import { addLocalDaysUtc, getTimezone, zoneParts, zonedDateTimeToUtc } from "@/l
 import { WEEKLY_SOURCE_LABELS } from "@/lib/weekly-report"
 import { flushChannelHolds } from "@/lib/hold-queue"
 
-export const DAILY_REPORT_ENABLED_KEY = "daily_report_enabled"
-export const DAILY_REPORT_TIME_KEY = "daily_report_time"
-export const DAILY_REPORT_CHANNELS_KEY = "daily_report_channels"
-export const DAILY_REPORT_LAST_DATE_KEY = "daily_report_last_date"
+const DAILY_REPORT_ENABLED_KEY = "daily_report_enabled"
+const DAILY_REPORT_TIME_KEY = "daily_report_time"
+const DAILY_REPORT_CHANNELS_KEY = "daily_report_channels"
+const DAILY_REPORT_LAST_DATE_KEY = "daily_report_last_date"
 
-export const DEFAULT_DAILY_REPORT: {
+const DEFAULT_DAILY_REPORT: {
   enabled: boolean
   time: string
   channelIds: string[]
@@ -234,7 +234,7 @@ export function buildDailyReportMessage(
   }
 }
 
-export interface DailyReportTaskResult {
+interface DailyReportTaskResult {
   sent: boolean
   reason: "disabled" | "no_channels" | "not_due" | "ok"
 }

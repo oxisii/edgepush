@@ -18,7 +18,7 @@ import { MoreHorizontal } from "lucide-react"
 import { formatDate } from "@/lib/utils"
 import type { McpKeyItem } from "./mcp-keys-manager"
 
-const TIER_LABELS: Record<string, string> = {
+export const TIER_LABELS: Record<string, string> = {
   full: "全部（full）",
   push: "推送（push）",
 }

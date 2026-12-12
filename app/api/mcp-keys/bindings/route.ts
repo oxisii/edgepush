@@ -3,8 +3,6 @@ import { eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { requireUser } from "@/lib/api-auth"
 import { channels } from "@/lib/db/schema/channels"
-import { channelKeyBindings } from "@/lib/db/schema/channel-key-bindings"
-import { mcpKeys } from "@/lib/db/schema/mcp-keys"
 
 export async function GET() {
   const userId = await requireUser()

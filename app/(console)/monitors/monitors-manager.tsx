@@ -40,6 +40,7 @@ import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
 import { formatDate } from "@/lib/utils"
 import type { Monitor } from "@/lib/db/schema/monitors"
+import { EmptyPanel } from "@/components/shell/empty-screen"
 
 const TYPE_LABELS: Record<string, string> = {
   http: "网站",
@@ -203,15 +204,13 @@ export function MonitorsManager({
                 公开状态页
               </a>
             </ToolbarSecondaryButton>
-            <ToolbarButton onClick={openCreate}>新建监控</ToolbarButton>
+            <ToolbarButton onClick={openCreate}>新建</ToolbarButton>
           </>
         }
       />
 
       {list.length === 0 ? (
-        <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
-          还没有监控，点击右上角新建一个
-        </div>
+        <EmptyPanel text="还没有监控，点击右上角新建一个" />
       ) : (
         <TablePanel minWidthClass="lg:min-w-[920px]" tableClassName="table-fixed">
           <TableHeader>

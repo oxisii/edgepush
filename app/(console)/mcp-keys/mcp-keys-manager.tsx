@@ -184,7 +184,7 @@ export function McpKeysManager({
       <PageToolbar
         actions={
           <ToolbarButton onClick={openCreate}>
-            创建密钥
+            新建
           </ToolbarButton>
         }
       />

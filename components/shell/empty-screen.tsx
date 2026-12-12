@@ -33,3 +33,16 @@ export function EmptyScreen({
     </div>
   );
 }
+
+export function EmptyPanel({ text, className }: { text: string; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground",
+        className,
+      )}
+    >
+      {text}
+    </div>
+  );
+}

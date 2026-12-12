@@ -90,7 +90,7 @@ export const {
             })
         ],
         callbacks: {
-            async signIn({ user, account, profile }) {
+            async signIn({ account, profile }) {
                 if (account?.provider === "github") {
                     const db = getDb()
                     const binding = await findGithubBinding(db)

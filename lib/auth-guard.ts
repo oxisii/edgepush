@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db"
 import { users } from "@/lib/db/schema"
 import { ensureSessionRecord, sessionRecordId } from "@/lib/session-store"
 
-export function clientIp(h: Headers): string | null {
+function clientIp(h: Headers): string | null {
   const forwarded = h.get("x-forwarded-for")
   if (forwarded) return forwarded.split(",")[0].trim()
   return h.get("cf-connecting-ip") ?? h.get("x-real-ip") ?? null

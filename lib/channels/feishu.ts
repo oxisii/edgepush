@@ -1,7 +1,7 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
-import { requireWebhook } from "./shared"
+import { postChannelJson, requireWebhook } from "./shared"
 import { generateBotSign } from "./sign"
-import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
+import { validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface FeishuMessage {
   msg_type: "text" | "post"
@@ -97,18 +97,10 @@ export class FeishuChannel extends BaseChannel {
 
     validateOutboundPlatformUrl("feishu", webhook)
 
-    const response = await outboundFetch(webhook, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(message),
+    const response = await postChannelJson(webhook, message, async (res) => {
+      const data = await res.json() as { code: number, msg: string }
+      return `飞书消息推送失败: ${data.msg}`
     })
-
-    if (!response.ok) {
-      const data = await response.json() as { code: number, msg: string }
-      throw new Error(`飞书消息推送失败: ${data.msg}`)
-    }
 
     return response
   }

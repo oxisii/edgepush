@@ -63,7 +63,7 @@ export async function timingSafeEqual(a: string, b: string): Promise<boolean> {
 
 export const verifyMcpKeyConstantTime = verifyMcpKey
 
-export interface ChannelKeyBindingInfo {
+interface ChannelKeyBindingInfo {
   binding: typeof channelKeyBindings.$inferSelect
   key: McpKey
 }
@@ -98,15 +98,7 @@ export async function createChannelKeyBinding(
     })
 }
 
-export async function deleteChannelKeyBinding(db: PushDb, id: string): Promise<void> {
-  await db.delete(channelKeyBindings).where(eq(channelKeyBindings.id, id))
-}
-
-export async function deleteBindingsByMcpKey(db: PushDb, mcpKeyId: string): Promise<void> {
-  await db.delete(channelKeyBindings).where(eq(channelKeyBindings.mcpKeyId, mcpKeyId))
-}
-
-export type BindRequest =
+type BindRequest =
   | { kind: "start" }
   | { kind: "key"; key: string }
   | null

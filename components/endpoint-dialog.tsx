@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -156,9 +155,6 @@ export function EndpointDialog({
           <DialogTitle>
             {mode === "edit" ? "推送接口设置" : "新建推送接口"}
           </DialogTitle>
-          <DialogDescription>
-            {mode === "edit" ? "名称、通知渠道、消息模版等配置都在这里" : "添加一个新的推送接口"}
-          </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4 px-1">

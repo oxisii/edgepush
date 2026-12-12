@@ -11,7 +11,7 @@ export const COMMAND_NAMES = [
 export type CommandName = (typeof COMMAND_NAMES)[number]
 
 export const COMMAND_SCOPES = ["global", "channel"] as const
-export type CommandScope = (typeof COMMAND_SCOPES)[number]
+type CommandScope = (typeof COMMAND_SCOPES)[number]
 
 export interface ParsedCommand {
   name: CommandName

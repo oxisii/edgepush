@@ -183,6 +183,13 @@
       "when": 1797093756708,
       "tag": "0025_fancy_gabe_jones",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797098992955,
+      "tag": "0026_drop_rsshub_settings",
+      "breakpoints": true
     }
   ]
 }

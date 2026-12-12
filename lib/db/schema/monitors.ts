@@ -4,9 +4,9 @@ import { text, integer, index, sqliteTable } from "drizzle-orm/sqlite-core"
 export const MONITOR_TYPES = ["http", "tcp", "dns", "api"] as const
 export type MonitorType = (typeof MONITOR_TYPES)[number]
 
-export const MONITOR_STATUSES = ["unknown", "pending", "up", "down"] as const
+const MONITOR_STATUSES = ["unknown", "pending", "up", "down"] as const
 
-export const CHECK_KINDS = ["check", "recheck"] as const
+const CHECK_KINDS = ["check", "recheck"] as const
 
 export const monitors = sqliteTable("monitors", {
   id: text("id").primaryKey(),

@@ -13,5 +13,3 @@ export const channelKeyBindings = sqliteTable("channel_key_bindings", {
   channelSenderUidx: unique("channel_key_bindings_channel_sender_uidx").on(t.channelId, t.senderId),
   mcpKeyIdx: index("channel_key_bindings_mcp_key_idx").on(t.mcpKeyId),
 }))
-
-export type ChannelKeyBinding = typeof channelKeyBindings.$inferSelect

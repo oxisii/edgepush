@@ -1,44 +1,19 @@
 import { Endpoint, NewEndpoint } from "@/lib/db/schema/endpoints"
 import { generateExampleBody } from "../generator"
+import { createResource, deleteResource, updateResource } from "@/lib/services/crud"
 
 const API_URL = "/api/endpoints"
 
 export async function createEndpoint(data: NewEndpoint) {
-  const res = await fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  })
-
-  if (!res.ok) {
-    throw new Error("创建失败")
-  }
-
-  return res.json() as Promise<Endpoint>
+  return createResource<Endpoint>(API_URL, data)
 }
 
 export async function updateEndpoint(id: string, data: Partial<NewEndpoint>) {
-  const res = await fetch(`${API_URL}/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  })
-
-  if (!res.ok) {
-    throw new Error("更新失败")
-  }
-
-  return res.json() as Promise<Endpoint>
+  return updateResource<Endpoint>(`${API_URL}/${id}`, data)
 }
 
 export async function deleteEndpoint(id: string) {
-  const res = await fetch(`${API_URL}/${id}`, {
-    method: "DELETE",
-  })
-
-  if (!res.ok) {
-    throw new Error("删除失败")
-  }
+  await deleteResource(`${API_URL}/${id}`)
 }
 
 export async function testEndpoint(id: string, rule: string) {
@@ -64,4 +39,4 @@ export async function getEndpoints() {
     throw new Error(error.error || '获取推送接口失败')
   }
   return response.json()
-}   
+}

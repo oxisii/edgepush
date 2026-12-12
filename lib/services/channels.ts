@@ -1,43 +1,18 @@
 import { Channel, ChannelFormData } from "@/lib/db/schema/channels"
+import { createResource, deleteResource, updateResource } from "@/lib/services/crud"
 
 const API_URL = "/api/channels"
 
 export async function createChannel(data: ChannelFormData) {
-  const res = await fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  })
-
-  if (!res.ok) {
-    throw new Error("创建失败")
-  }
-
-  return res.json() as Promise<Channel>
+  return createResource<Channel>(API_URL, data)
 }
 
 export async function updateChannel(id: string, data: Partial<ChannelFormData>) {
-  const res = await fetch(`${API_URL}/${id}`, {
-    method: "PATCH", 
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  })
-
-  if (!res.ok) {
-    throw new Error("更新失败")
-  }
-
-  return res.json() as Promise<Channel>
+  return updateResource<Channel>(`${API_URL}/${id}`, data)
 }
 
 export async function deleteChannel(id: string) {
-  const res = await fetch(`${API_URL}/${id}`, {
-    method: "DELETE",
-  })
-
-  if (!res.ok) {
-    throw new Error("删除失败")
-  }
+  await deleteResource(`${API_URL}/${id}`)
 }
 
 export async function testChannel(id: string) {
@@ -55,4 +30,4 @@ export async function testChannel(id: string) {
   }
 
   return data
-} 
+}

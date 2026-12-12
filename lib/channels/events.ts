@@ -137,7 +137,7 @@ export function channelEventFromPayload(
   }
 }
 
-export interface ChannelEventConfig {
+interface ChannelEventConfig {
   subscribedEvents: string | null
   silentEnabled: boolean
   silentStart: string | null
@@ -187,7 +187,7 @@ export function isInSilentPeriod(
   return isInDailyWindow(minutesOfDayInZone(timeZone, now), start, end)
 }
 
-export type ChannelSendDecision = "send" | "skip" | "hold"
+type ChannelSendDecision = "send" | "skip" | "hold"
 
 export function resolveChannelSendDecision(
   timeZone: string,

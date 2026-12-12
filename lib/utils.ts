@@ -103,6 +103,13 @@ export function errorText(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
+export function matchesKeywords(searchQuery: string, fields: (string | undefined | null)[]): boolean {
+  if (!searchQuery.trim()) return true
+  const searchContent = fields.join(" ").toLowerCase()
+  const keywords = searchQuery.toLowerCase().split(/\s+/)
+  return keywords.every((keyword) => searchContent.includes(keyword))
+}
+
 const urlFriendlyAlphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 export const generateId = customAlphabet(urlFriendlyAlphabet, 16)
 

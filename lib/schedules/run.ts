@@ -14,7 +14,7 @@ function iso(date: Date) {
   return date.toISOString()
 }
 
-function backoffDelayMs(attempts: number, now: number): number {
+function backoffDelayMs(attempts: number): number {
   const base = Math.min(RETRY_BASE_MS * 2 ** Math.max(0, attempts - 1), RETRY_MAX_MS)
   return base + Math.floor(Math.random() * RETRY_JITTER_MS)
 }
@@ -119,7 +119,7 @@ async function processClaimedJob(
     .update(scheduledPushes)
     .set({
       status: "pending",
-      fireAt: iso(new Date(now.getTime() + backoffDelayMs(job.attempts, now.getTime()))),
+      fireAt: iso(new Date(now.getTime() + backoffDelayMs(job.attempts))),
       updatedAt: iso(now),
     })
     .where(eq(scheduledPushes.id, job.id))

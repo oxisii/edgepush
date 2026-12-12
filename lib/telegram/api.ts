@@ -3,7 +3,7 @@ import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
 const TELEGRAM_API_BASE = "https://api.telegram.org"
 const TELEGRAM_TEXT_LIMIT = 4000
 
-export interface TelegramApiResponse<T> {
+interface TelegramApiResponse<T> {
   ok: boolean
   result?: T
   description?: string

@@ -6,7 +6,7 @@ import { readRequestBodyLimited, HttpBodyLimitError, WEBHOOK_BODY_LIMIT_BYTES } 
 import { normalizeEvent } from "./events"
 import { verifyBearerToken, verifyGithubSignature, verifySentryToken, verifyStripeSignature } from "./verify"
 
-export interface DispatchResult {
+interface DispatchResult {
   status: number
   body: Record<string, any>
 }

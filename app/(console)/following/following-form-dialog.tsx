@@ -203,8 +203,8 @@ export function FollowingFormDialog({
           <DialogTitle>{editing ? "追踪设置" : "新建追踪"}</DialogTitle>
           <DialogDescription>
             {editing
-              ? "修改名称、源与推送设置；改源后会重新记录现状（只记不推），之后只推新内容。"
-              : "创建时只记录现状不推送，之后有新内容才推送。"}
+              ? "修改名称、源与推送设置；改源后会重新记录现状（只记不推），之后只推新内容"
+              : "创建时只记录现状不推送，之后有新内容才推送"}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 py-2">

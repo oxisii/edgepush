@@ -3,7 +3,7 @@ export const ENDPOINT_STATUS = {
   INACTIVE: "inactive",
 } as const
 
-export type EndpointStatus = typeof ENDPOINT_STATUS[keyof typeof ENDPOINT_STATUS]
+type EndpointStatus = typeof ENDPOINT_STATUS[keyof typeof ENDPOINT_STATUS]
 
 export const STATUS_LABELS: Record<EndpointStatus, string> = {
   [ENDPOINT_STATUS.ACTIVE]: "正常",

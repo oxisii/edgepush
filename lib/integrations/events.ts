@@ -1,6 +1,6 @@
 import type { IntegrationProvider } from "@/lib/db/schema/integrations"
 
-export interface NormalizedEvent {
+interface NormalizedEvent {
   event: string
   title: string
   body: string

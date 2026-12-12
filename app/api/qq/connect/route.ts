@@ -1,7 +1,6 @@
 import { connectQqGateway, isQqConfigured } from "@/lib/qq/gateway"
 import { requireChannelUser } from "@/lib/api-auth"
-import { loadOwnedChannel } from "@/lib/db/queries"
-import { getDb } from "@/lib/db"
+import { loadRequestChannel } from "@/lib/db/queries"
 import { errorText } from "@/lib/utils"
 import { NextResponse } from "next/server"
 
@@ -10,14 +9,7 @@ export async function POST(request: Request) {
     const userId = await requireChannelUser()
     if (userId instanceof NextResponse) return userId
 
-    const body = (await request.json().catch(() => ({}))) as { channelId?: string }
-    const channelId = String(body.channelId || "").trim()
-    if (!channelId) {
-      return NextResponse.json({ ok: false, error: "channel_id_missing" }, { status: 400 })
-    }
-
-    const db = await getDb()
-    const channel = await loadOwnedChannel(db, channelId, userId)
+    const channel = await loadRequestChannel(request, userId, { fromBody: true })
     if (channel instanceof NextResponse) return channel
 
     const appId = String(channel.botToken || "").trim()
@@ -33,7 +25,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const result = await connectQqGateway(channelId, { appId, appSecret })
+    const result = await connectQqGateway(channel.id, { appId, appSecret })
     if (!result.ok) {
       return NextResponse.json(
         { ok: false, error: "connect_failed", message: result.message || "QQ 网关连接失败" },

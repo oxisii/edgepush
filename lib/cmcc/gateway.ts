@@ -1,8 +1,8 @@
-import { getCloudflareContext } from "@opennextjs/cloudflare"
+import { createGatewayClient } from "@/lib/gateway-client"
 
-export const CMCC_GATEWAY_INTERNAL_BASE = "https://cmcc-gateway.internal"
+const CMCC_GATEWAY_INTERNAL_BASE = "https://cmcc-gateway.internal"
 
-export interface CmccPendingSend {
+interface CmccPendingSend {
   id: string
   kind: string
   to: string
@@ -13,7 +13,7 @@ export interface CmccPendingSend {
   updatedAt: number
 }
 
-export interface CmccGatewayStatus {
+interface CmccGatewayStatus {
   ok: boolean
   service?: string
   mode?: string
@@ -45,21 +45,17 @@ export interface CmccGatewayResult {
   }
 }
 
-function getEnv(): CloudflareEnv {
-  const { env } = getCloudflareContext()
-  return env as CloudflareEnv
-}
+const CMCC_API_KEY_HEADER = "X-CMCC-API-Key"
 
-export const CMCC_API_KEY_HEADER = "X-CMCC-API-Key"
-
-export function getCmccGatewayStub(channelId: string, env?: CloudflareEnv): DurableObjectStub {
-  const target = env ?? getEnv()
-  if (!target.CMCC_GATEWAY) {
-    throw new Error("CMCC_GATEWAY Durable Object 绑定不存在，请检查 wrangler.jsonc 中的 durable_objects 配置")
-  }
-  const id = target.CMCC_GATEWAY.idFromName(`cmcc-${channelId}`)
-  return target.CMCC_GATEWAY.get(id)
-}
+const client = createGatewayClient<string>({
+  internalBase: CMCC_GATEWAY_INTERNAL_BASE,
+  bindingName: "CMCC_GATEWAY",
+  prefix: "cmcc",
+  bindingOf: (env) => env.CMCC_GATEWAY,
+  applyAuth: (headers, apiKey) => {
+    headers.set(CMCC_API_KEY_HEADER, apiKey)
+  },
+})
 
 export function isCmccKeyConfigured(apiKey?: string | null): boolean {
   return Boolean(String(apiKey || "").trim())
@@ -72,20 +68,16 @@ export async function fetchCmccGateway(
   init?: RequestInit,
   env?: CloudflareEnv,
 ): Promise<Response> {
-  const stub = getCmccGatewayStub(channelId, env)
-  const headers = new Headers(init?.headers)
-  headers.set(CMCC_API_KEY_HEADER, apiKey)
-  return stub.fetch(`${CMCC_GATEWAY_INTERNAL_BASE}${path}`, { ...init, headers })
+  return client.fetchGateway(channelId, apiKey, path, init, env)
 }
 
 export async function getCmccGatewayStatus(channelId: string, apiKey: string, env?: CloudflareEnv): Promise<CmccGatewayStatus> {
-  const response = await fetchCmccGateway(channelId, apiKey, "/health", undefined, env)
+  const response = await client.fetchGateway(channelId, apiKey, "/health", undefined, env)
   return (await response.json()) as CmccGatewayStatus
 }
 
 export async function connectCmccGateway(channelId: string, apiKey: string, env?: CloudflareEnv): Promise<{ ok: boolean; connected: boolean; authenticated: boolean; message?: string }> {
-  const response = await fetchCmccGateway(channelId, apiKey, "/connect", { method: "POST" }, env)
-  const data = (await response.json()) as { ok?: boolean; connected?: boolean; authenticated?: boolean; message?: string }
+  const data = (await (await client.fetchGateway(channelId, apiKey, "/connect", { method: "POST" }, env)).json()) as { ok?: boolean; connected?: boolean; authenticated?: boolean; message?: string }
   return {
     ok: Boolean(data.ok),
     connected: Boolean(data.connected),
@@ -100,18 +92,7 @@ export async function pushCmccText(
   apiKey: string,
   env?: CloudflareEnv,
 ): Promise<CmccGatewayResult> {
-  const response = await fetchCmccGateway(
-    channelId,
-    apiKey,
-    "/push",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    env,
-  )
-  return (await response.json()) as CmccGatewayResult
+  return (await client.pushJson(channelId, apiKey, "/push", payload, env)) as CmccGatewayResult
 }
 
 export async function pushCmccMedia(
@@ -129,16 +110,5 @@ export async function pushCmccMedia(
   apiKey: string,
   env?: CloudflareEnv,
 ): Promise<CmccGatewayResult> {
-  const response = await fetchCmccGateway(
-    channelId,
-    apiKey,
-    "/api/media/send",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    env,
-  )
-  return (await response.json()) as CmccGatewayResult
+  return (await client.pushJson(channelId, apiKey, "/api/media/send", payload, env)) as CmccGatewayResult
 }

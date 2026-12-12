@@ -1,7 +1,7 @@
 import type { GithubIdentity } from "@/lib/profile-service"
 
 export const GH_BIND_STATE_COOKIE = "onpush_gh_bind_state"
-export const GH_BIND_TTL_SECONDS = 15 * 60
+const GH_BIND_TTL_SECONDS = 15 * 60
 
 export function githubOAuthConfig() {
   const clientId = process.env.AUTH_GITHUB_ID

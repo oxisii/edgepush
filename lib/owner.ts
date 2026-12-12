@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm"
-import { users } from "@/lib/db/schema"
 import { appSettings } from "@/lib/db/schema/push-history"
 import type { PushDb } from "@/lib/push"
 
-export const OWNER_USER_ID_KEY = "owner_user_id"
+const OWNER_USER_ID_KEY = "owner_user_id"
 
 export async function getOwnerUserId(db: PushDb): Promise<string | null> {
   const row = await db.query.appSettings.findFirst({

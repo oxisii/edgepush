@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireChannelUser } from "@/lib/api-auth"
+import { loadRequestChannel } from "@/lib/db/queries"
 import { CHANNEL_TYPES } from "@/lib/channels"
-import { getDb } from "@/lib/db"
-import { loadOwnedChannel } from "@/lib/db/queries"
 import { errorText } from "@/lib/utils"
 import { getTelegramWebhookInfo } from "@/lib/telegram/api"
 import { isValidSecretFormat, requestOrigin, telegramWebhookUrl } from "@/lib/telegram/webhook"
@@ -11,17 +10,11 @@ export async function GET(request: NextRequest) {
   const userId = await requireChannelUser()
   if (userId instanceof NextResponse) return userId
 
-  const channelId = String(request.nextUrl.searchParams.get("channelId") || "").trim()
-  if (!channelId) {
-    return NextResponse.json({ ok: false, error: "channel_id_missing" }, { status: 400 })
-  }
-
-  const db = getDb()
-  const channel = await loadOwnedChannel(db, channelId, userId, CHANNEL_TYPES.TELEGRAM)
+  const channel = await loadRequestChannel(request, userId, { type: CHANNEL_TYPES.TELEGRAM })
   if (channel instanceof NextResponse) return channel
 
   const botToken = String(channel.botToken || "").trim()
-  const expectedUrl = telegramWebhookUrl(requestOrigin(request), channelId)
+  const expectedUrl = telegramWebhookUrl(requestOrigin(request), channel.id)
   const secretSet = isValidSecretFormat(String(channel.secret || "").trim())
   if (!botToken) {
     return NextResponse.json({

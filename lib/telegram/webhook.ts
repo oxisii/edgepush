@@ -46,7 +46,7 @@ export function authorizeTelegramUpdate(
   return verifyWebhookSecret(expected, String(providedSecret ?? ""))
 }
 
-export function telegramWebhookPath(channelId: string): string {
+function telegramWebhookPath(channelId: string): string {
   return `/api/telegram/webhook/${encodeURIComponent(channelId)}`
 }
 
@@ -65,7 +65,7 @@ export function requestOrigin(request: Request): string {
   return trustedOrigin(`${proto}://${host}`)
 }
 
-export interface EnableWebhookResult {
+interface EnableWebhookResult {
   url: string
   secret: string
   commands: TelegramCommandEntry[]

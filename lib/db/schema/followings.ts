@@ -29,7 +29,7 @@ export const RSSHUB_TARGETS = [
 ] as const
 export type RssHubTarget = (typeof RSSHUB_TARGETS)[number]
 
-export const FOLLOWING_STATUSES = ["active", "paused", "invalid"] as const
+const FOLLOWING_STATUSES = ["active", "paused", "invalid"] as const
 export type FollowingStatus = (typeof FOLLOWING_STATUSES)[number]
 
 /** 连续失败 5 次自动暂停 */
@@ -98,10 +98,6 @@ export const followingChannels = sqliteTable("following_channels", {
   followingIdIdx: index("following_channels_following_id_idx").on(table.followingId),
 }))
 
-export const followingsRelations = relations(followings, ({ many }) => ({
-  followingChannels: many(followingChannels),
-}))
-
 export const followingChannelsRelations = relations(followingChannels, ({ one }) => ({
   following: one(followings, {
     fields: [followingChannels.followingId],
@@ -121,7 +117,7 @@ export type FollowingChannelSummary = {
   type: string
 }
 /** 设置面板展示用的最新条目摘要（取自已见记录，标题 + 链接 + 时间） */
-export type FollowingLatestItem = {
+type FollowingLatestItem = {
   title: string | null
   url: string | null
   publishedAt: string | null

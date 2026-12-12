@@ -113,7 +113,7 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
       }
       toast({
         title: "绑定窗口已打开（10 分钟）",
-        description: "窗口期内用手机 QQ 给机器人发一条消息即可完成绑定，发完即断开；到时也会自动断开",
+        description: "窗口期内用手机 QQ 给机器人发一条消息即可完成绑定，到时自动断开",
       })
       await refreshStatus()
     } catch (error) {
@@ -338,7 +338,7 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
             <div className="flex items-center gap-1 text-sm text-muted-foreground">
               <span>扫码加好友，再点「连接」开绑定窗口</span>
               <InfoHint label="加好友说明">
-                加完后点「连接」开 10 分钟绑定窗口，窗口内发任意一句话即登记为默认接收人；二维码只含加好友链接，不含 AppSecret
+                窗口内发任意一句话即登记为默认接收人；二维码只含加好友链接，不含 AppSecret
               </InfoHint>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2">

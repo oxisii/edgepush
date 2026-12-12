@@ -1,8 +1,7 @@
 import QRCode from "qrcode-svg"
 import { fetchQqBotInfo, isQqConfigured } from "@/lib/qq/gateway"
 import { requireChannelUser } from "@/lib/api-auth"
-import { loadOwnedChannel } from "@/lib/db/queries"
-import { getDb } from "@/lib/db"
+import { loadRequestChannel } from "@/lib/db/queries"
 import { errorText } from "@/lib/utils"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -13,13 +12,7 @@ export async function GET(request: NextRequest) {
     const userId = await requireChannelUser()
     if (userId instanceof NextResponse) return userId
 
-    const channelId = String(request.nextUrl.searchParams.get("channelId") || "").trim()
-    if (!channelId) {
-      return NextResponse.json({ ok: false, error: "channel_id_missing" }, { status: 400 })
-    }
-
-    const db = await getDb()
-    const channel = await loadOwnedChannel(db, channelId, userId)
+    const channel = await loadRequestChannel(request, userId)
     if (channel instanceof NextResponse) return channel
 
     const appId = String(channel.botToken || "").trim()
@@ -31,7 +24,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const result = await fetchQqBotInfo(channelId, { appId, appSecret })
+    const result = await fetchQqBotInfo(channel.id, { appId, appSecret })
     if (!result.ok || !result.bot) {
       return NextResponse.json(
         { ok: false, error: "bot_info_failed", message: result.error || "获取机器人信息失败" },

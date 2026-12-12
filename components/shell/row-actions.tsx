@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 
-export type RowAction = {
+type RowAction = {
   label: string
   onSelect: () => void
   danger?: boolean

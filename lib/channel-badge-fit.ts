@@ -3,7 +3,7 @@ export const CHANNEL_BADGE_GAP = 6
 export const CHANNEL_BADGE_ELLIPSIS_WIDTH = 28
 export const CHANNEL_BADGE_MIN_WIDTH = 44
 
-export interface ChannelBadgeFitOptions {
+interface ChannelBadgeFitOptions {
   gap?: number
   ellipsisWidth?: number
   minWidth?: number

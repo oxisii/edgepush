@@ -5,7 +5,7 @@ import type { PushDb } from "@/lib/push"
 export const DEFAULT_TIMEZONE = "Asia/Singapore"
 export const TIMEZONE_SETTING_KEY = "app_timezone"
 
-export interface ZoneParts {
+interface ZoneParts {
   year: number
   month: number
   day: number
@@ -27,10 +27,6 @@ let activeTimezone = DEFAULT_TIMEZONE
 
 export function setActiveTimezone(timezone: string): void {
   activeTimezone = normalizeTimezone(timezone)
-}
-
-export function getActiveTimezone(): string {
-  return activeTimezone
 }
 
 export function isValidTimezone(timezone: string): boolean {
@@ -342,7 +338,7 @@ const FALLBACK_TIMEZONES = [
   "UTC",
 ]
 
-export interface TimezoneChoice {
+interface TimezoneChoice {
   value: string
   label: string
 }

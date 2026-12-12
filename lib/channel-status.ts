@@ -11,9 +11,9 @@ export const BIDIRECTIONAL_CHANNEL_TYPES: string[] = [
   CHANNEL_TYPES.CMCC,
 ]
 
-export type ChannelStatusTone = "success" | "pending" | "idle"
+type ChannelStatusTone = "success" | "pending" | "idle"
 
-export type ChannelStatusKey = "connection" | "recipient" | "authorized" | "silent" | "inbound"
+type ChannelStatusKey = "connection" | "recipient" | "authorized" | "silent" | "inbound"
 
 export interface ChannelStatusChip {
   key: ChannelStatusKey
@@ -35,7 +35,7 @@ export interface ChannelStatusInput {
   commandMutedUntil?: number | null
 }
 
-export interface ChannelStatusContext {
+interface ChannelStatusContext {
   timezone: string
   now?: Date
   lastInboundAt?: string | null

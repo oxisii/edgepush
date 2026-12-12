@@ -158,7 +158,7 @@ const TEMPLATES_BY_CHANNEL: Partial<Record<ChannelType, MessageTemplate>> = {
   },
 }
 
-export function getCloudMailWebhookTemplate(
+function getCloudMailWebhookTemplate(
   channelType: ChannelType,
 ): MessageTemplate | undefined {
   return TEMPLATES_BY_CHANNEL[channelType]
@@ -186,7 +186,7 @@ export const CLOUDMAIL_WEBHOOK_EXAMPLE_BODY: Record<string, string> = {
   toEmail: "you@yourdomain.com",
   toName: "",
   subject: "Cloud Mail 测试邮件",
-  text: "这是纯文本正文，OnPush 会按模板推送到通知渠道。",
+  text: "这是纯文本正文，OnPush 会按模板推送到通知渠道",
   content: "<p>HTML 正文</p>",
   code: "123456",
   createTime: "2026-10-02 12:00:00",

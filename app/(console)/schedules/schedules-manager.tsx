@@ -36,6 +36,7 @@ import { formatDate } from "@/lib/utils"
 import { useAppTimezone } from "@/components/providers/timezone-provider"
 import { formatWallInput, zonedDateTimeToUtc } from "@/lib/timezone"
 import type { ScheduledPush } from "@/lib/db/schema/schedules"
+import { EmptyPanel } from "@/components/shell/empty-screen"
 
 interface Target {
   id: string
@@ -141,14 +142,12 @@ export function SchedulesManager({
           <ToolbarButton
             onClick={() => { setForm({ ...emptyForm, fireAt: defaultFireAt(timezone) }); setError(""); setOpen(true) }}
           >
-            新建定时推送
+            新建
           </ToolbarButton>
         }
       />
       {list.length === 0 ? (
-        <div className="kumo-panel flex min-h-[160px] items-center justify-center px-4 py-10 text-sm text-muted-foreground">
-          还没有定时推送
-        </div>
+        <EmptyPanel text="还没有定时推送" />
       ) : (
         <TablePanel minWidthClass="lg:min-w-[800px]" tableClassName="table-fixed">
           <TableHeader>

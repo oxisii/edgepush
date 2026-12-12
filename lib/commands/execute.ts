@@ -15,7 +15,6 @@ import {
   setMuteUntil,
 } from "./store"
 import { getTimezone, zoneParts } from "@/lib/timezone"
-import { isOwnerUser } from "@/lib/owner"
 
 const LIST_LIMIT = 10
 
@@ -176,12 +175,12 @@ async function sendTestPush(
   }
 }
 
-export interface ExecuteResult {
+interface ExecuteResult {
   text: string
   flushStash: boolean
 }
 
-export interface ExecuteContext {
+interface ExecuteContext {
   userId: string
   channelId?: string
   channelName?: string

@@ -1,7 +1,7 @@
 /**
  * RSSHub 目标路由拼接：按目标（Telegram 频道 / YouTube 频道 / 三类来源）
  * 与输入形态拼出 RSSHub 路由路径；拉取时再拼上当前实例地址与密钥。密钥只
- * 用于出站请求，不写进任何返回、日志或存储（rsshub_settings 表除外）。
+ * 用于出站请求，不写进任何返回、日志或存储。
  */
 
 import type { RssHubTarget } from "@/lib/db/schema/followings"
@@ -309,7 +309,7 @@ export function buildRsshubUrl(baseUrl: string, route: string, accessKey?: strin
   return url
 }
 
-export interface RsshubTestResult {
+interface RsshubTestResult {
   ok: boolean
   /** HTTP 状态码（连不上时为 null） */
   status: number | null

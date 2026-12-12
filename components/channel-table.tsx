@@ -22,21 +22,12 @@ import { useState, useEffect } from "react"
 import { ChannelDialog } from "@/components/channel-dialog"
 import { Channel, CHANNEL_LABELS } from "@/lib/channels"
 import { useToast } from "@/components/ui/use-toast"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import { useRouter } from "next/navigation"
 import { deleteChannel, testChannel } from "@/lib/services/channels"
 import { EmptyScreen } from "@/components/shell/empty-screen"
-import { formatDate } from "@/lib/utils"
-import { ChannelStatusChipList, ChannelStatusChips, chipToneClass } from "@/components/channel-status-chips"
+import { formatDate, matchesKeywords } from "@/lib/utils"
+import { ChannelStatusChipList, ChannelStatusChips } from "@/components/channel-status-chips"
 import type { ChannelStatus } from "@/lib/channel-status"
 
 interface ChannelTableProps {
@@ -58,18 +49,9 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
     setChannels(channels)
   }, [channels])
 
-  const filteredChannels = channelsState.filter((channel) => {
-    if (!searchQuery.trim()) return true
-    
-    const searchContent = [
-      channel.id,
-      channel.name,
-      CHANNEL_LABELS[channel.type]
-    ].join(" ").toLowerCase()
-    
-    const keywords = searchQuery.toLowerCase().split(/\s+/)
-    return keywords.every(keyword => searchContent.includes(keyword))
-  })
+  const filteredChannels = channelsState.filter((channel) =>
+    matchesKeywords(searchQuery, [channel.id, channel.name, CHANNEL_LABELS[channel.type]]),
+  )
 
   const handleDelete = async () => {
     if (!channelToDelete) return
@@ -154,7 +136,7 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
         <EmptyScreen
           icon={<LayoutGrid className="h-5 w-5" />}
           headline="还没有通知渠道"
-          description="先添加一个推送通知渠道，之后就可以为它创建推送接口"
+          description="先添加通知渠道，再创建推送接口"
         />
       ) : (
       <TablePanel minWidthClass="lg:min-w-[36rem]" tableClassName="table-fixed">
@@ -250,26 +232,13 @@ export function ChannelTable({ channels, statuses }: ChannelTableProps) {
       </TablePanel>
       )}
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除通知渠道 {channelToDelete?.name} 吗？此操作无法撤销
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={isDeleting}
-              onClick={handleDelete}
-            >
-              {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              确认
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDeleteDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        description={`确定要删除通知渠道 ${channelToDelete?.name} 吗？此操作无法撤销`}
+        pending={isDeleting}
+        onConfirm={handleDelete}
+      />
     </div>
   )
 } 

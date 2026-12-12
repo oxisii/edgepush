@@ -12,7 +12,7 @@ import {
   type KeylineIconProps,
 } from "@/components/keyline-icons"
 
-export type AdminNavItem = {
+type AdminNavItem = {
   /** Stable id. Adding a page is setting `href` or appending an item. */
   key: string
   label: string
@@ -37,7 +37,7 @@ export type AdminNavGroup = {
  * (webhook integrations, MCP keys). Grouping and entry placement only — every
  * page keeps its own route and behavior.
  */
-export const ADMIN_NAV: AdminNavGroup[] = [
+const ADMIN_NAV: AdminNavGroup[] = [
   {
     key: "monitor",
     label: "监控",
@@ -67,9 +67,9 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   },
 ]
 
-export type LiveAdminNavItem = AdminNavItem & { href: string }
+type LiveAdminNavItem = AdminNavItem & { href: string }
 
-export type LiveAdminNavGroup = Omit<AdminNavGroup, "items"> & {
+type LiveAdminNavGroup = Omit<AdminNavGroup, "items"> & {
   items: LiveAdminNavItem[]
 }
 

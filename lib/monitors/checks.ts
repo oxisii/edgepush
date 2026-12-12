@@ -30,7 +30,7 @@ function statusOk(status: number, expected?: number | string): boolean {
   return status === single
 }
 
-async function withResponseTimeout<T>(timeoutMs: number, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export async function withResponseTimeout<T>(timeoutMs: number, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {

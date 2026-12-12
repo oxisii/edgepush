@@ -29,7 +29,7 @@ export async function verifyGithubSignature(rawBody: string, header: string | nu
   return timingSafeEqualHex(header.slice("sha256=".length), expected)
 }
 
-export const STRIPE_TIMESTAMP_TOLERANCE_MS = 5 * 60_000
+const STRIPE_TIMESTAMP_TOLERANCE_MS = 5 * 60_000
 
 export function parseStripeTimestamp(header: string | null): number | null {
   if (!header) return null

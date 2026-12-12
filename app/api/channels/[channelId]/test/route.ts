@@ -89,7 +89,7 @@ export async function POST(
           {
             ok: false,
             error: "weixin_context_missing",
-            message: "个人微信会话尚未就绪，请让收件人先发一条消息并刷新会话。",
+            message: "个人微信会话尚未就绪，请让收件人先发一条消息并刷新会话",
           },
           { status: 409 },
         )

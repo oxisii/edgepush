@@ -10,7 +10,7 @@ export interface ShortConnectState {
   lastError: string | null
 }
 
-export function emptyShortConnectState(): ShortConnectState {
+function emptyShortConnectState(): ShortConnectState {
   return { failures: 0, pausedUntil: 0, lastSuccessAt: null, lastError: null }
 }
 

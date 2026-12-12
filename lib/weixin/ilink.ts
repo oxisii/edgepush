@@ -10,7 +10,7 @@ import {
 const UPDATES_TIMEOUT_MS = 45_000
 const SEND_TIMEOUT_MS = 15_000
 
-export type WeixinAccount = {
+type WeixinAccount = {
   botToken: string
   baseUrl: string
   defaultRecipient: string

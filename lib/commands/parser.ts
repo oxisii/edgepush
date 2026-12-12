@@ -1,4 +1,4 @@
-export const COMMAND_NAMES = ["help", "status", "monitor", "track", "confirm", "mute", "resume"] as const
+export const COMMAND_NAMES = ["help", "status", "monitor", "track", "confirm", "mute", "resume", "testpush"] as const
 export type CommandName = (typeof COMMAND_NAMES)[number]
 
 export const COMMAND_SCOPES = ["global", "channel"] as const
@@ -19,6 +19,7 @@ const TRACK_WORDS = ["追踪", "追踪列表", "track", "following", "followings
 const CONFIRM_WORDS = ["最近", "最近告警", "确认", "确认告警", "confirm", "ack"]
 const RESUME_WORDS = ["恢复", "解除静默", "取消静默", "resume"]
 const MUTE_WORDS = ["静默", "mute"]
+const TESTPUSH_WORDS = ["测试推送", "测试推送一下", "testpush", "test push"]
 const CHANNEL_SCOPE_WORDS = [
   "此通道",
   "本通道",
@@ -152,6 +153,7 @@ export function parseCommand(raw: string): ParsedCommand | null {
   if (MONITOR_WORDS.includes(text)) return { name: "monitor" }
   if (TRACK_WORDS.includes(text)) return { name: "track" }
   if (CONFIRM_WORDS.includes(text)) return { name: "confirm" }
+  if (TESTPUSH_WORDS.includes(text)) return { name: "testpush" }
   if (RESUME_WORDS.includes(text)) return { name: "resume" }
   if (RESUME_WORDS.some((w) => text.startsWith(w)) && parseScope(text) === "channel") {
     return { name: "resume", scope: "channel" }
@@ -168,6 +170,7 @@ export function commandDisplayName(name: CommandName): string {
     confirm: "最近",
     mute: "静默",
     resume: "恢复",
+    testpush: "测试推送",
   }
   return map[name]
 }
@@ -183,5 +186,6 @@ export function helpText(): string {
     "静默 X：全局静默 X 分钟或小时，如「静默 30 分钟」「静默半小时」，到时自动恢复",
     "静默此通道 X：只静默当前通道，如「静默此通道十分钟」，到时自动恢复",
     "恢复：提前解除静默",
+    "测试推送：向本通道发送一条测试推送",
   ].join("\n")
 }

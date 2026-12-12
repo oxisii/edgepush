@@ -136,6 +136,7 @@ export interface ExecuteResult {
 export interface ExecuteContext {
   userId: string
   channelId?: string
+  channelName?: string
   now?: Date
 }
 
@@ -178,6 +179,8 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
         flushStash: false,
       }
     }
+    case "testpush":
+      return { text: `测试推送已从「${ctx.channelName ?? "本通道"}」发出，请查收`, flushStash: false }
     case "resume": {
       if (command.scope === "channel") {
         if (!ctx.channelId) {

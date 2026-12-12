@@ -162,6 +162,13 @@
       "when": 1797081705000,
       "tag": "0022_famous_blazing_skull",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797085593266,
+      "tag": "0023_nice_wendigo",
+      "breakpoints": true
     }
   ]
 }

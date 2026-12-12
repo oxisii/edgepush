@@ -186,8 +186,6 @@ export async function runPendingRechecks(db: PushDb, now = new Date()) {
   }
 }
 
-export { runScheduledPushes }
-
 /** 每分钟 cron 总入口 */
 export async function runMinuteSweep(db: PushDb, now = new Date()) {
   await runPendingRechecks(db, now)

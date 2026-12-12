@@ -13,8 +13,6 @@ export const BIND_CHANNEL_FAILS_MAX = 20
 export const BIND_FAIL_WINDOW_MS = 10 * 60_000
 export const BIND_LOCK_MS = 10 * 60_000
 
-const BIND_WORD = "绑定"
-
 function pendingKey(channelId: string, senderId: string): string {
   return `bind_pending.${channelId}.${senderId}`
 }
@@ -103,14 +101,27 @@ type BindRequest =
   | { kind: "key"; key: string }
   | null
 
+const KEY_TOKEN = /^[A-Za-z0-9_.-]{4,}$/
+
+function normalizeBindText(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^[!/／]+/, "")
+    .replace(/@[A-Za-z0-9_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
 export function parseBindRequest(raw: string): BindRequest {
-  const text = raw.trim().replace(/^(\/[a-z]+)@[A-Za-z0-9_]+/i, "$1")
+  const text = normalizeBindText(raw)
   if (!text) return null
-  const oneStep = text.match(/^\/\s*bind\s+(\S+)\s*$/i) ?? text.match(new RegExp(`^${BIND_WORD}\\s+(\\S+)\\s*$`))
-  if (oneStep) return { kind: "key", key: oneStep[1] }
-  const bare = text.match(/^\/\s*bind\s*$/i) ?? text.match(new RegExp(`^${BIND_WORD}\\s*$`))
-  if (bare) return { kind: "start" }
-  return null
+  const head = text.match(/^(bind|绑定)([\s\S]*)$/i)
+  if (!head) return null
+  const rest = head[2].trim()
+  if (!rest) return { kind: "start" }
+  if (/\s/.test(rest)) return { kind: "start" }
+  if (!KEY_TOKEN.test(rest)) return { kind: "start" }
+  return { kind: "key", key: rest }
 }
 
 export async function startBindPending(db: PushDb, channelId: string, senderId: string, now = Date.now()): Promise<void> {

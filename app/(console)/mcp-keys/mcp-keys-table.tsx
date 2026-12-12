@@ -14,6 +14,8 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { MoreHorizontal } from "lucide-react"
 import { formatDate } from "@/lib/utils"
 import type { McpKeyItem } from "./mcp-keys-manager"
@@ -64,18 +66,21 @@ export function McpKeysTable({
           list.map((item) => (
             <TableRow key={item.id}>
               <TableCell className="font-medium">
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="truncate">{item.name}</span>
-                  <Switch
-                    className="sm:hidden"
-                    checked={item.enabled}
-                    onCheckedChange={() => onToggle(item)}
-                  />
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
+                <RowTitle
+                  className="justify-between gap-2"
+                  name={item.name}
+                  badge={
+                    <Switch
+                      className="shrink-0 sm:hidden"
+                      checked={item.enabled}
+                      onCheckedChange={() => onToggle(item)}
+                    />
+                  }
+                />
+                <RowMeta>
                   <span className="sm:hidden">{TIER_LABELS[item.tier] ?? item.tier}</span>
                   <span>{formatDate(item.createdAt)}</span>
-                </div>
+                </RowMeta>
               </TableCell>
               <TableCell className="hidden sm:table-cell">
                 {TIER_LABELS[item.tier] ?? item.tier}

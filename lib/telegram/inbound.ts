@@ -16,7 +16,7 @@ export interface TelegramMessage {
   message_id?: number
   text?: string
   chat?: TelegramChat
-  from?: { id: number | string }
+  from?: { id: number | string; language_code?: string }
 }
 
 export interface TelegramUpdate {
@@ -29,6 +29,7 @@ interface TelegramInboundText {
   chatId: string
   fromId: string
   chatType: string | null
+  languageCode: string | null
   text: string
 }
 
@@ -43,6 +44,8 @@ export function extractTelegramText(update: TelegramUpdate | null | undefined): 
     chatId: String(chatId),
     fromId: String(fromId),
     chatType: typeof message?.chat?.type === "string" ? message.chat.type : null,
+    languageCode:
+      typeof message?.from?.language_code === "string" ? message.from.language_code : null,
     text,
   }
 }
@@ -69,6 +72,7 @@ export async function handleTelegramUpdate(
     senderChatId: inbound.chatId,
     boundRecipientId,
     text: inbound.text,
+    languageCode: inbound.languageCode,
     reply: (text) => sendTelegramText(botToken, inbound.chatId, text),
     now,
   })
@@ -78,6 +82,7 @@ export async function handleTelegramUpdate(
       channelId: channel.id,
       chatId: inbound.chatId,
       access: outcome.handled ? (outcome.access ?? "owner") : "unbound",
+      languageCode: inbound.languageCode,
     })
   }
   if (outcome.handled && outcome.flushStash) {

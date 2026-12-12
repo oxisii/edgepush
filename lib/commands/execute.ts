@@ -5,7 +5,7 @@ import { incidents, monitors } from "@/lib/db/schema/monitors"
 import { sendChannelMessage, type ChannelType } from "@/lib/channels"
 import { buildChannelTestMessage } from "@/lib/channels/test-payload"
 import type { PushDb } from "@/lib/push"
-import { helpText, type ParsedCommand } from "./parser"
+import { helpText, type CommandLang, type ParsedCommand } from "./parser"
 import {
   clearChannelMute,
   clearMute,
@@ -186,6 +186,7 @@ interface ExecuteContext {
   channelName?: string
   now?: Date
   globalMuteAllowed?: boolean
+  lang?: CommandLang
 }
 
 const GLOBAL_MUTE_DENIED_TEXT = "全局静默需要实例所有者或全部档密钥"
@@ -197,7 +198,7 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
   const timeZone = await getTimezone(db)
   switch (command.name) {
     case "help":
-      return { text: helpText(), flushStash: false }
+      return { text: helpText(ctx.lang ?? "en"), flushStash: false }
     case "status":
       return { text: await buildStatusText(db, ctx.userId, timeZone, now), flushStash: false }
     case "monitor":

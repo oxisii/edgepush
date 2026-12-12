@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
 import { PageToolbar } from "@/components/shell/page-toolbar"
+import { RowTitle } from "@/components/shell/row-title"
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -168,12 +169,15 @@ export function EndpointTable({
               filteredEndpoints.map((endpoint) => (
                 <TableRow key={endpoint.id}>
                   <TableCell>
-                    <div className="flex min-w-0 items-center gap-1.5 font-medium">
-                      <span className="truncate">{endpoint.name}</span>
-                      <span className={`${getStatusBadgeClass(endpoint.status)} shrink-0 whitespace-nowrap sm:hidden`}>
-                        {STATUS_LABELS[endpoint.status]}
-                      </span>
-                    </div>
+                    <RowTitle
+                      name={endpoint.name}
+                      nameClassName="font-medium"
+                      badge={
+                        <span className={`${getStatusBadgeClass(endpoint.status)} sm:hidden`}>
+                          {STATUS_LABELS[endpoint.status]}
+                        </span>
+                      }
+                    />
                     <ChannelBadges
                       channels={endpoint.channels}
                       className="mt-1 w-full max-w-[220px] sm:hidden"

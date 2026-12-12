@@ -11,6 +11,8 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { useToast } from "@/components/ui/use-toast"
 import { formatDate } from "@/lib/utils"
 
@@ -77,10 +79,10 @@ export function ChannelBindings({ initial }: { initial: ChannelBindingItem[] }) 
             list.map((item) => (
               <TableRow key={item.id}>
                 <TableCell className="font-medium">
-                  <div>{item.channelName}</div>
-                  <div className="mt-1 text-xs font-normal text-muted-foreground md:hidden">
+                  <RowTitle name={item.channelName} />
+                  <RowMeta className="md:hidden">
                     {item.senderId} · {item.mcpKeyName}
-                  </div>
+                  </RowMeta>
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">{item.senderId}</TableCell>
                 <TableCell className="hidden md:table-cell">{item.mcpKeyName}</TableCell>

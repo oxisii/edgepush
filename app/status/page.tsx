@@ -3,6 +3,8 @@ import { getDb } from "@/lib/db"
 import { getStatusPageData } from "@/lib/monitors/status"
 import { Logo } from "@/components/brand/logo"
 import { TablePanel } from "@/components/shell/table-panel"
+import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { EmptyPanel } from "@/components/shell/empty-screen"
 import { TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
 import { formatDate } from "@/lib/utils"
@@ -98,14 +100,16 @@ export default async function StatusPage() {
                 return (
                   <TableRow key={m.id}>
                     <TableCell className="font-medium text-foreground">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate">{m.name}</span>
-                        <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
-                        {m.openIncident ? (
-                          <span className="kumo-badge">故障中</span>
-                        ) : null}
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                      <RowTitle
+                        name={m.name}
+                        badge={
+                          <>
+                            <span className={`${meta.cls} sm:hidden`}>{meta.label}</span>
+                            {m.openIncident ? <span className="kumo-badge">故障中</span> : null}
+                          </>
+                        }
+                      />
+                      <RowMeta className="sm:hidden">
                         <span>{TYPE_LABELS[m.type] ?? m.type}</span>
                         <span>24h {fmtPercent(m.uptime24h)}</span>
                         <span>30d {fmtPercent(m.uptime30d)}</span>
@@ -115,7 +119,7 @@ export default async function StatusPage() {
                             ? `${m.lastLatencyMs} ms`
                             : "—"}
                         </span>
-                      </div>
+                      </RowMeta>
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {TYPE_LABELS[m.type] ?? m.type}
@@ -159,20 +163,22 @@ export default async function StatusPage() {
               {data.incidents.map((inc) => (
                 <TableRow key={inc.id}>
                   <TableCell className="font-medium text-foreground">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate">{inc.monitorName}</span>
-                      {inc.status === "open" ? (
-                        <span className="kumo-badge sm:hidden">进行中</span>
-                      ) : (
-                        <span className="kumo-badge kumo-badge-success sm:hidden">已恢复</span>
-                      )}
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground sm:hidden">
+                    <RowTitle
+                      name={inc.monitorName}
+                      badge={
+                        inc.status === "open" ? (
+                          <span className="kumo-badge sm:hidden">进行中</span>
+                        ) : (
+                          <span className="kumo-badge kumo-badge-success sm:hidden">已恢复</span>
+                        )
+                      }
+                    />
+                    <RowMeta className="sm:hidden">
                       <span>{formatDate(inc.startedAt, tz)}</span>
                       <span>{inc.endedAt ? formatDate(inc.endedAt, tz) : "—"}</span>
                       <span>{fmtDuration(inc.durationSeconds)}</span>
-                      <span className="truncate">{inc.summary ?? "—"}</span>
-                    </div>
+                      <span className="min-w-0 truncate">{inc.summary ?? "—"}</span>
+                    </RowMeta>
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">{formatDate(inc.startedAt, tz)}</TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">

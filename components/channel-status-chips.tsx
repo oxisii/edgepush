@@ -57,10 +57,8 @@ export function ChannelStatusChips({
     const container = containerRef.current
     const layer = measureRef.current
     if (!container || !layer) return
-    const naturals = Array.from(layer.children)
-      .slice(0, layer.children.length - 1)
-      .map((node) => node.getBoundingClientRect().width)
-    const fit = fitChannelBadges(naturals, container.clientWidth, {
+    const naturals = Array.from(layer.children).map((node) => node.getBoundingClientRect().width)
+    const fit = fitChannelBadges(naturals, container.getBoundingClientRect().width, {
       gap: CHANNEL_BADGE_GAP,
       ellipsisWidth: CHANNEL_BADGE_ELLIPSIS_WIDTH,
       minWidth: CHANNEL_BADGE_MIN_WIDTH,
@@ -97,55 +95,37 @@ export function ChannelStatusChips({
       <div
         ref={measureRef}
         aria-hidden
-        className="pointer-events-none invisible absolute left-0 top-0 flex w-max items-center gap-1.5"
+        className="pointer-events-none invisible flex w-max items-center gap-1.5"
       >
         {chips.map((chip) => (
           <span key={chip.key} className="kumo-badge kumo-badge-neutral whitespace-nowrap">
             {chip.label}
           </span>
         ))}
-        <span className="kumo-badge kumo-badge-neutral whitespace-nowrap">…</span>
       </div>
-      {visible.map((chip, index) => {
-        const width = layout?.fit.widths[index]
-        return (
+      <div className="absolute inset-y-0 left-0 flex items-center gap-1.5">
+        {visible.map((chip, index) => {
+          const width = layout?.fit.widths[index]
+          return (
+            <span
+              key={chip.key}
+              className={cn(chipToneClass(chip.tone), "shrink-0")}
+              style={width === undefined ? undefined : { maxWidth: width }}
+              title={chip.detail}
+            >
+              <span className="min-w-0 truncate">{chip.label}</span>
+            </span>
+          )
+        })}
+        {hidden.length > 0 ? (
           <span
-            key={chip.key}
-            className={cn(chipToneClass(chip.tone), "shrink-0")}
-            style={width === undefined ? undefined : { maxWidth: width }}
-            title={chip.detail}
+            className="kumo-badge kumo-badge-neutral shrink-0"
+            title={hidden.map((chip) => `${chip.label}：${chip.detail}`).join("\n")}
           >
-            <span className="min-w-0 truncate">{chip.label}</span>
+            …
           </span>
-        )
-      })}
-      {hidden.length > 0 ? (
-        <span
-          className="kumo-badge kumo-badge-neutral shrink-0"
-          title={hidden.map((chip) => `${chip.label}：${chip.detail}`).join("\n")}
-        >
-          …
-        </span>
-      ) : null}
-    </div>
-  )
-}
-
-export function ChannelStatusChipList({
-  chips,
-  className,
-}: {
-  chips: ChannelStatusChip[]
-  className?: string
-}) {
-  if (chips.length === 0) return null
-  return (
-    <div className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}>
-      {chips.map((chip) => (
-        <span key={chip.key} className={chipToneClass(chip.tone)} title={chip.detail}>
-          {chip.label}
-        </span>
-      ))}
+        ) : null}
+      </div>
     </div>
   )
 }

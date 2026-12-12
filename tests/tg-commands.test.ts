@@ -454,7 +454,7 @@ describe("未识别回复与指令菜单", () => {
     expect(replies).toHaveLength(2)
     expect(replies[0]).toBe(unknownCommandText())
     expect(replies[1]).toBe(helpText())
-    expect(replies[1]).toContain("静默此通道十分钟")
+    expect(helpText("zh")).toContain("静默此通道十分钟")
   })
 
   it("精确指令解析不出时长时先问 AI，AI 也识别不了才让补时长", async () => {
@@ -621,12 +621,18 @@ describe("Telegram 入站分发", () => {
   it("解析出 chat 与文本，非文本消息忽略", () => {
     expect(
       extractTelegramText({ message: { text: " 帮助 ", chat: { id: 555 }, from: { id: 555 } } }),
-    ).toEqual({ chatId: "555", fromId: "555", chatType: null, text: "帮助" })
+    ).toEqual({ chatId: "555", fromId: "555", chatType: null, languageCode: null, text: "帮助" })
     expect(
       extractTelegramText({
         edited_message: { text: "状态", chat: { id: "-100", type: "group" }, from: { id: 42 } },
       }),
-    ).toEqual({ chatId: "-100", fromId: "42", chatType: "group", text: "状态" })
+    ).toEqual({
+      chatId: "-100",
+      fromId: "42",
+      chatType: "group",
+      languageCode: null,
+      text: "状态",
+    })
     expect(extractTelegramText({ message: { chat: { id: 555 }, from: { id: 555 } } })).toBeNull()
     expect(extractTelegramText({ message: { text: "帮助", chat: { id: 555 } } })).toBeNull()
     expect(extractTelegramText({ message: { text: "帮助" } })).toBeNull()
@@ -704,7 +710,7 @@ describe("Telegram 入站分发", () => {
         db,
         {} as CloudflareEnv,
         telegramChannel(),
-        { message: { text: "最近咋样", chat: { id: 555 }, from: { id: 555 } } },
+        { message: { text: "随便聊聊", chat: { id: 555 }, from: { id: 555 } } },
         NOW,
       )
       expect(outcome?.handled).toBe(true)
@@ -971,9 +977,10 @@ describe("指令菜单按密钥档位展示", () => {
         NOW,
       )
       expect(stranger).toEqual({ handled: false, reason: "not_bound" })
-      const strangerReset = menusOf(calls, "deleteMyCommands")
-      expect(strangerReset).toHaveLength(1)
-      expect(strangerReset[0].body.scope).toEqual({ type: "chat", chat_id: "888" })
+      const strangerMenu = menusOf(calls, "setMyCommands")
+      expect(strangerMenu).toHaveLength(1)
+      expect(strangerMenu[0].body.scope).toEqual({ type: "chat", chat_id: "888" })
+      expect(strangerMenu[0].body.commands).toEqual(UNBOUND_TELEGRAM_MENU)
 
       calls.length = 0
       const revoked = await handleTelegramUpdate(
@@ -984,10 +991,10 @@ describe("指令菜单按密钥档位展示", () => {
         NOW,
       )
       expect(revoked).toEqual({ handled: false, reason: "not_bound" })
-      const revokedReset = menusOf(calls, "deleteMyCommands")
-      expect(revokedReset).toHaveLength(1)
-      expect(revokedReset[0].body.scope).toEqual({ type: "chat", chat_id: "777" })
-      expect(menusOf(calls, "setMyCommands")).toHaveLength(0)
+      const revokedMenu = menusOf(calls, "setMyCommands")
+      expect(revokedMenu).toHaveLength(1)
+      expect(revokedMenu[0].body.scope).toEqual({ type: "chat", chat_id: "777" })
+      expect(revokedMenu[0].body.commands).toEqual(UNBOUND_TELEGRAM_MENU)
     } finally {
       restore()
     }

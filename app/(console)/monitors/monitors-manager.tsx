@@ -38,6 +38,7 @@ import { TablePanel } from "@/components/shell/table-panel"
 import { Switch } from "@/components/ui/switch"
 import { RowActions } from "@/components/shell/row-actions"
 import { RowMeta } from "@/components/shell/row-meta"
+import { RowTitle } from "@/components/shell/row-title"
 import { formatDate } from "@/lib/utils"
 import type { Monitor } from "@/lib/db/schema/monitors"
 import { EmptyPanel } from "@/components/shell/empty-screen"
@@ -230,10 +231,10 @@ export function MonitorsManager({
               return (
                 <TableRow key={m.id}>
                   <TableCell className="font-medium text-foreground">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate">{m.name}</span>
-                      <span className={`${meta.cls} lg:hidden`}>{meta.label}</span>
-                    </div>
+                    <RowTitle
+                      name={m.name}
+                      badge={<span className={`${meta.cls} lg:hidden`}>{meta.label}</span>}
+                    />
                     <RowMeta>
                       <span>{TYPE_LABELS[m.type] ?? m.type}</span>
                       <span>{m.intervalMinutes} 分钟</span>

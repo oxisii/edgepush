@@ -203,18 +203,24 @@ describe("Telegram 英文斜杠指令全集", () => {
   })
 
   it("帮助把英文斜杠指令排在前，中文别名退到最后两行", () => {
-    const lines = helpText().split("\n")
-    expect(lines[0]).toBe("OnPush commands")
+    const lines = helpText("zh").split("\n")
+    expect(lines[0]).toBe("OnPush 指令")
     for (const slash of SLASH_SET) {
-      expect(helpText()).toContain(slash)
+      expect(helpText("zh")).toContain(slash)
     }
     const slashLines = lines.filter((line) => line.startsWith("/"))
     expect(slashLines).toHaveLength(10)
+    expect(slashLines.every((line) => /^\/[a-z]+/.test(line))).toBe(true)
+    expect(slashLines.some((line) => /[\u4e00-\u9fa5]/.test(line))).toBe(true)
     expect(lines.at(-2)).toContain("中文别名")
     expect(lines.at(-1)).toContain("静默 30 分钟")
     expect(lines.at(-1)).toContain("静默此通道十分钟")
-    expect(helpText().endsWith("。")).toBe(false)
-    expect(helpText().endsWith(".")).toBe(false)
+    for (const lang of ["zh", "en"] as const) {
+      expect(helpText(lang).endsWith("。")).toBe(false)
+      expect(helpText(lang).endsWith(".")).toBe(false)
+    }
+    expect(helpText()).toBe(helpText("en"))
+    expect(helpText("zh")).not.toBe(helpText("en"))
   })
 
   it("菜单按使用频率排全部档，档位菜单同口径裁掉高级指令", () => {

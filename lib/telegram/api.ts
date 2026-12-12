@@ -1,3 +1,5 @@
+import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
+
 const TELEGRAM_API_BASE = "https://api.telegram.org"
 const TELEGRAM_TEXT_LIMIT = 4000
 
@@ -34,7 +36,9 @@ export async function callTelegramApi<T>(
 ): Promise<T> {
   const token = String(botToken || "").trim()
   if (!token) throw new Error("telegram_bot_token_missing")
-  const response = await fetch(`${TELEGRAM_API_BASE}/bot${token}/${method}`, {
+  const apiUrl = `${TELEGRAM_API_BASE}/bot${token}/${method}`
+  validateOutboundPlatformUrl("telegram", apiUrl)
+  const response = await outboundFetch(apiUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

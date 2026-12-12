@@ -1,6 +1,7 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { requireWebhook } from "./shared"
 import { generateBotSign } from "./sign"
+import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface DingTalkMessage {
   msgtype: string
@@ -96,6 +97,7 @@ export class DingTalkChannel extends BaseChannel {
     try {
       const { secret } = options
       const webhook = requireWebhook(options, "缺少 Webhook 地址")
+      validateOutboundPlatformUrl("dingtalk", webhook)
       
       if (message.msgtype === 'actionCard' && message.actionCard?.btns && typeof message.actionCard.btns === 'string') {
         message.actionCard.btns = JSON.parse(message.actionCard.btns as unknown as string);
@@ -114,7 +116,7 @@ export class DingTalkChannel extends BaseChannel {
       console.log('Sending DingTalk message to:', url)
       console.log('Message:', message)
 
-      const response = await fetch(url, {
+      const response = await outboundFetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

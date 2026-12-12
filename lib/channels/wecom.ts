@@ -1,5 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { requireWebhook } from "./shared"
+import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface WecomMessage {
   msgtype: "text" | "markdown"
@@ -64,10 +65,11 @@ export class WecomChannel extends BaseChannel {
     options: SendMessageOptions
   ): Promise<Response> {
     const webhook = requireWebhook(options, "缺少 Webhook 地址")
+    validateOutboundPlatformUrl("wecom", webhook)
 
     console.log('sendWecomMessage message:', message)
 
-    const response = await fetch(webhook, {
+    const response = await outboundFetch(webhook, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

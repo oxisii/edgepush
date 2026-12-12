@@ -1,6 +1,7 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { requireWebhook } from "./shared"
 import { generateBotSign } from "./sign"
+import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface FeishuMessage {
   msg_type: "text" | "post"
@@ -94,7 +95,9 @@ export class FeishuChannel extends BaseChannel {
 
     console.log('sendFeishuMessage message:', message)
 
-    const response = await fetch(webhook, {
+    validateOutboundPlatformUrl("feishu", webhook)
+
+    const response = await outboundFetch(webhook, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

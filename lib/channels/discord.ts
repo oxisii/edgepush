@@ -1,5 +1,6 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
 import { requireWebhook } from "./shared"
+import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface DiscordMessage {
   content: string
@@ -26,10 +27,11 @@ export class DiscordChannel extends BaseChannel {
     options: SendMessageOptions
   ): Promise<Response> {
     const webhook = requireWebhook(options, "缺少 Discord Webhook 地址")
+    validateOutboundPlatformUrl("discord", webhook)
 
     console.log('sendDiscordMessage message:', message)
 
-    const response = await fetch(webhook, {
+    const response = await outboundFetch(webhook, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

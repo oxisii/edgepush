@@ -154,6 +154,9 @@ export interface StashedPush {
   summary: string
   sourceLabel: string
   at: string
+  userId?: string
+  eventType?: string
+  channelIds?: string[]
 }
 
 export async function stashMutedPush(db: PushDb, entry: StashedPush): Promise<void> {
@@ -181,8 +184,21 @@ export async function takeMutedStash(db: PushDb): Promise<StashedPush[]> {
   }
 }
 
-export async function clearMutedStash(db: PushDb): Promise<void> {
-  await db.delete(appSettings).where(eq(appSettings.key, MUTE_STASH_KEY))
+export async function claimMutedStash(db: PushDb): Promise<StashedPush[]> {
+  let rows: Array<{ key: string; value: string | null }>
+  try {
+    rows = await db.delete(appSettings).where(eq(appSettings.key, MUTE_STASH_KEY)).returning()
+  } catch {
+    return []
+  }
+  const raw = rows?.[0]?.value
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as StashedPush[]) : []
+  } catch {
+    return []
+  }
 }
 
 export async function getConfirmedIncidents(db: PushDb): Promise<Record<string, string>> {

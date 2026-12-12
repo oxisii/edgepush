@@ -1,4 +1,5 @@
 import { BaseChannel, ChannelConfig, SendMessageOptions } from "./base"
+import { outboundFetch, validateOutboundPlatformUrl } from "@/lib/outbound"
 
 interface TelegramMessage {
   chat_id: string
@@ -61,8 +62,10 @@ export class TelegramChannel extends BaseChannel {
     
     console.log('sendTelegramMessage message:', message)
 
-    const response = await fetch(
-      `https://api.telegram.org/bot${botToken}/sendMessage`,
+    const apiUrl = `https://api.telegram.org/bot${botToken}/sendMessage`
+    validateOutboundPlatformUrl("telegram", apiUrl)
+    const response = await outboundFetch(
+      apiUrl,
       {
         method: 'POST',
         headers: {

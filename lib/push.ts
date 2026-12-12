@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type * as schema from "@/lib/db/schema"
 import { endpoints, endpointChannels, Endpoint } from "@/lib/db/schema/endpoints"
@@ -67,13 +67,18 @@ export async function resolveEndpointChannels(
     where: eq(endpointChannels.endpointId, endpoint.id),
     with: { channel: true },
   })
-  const list = rows.map((r) => r.channel).filter((c): c is ChannelRow => Boolean(c))
+  const list = rows
+    .map((r) => r.channel)
+    .filter(
+      (c): c is ChannelRow =>
+        Boolean(c) && c!.userId === endpoint.userId && c!.status === "active",
+    )
   if (list.length > 0) return list
   if (endpoint.channelId) {
     const fallback = await db.query.channels.findFirst({
-      where: eq(channels.id, endpoint.channelId),
+      where: and(eq(channels.id, endpoint.channelId), eq(channels.userId, endpoint.userId)),
     })
-    if (fallback) return [fallback]
+    if (fallback && fallback.status === "active") return [fallback]
   }
   return []
 }
@@ -151,31 +156,46 @@ export async function sendToChannels(
   source?: PushSourceMeta,
   opts?: SendOptions,
 ): Promise<DetailedPushResult> {
-  if (source?.type !== "channel_test" && (await stashIfMuted(db, messageObj, source?.label ?? source?.type ?? "push"))) {
-    const details = channelList.map((channel) => ({
-      channelId: channel.id,
-      channelName: channel.name,
-      ok: true,
-      message: "全局静默中，已暂存",
-    }))
-    const result: DetailedPushResult = {
-      ok: true,
-      status: 200,
-      message: "全局静默中，已暂存待恢复后合并补发",
-      total: details.length,
-      successCount: details.length,
-      failedCount: 0,
-      details,
-    }
-    await recordPushHistory(db, { source, messageObj, details, ok: true })
-    return result
-  }
   const event =
     opts?.event ??
     (source?.type === "channel_test"
       ? "endpoint_push"
       : channelEventFromPayload(source, messageObj))
   const isTest = source?.type === "channel_test"
+  if (!isTest) {
+    const stashUserId = source?.userId ?? channelList[0]?.userId ?? ""
+    const stashed = await stashIfMuted(
+      db,
+      messageObj,
+      source?.label ?? source?.type ?? "push",
+      stashUserId
+        ? {
+            userId: stashUserId,
+            eventType: event,
+            channelIds: channelList.map((channel) => channel.id),
+          }
+        : undefined,
+    )
+    if (stashed) {
+      const details = channelList.map((channel) => ({
+        channelId: channel.id,
+        channelName: channel.name,
+        ok: true,
+        message: "全局静默中，已暂存",
+      }))
+      const result: DetailedPushResult = {
+        ok: true,
+        status: 200,
+        message: "全局静默中，已暂存待恢复后合并补发",
+        total: details.length,
+        successCount: details.length,
+        failedCount: 0,
+        details,
+      }
+      await recordPushHistory(db, { source, messageObj, details, ok: true, eventType: event })
+      return result
+    }
+  }
   const now = new Date()
   const timeZone = await getTimezone(db)
   const channelMutes = await getChannelMutes(db)

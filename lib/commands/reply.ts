@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import { channels } from "@/lib/db/schema/channels"
 import { CHANNEL_TYPES } from "@/lib/channels"
-import type { PushDb } from "@/lib/push"
+import { isChannelSubscribed, CHANNEL_EVENT_TYPES, type ChannelEventType } from "@/lib/channels/events"
+import { sendToChannels, type PushDb } from "@/lib/push"
 import { pushCmccText } from "@/lib/cmcc/gateway"
 import { sendTelegramText } from "@/lib/telegram/api"
 import { pushQqText } from "@/lib/qq/gateway"
@@ -9,13 +10,12 @@ import { sendText } from "@/lib/weixin/ilink"
 import { parseWeixinConfig, weixinAccountFromChannel } from "@/lib/weixin/config"
 import { getWeixinRuntimeEnv } from "@/lib/weixin/transport"
 import {
+  claimMutedStash,
   clearMute,
-  clearMutedStash,
   getMuteUntil,
   isGlobalMuted,
   stashMutedPush,
   takeExpiredChannelMutes,
-  takeMutedStash,
   type StashedPush,
 } from "./store"
 
@@ -62,17 +62,32 @@ export async function replyViaChannel(env: CloudflareEnv, channel: ChannelRow, t
   throw new Error(`unsupported_channel:${channel.type}`)
 }
 
-async function listClawChannels(db: PushDb): Promise<ChannelRow[]> {
-  const list = await db.query.channels.findMany({
-    where: eq(channels.status, "active"),
-  })
-  return list.filter(
-    (c) =>
-      c.type === CHANNEL_TYPES.WEIXIN ||
-      c.type === CHANNEL_TYPES.QQ ||
-      c.type === CHANNEL_TYPES.CMCC ||
-      c.type === CHANNEL_TYPES.TELEGRAM,
-  )
+interface StashScopeGroup {
+  key: string
+  userId: string
+  eventType: ChannelEventType
+  channelIds: string[]
+  entries: StashedPush[]
+}
+
+function groupStashByScope(stash: StashedPush[]): StashScopeGroup[] {
+  const groups = new Map<string, StashScopeGroup>()
+  for (const entry of stash) {
+    if (!entry || typeof entry !== "object") continue
+    const userId = typeof entry.userId === "string" ? entry.userId : ""
+    const channelIds = Array.isArray(entry.channelIds)
+      ? entry.channelIds.filter((id): id is string => typeof id === "string" && id !== "")
+      : []
+    if (!userId || channelIds.length === 0) continue
+    const eventType = (CHANNEL_EVENT_TYPES as readonly string[]).includes(entry.eventType ?? "")
+      ? (entry.eventType as ChannelEventType)
+      : "endpoint_push"
+    const key = `${userId}|${eventType}|${[...channelIds].sort().join(",")}`
+    const group = groups.get(key) ?? { key, userId, eventType, channelIds, entries: [] }
+    group.entries.push(entry)
+    groups.set(key, group)
+  }
+  return [...groups.values()]
 }
 
 function buildStashMessage(list: StashedPush[]): string {
@@ -84,18 +99,41 @@ function buildStashMessage(list: StashedPush[]): string {
   return lines.join("\n")
 }
 
-export async function flushMutedStash(db: PushDb, env: CloudflareEnv): Promise<number> {
-  const stash = await takeMutedStash(db)
+export async function flushMutedStash(db: PushDb): Promise<number> {
+  const stash = await claimMutedStash(db)
   await clearMute(db)
-  await clearMutedStash(db)
   if (stash.length === 0) return 0
-  const text = buildStashMessage(stash)
-  const list = await listClawChannels(db)
-  for (const channel of list) {
+  const groups = groupStashByScope(stash)
+  for (const group of groups) {
+    let rows: ChannelRow[]
     try {
-      await replyViaChannel(env, channel, text)
+      rows = await db.query.channels.findMany({
+        where: inArray(channels.id, group.channelIds),
+      })
     } catch (error) {
-      console.warn(`[commands] flush stash to ${channel.type} failed`, error)
+      console.warn("[commands] flush stash load channels failed", error)
+      continue
+    }
+    const valid = rows.filter(
+      (channel) =>
+        channel.userId === group.userId &&
+        channel.status === "active" &&
+        isChannelSubscribed(channel.subscribedEvents, group.eventType),
+    )
+    if (valid.length === 0) continue
+    const message = {
+      title: `【补发】静默期间 ${group.entries.length} 条暂存消息`,
+      body: buildStashMessage(group.entries),
+      text: buildStashMessage(group.entries),
+    }
+    try {
+      await sendToChannels(db, valid, message, {
+        type: "command",
+        label: "静默补发",
+        userId: group.userId,
+      }, { event: group.eventType })
+    } catch (error) {
+      console.warn("[commands] flush stash send failed", error)
     }
   }
   return stash.length
@@ -121,14 +159,34 @@ export async function resumeExpiredChannelMutes(
 
 export async function maybeAutoResumeMute(db: PushDb, env: CloudflareEnv, now = Date.now()): Promise<void> {
   const until = await getMuteUntil(db)
-  if (until !== null && until <= now) await flushMutedStash(db, env)
+  if (until !== null && until <= now) await flushMutedStash(db)
   await resumeExpiredChannelMutes(db, env, now)
 }
 
-export async function stashIfMuted(db: PushDb, messageObj: Record<string, any>, sourceLabel: string, now = Date.now()): Promise<boolean> {
+export interface MutedStashScope {
+  userId: string
+  eventType: ChannelEventType
+  channelIds: string[]
+}
+
+export async function stashIfMuted(
+  db: PushDb,
+  messageObj: Record<string, any>,
+  sourceLabel: string,
+  scope?: MutedStashScope,
+  now = Date.now(),
+): Promise<boolean> {
   if (!(await isGlobalMuted(db, now))) return false
   const title = typeof messageObj?.title === "string" ? messageObj.title : ""
   const body = String(messageObj?.text ?? messageObj?.body ?? messageObj?.content ?? "").replace(/\s+/g, " ").trim()
-  await stashMutedPush(db, { title, summary: body.slice(0, 100), sourceLabel, at: new Date(now).toISOString() })
+  await stashMutedPush(db, {
+    title,
+    summary: body.slice(0, 100),
+    sourceLabel,
+    at: new Date(now).toISOString(),
+    userId: scope?.userId,
+    eventType: scope?.eventType,
+    channelIds: scope?.channelIds,
+  })
   return true
 }

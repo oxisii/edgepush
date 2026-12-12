@@ -68,7 +68,7 @@ async function processMessages(
         reply: (t) => replyViaChannel(env, channel, t),
       })
       if (outcome.handled && outcome.flushStash) {
-        await flushMutedStash(db, env)
+        await flushMutedStash(db)
       }
     } catch (error) {
       console.warn(`[commands] inbox message failed on ${channel.type}`, error)

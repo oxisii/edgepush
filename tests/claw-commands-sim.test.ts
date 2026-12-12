@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { processInboundText } from "@/lib/commands/engine"
 import { flushMutedStash, stashIfMuted } from "@/lib/commands/reply"
 import { handleFetch } from "@/workers/do/cmcc/router"
@@ -6,6 +6,11 @@ import { handleFetch as qqHandleFetch } from "@/workers/do/qq/router"
 import { INBOX_KEY } from "@/workers/do/shared"
 import { SHORT_CONNECT_STATE_KEY } from "@/workers/do/short-connect"
 import { extractWeixinText } from "@/lib/weixin/poll"
+
+const cfEnv = vi.hoisted(() => ({ current: {} as any }))
+vi.mock("@opennextjs/cloudflare", () => ({
+  getCloudflareContext: () => ({ env: cfEnv.current }),
+}))
 
 function settingsDbStub(rows: Record<string, string>, channelRows: any[] = []) {
   const extractKey = (where: any): string => {
@@ -44,9 +49,18 @@ function settingsDbStub(rows: Record<string, string>, channelRows: any[] = []) {
       }),
     }),
     delete: () => ({
-      where: async (where: any) => {
-        delete rows[extractKey(where)]
-      },
+      where: (where: any) => ({
+        returning: async () => {
+          const key = extractKey(where)
+          const value = rows[key] ?? null
+          delete rows[key]
+          return value === null ? [] : [{ key, value }]
+        },
+        then: async (resolve: any) => {
+          delete rows[extractKey(where)]
+          resolve(undefined)
+        },
+      }),
     }),
   } as any
 }
@@ -214,7 +228,11 @@ describe("本地模拟：三渠道入站指令与回复", () => {
     const sentTo: string[] = []
     const qqChannel = { id: "qq1", name: "QQ 机器人", type: "qq", status: "active", botToken: "appid", secret: "secret", chatId: "", userId: "u1" }
     const db = settingsDbStub({ command_mute_until: new Date(Date.now() + 3600_000).toISOString() }, [qqChannel] as any)
-    const muted = await stashIfMuted(db, { title: "告警", text: "服务挂了" }, "监控A")
+    const muted = await stashIfMuted(db, { title: "告警", text: "服务挂了" }, "监控A", {
+      userId: "u1",
+      eventType: "endpoint_push",
+      channelIds: ["qq1"],
+    })
     expect(muted).toBe(true)
 
     const env: any = {
@@ -223,13 +241,14 @@ describe("本地模拟：三渠道入站指令与回复", () => {
         get: () => ({
           fetch: async (_url: string, init?: RequestInit) => {
             const body = JSON.parse(String(init?.body ?? "{}"))
-            sentTo.push(body.body)
+            if (_url.endsWith("/push")) sentTo.push(body.body)
             return new Response(JSON.stringify({ ok: true, data: { messageId: "m" } }), { status: 200 })
           },
         }),
       },
     }
-    await flushMutedStash(db, env)
+    cfEnv.current = env
+    await flushMutedStash(db)
     expect(sentTo.length).toBe(1)
     expect(sentTo[0]).toContain("暂存了 1 条推送")
     expect(sentTo[0]).toContain("告警")

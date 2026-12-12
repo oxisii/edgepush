@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Loader2 } from "lucide-react"
 import {
   FormControl,
@@ -286,11 +287,11 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
         </Button>
       </div>
 
-      <div className="text-sm">
-        连接状态：
-        <span className="ml-1 font-medium text-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">连接状态</span>
+        <StatusBadge tone={!connected ? "idle" : hasContext ? "success" : "pending"}>
           {!connected ? "未连接" : hasContext ? "已连接，会话就绪" : "已连接，等待收件人发消息"}
-        </span>
+        </StatusBadge>
       </div>
       {(form.formState.errors.botToken || form.formState.errors.webhook) && (
         <p className="text-sm font-medium text-destructive">请先扫码连接个人微信</p>

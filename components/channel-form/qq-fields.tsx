@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Copy, Loader2 } from "lucide-react"
 import {
   FormControl,
@@ -204,17 +205,25 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
     return `${m} 分 ${String(s).padStart(2, "0")} 秒`
   }
 
-  const connectedText = !credentialsFilled
-    ? "未填写本通道的 AppID/AppSecret"
+  const connection = !credentialsFilled
+    ? { tone: "idle" as const, label: "未连接", detail: "未填写本通道的 AppID/AppSecret" }
     : !status
       ? channelId
-        ? "查询中"
-        : "保存渠道后可查询连接状态"
+        ? { tone: "pending" as const, label: "查询中", detail: "" }
+        : { tone: "idle" as const, label: "未连接", detail: "保存渠道后可查询连接状态" }
       : status.bindingWindow.active
-        ? `绑定窗口内 · 剩余 ${formatRemaining(status.bindingWindow.remainingMs)}（发一条消息即绑定并断开）`
+        ? {
+            tone: "pending" as const,
+            label: "绑定窗口内",
+            detail: `剩余 ${formatRemaining(status.bindingWindow.remainingMs)}，发一条消息即绑定并断开`,
+          }
         : status.connected
-          ? "短连中 · 正在收指令"
-          : `短连轮询 · 每 ${status.pollIntervalMinutes} 分钟收一次入站（推送走 REST API）`
+          ? { tone: "success" as const, label: "短连中", detail: "正在收指令" }
+          : {
+              tone: "idle" as const,
+              label: "短连轮询",
+              detail: `每 ${status.pollIntervalMinutes} 分钟收一次入站，推送走 REST API`,
+            }
 
   return (
     <>
@@ -293,9 +302,10 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         </Button>
       </div>
 
-      <div className="text-sm">
-        连接状态：
-        <span className="ml-1 font-medium text-foreground">{connectedText}</span>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">连接状态</span>
+        <StatusBadge tone={connection.tone}>{connection.label}</StatusBadge>
+        {connection.detail ? <span className="text-muted-foreground">{connection.detail}</span> : null}
       </div>
       {credentialsFilled && status?.configured && (
         <div className="space-y-1 text-sm text-muted-foreground">

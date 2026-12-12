@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Loader2 } from "lucide-react"
 import {
   FormControl,
@@ -137,17 +138,21 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
   const formatTime = (ts: number | null) =>
     ts ? formatZoneDateTime(new Date(ts)) : "无"
 
-  const connectedText = !keyFilled
-    ? "未填写本通道的 CMCC_API_KEY"
+  const connection = !keyFilled
+    ? { tone: "idle" as const, label: "未连接", detail: "未填写本通道的 CMCC_API_KEY" }
     : !status
       ? channelId
-        ? "查询中"
-        : "保存渠道后可查询连接状态"
+        ? { tone: "pending" as const, label: "查询中", detail: "" }
+        : { tone: "idle" as const, label: "未连接", detail: "保存渠道后可查询连接状态" }
       : status.connected && status.authenticated
-        ? "按需连接 · 在线（空闲 25 秒后自动断开）"
+        ? { tone: "success" as const, label: "在线", detail: "按需连接，空闲 25 秒后自动断开" }
         : status.connected
-          ? "按需连接 · 连接中"
-          : `未连接（按需）· 上次连接 ${formatTime(status.lastConnectAt)}`
+          ? { tone: "pending" as const, label: "连接中", detail: "按需连接" }
+          : {
+              tone: "idle" as const,
+              label: "未连接",
+              detail: `按需连接 · 上次连接 ${formatTime(status.lastConnectAt)}`,
+            }
 
   const lastError =
     status?.lastError && !(status.hasRecipient && status.lastError.startsWith("尚无默认接收人"))
@@ -205,9 +210,10 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
         </Button>
       </div>
 
-      <div className="text-sm">
-        连接状态：
-        <span className="ml-1 font-medium text-foreground">{connectedText}</span>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">连接状态</span>
+        <StatusBadge tone={connection.tone}>{connection.label}</StatusBadge>
+        {connection.detail ? <span className="text-muted-foreground">{connection.detail}</span> : null}
       </div>
       {keyFilled && status?.configured && (
         <div className="text-sm text-muted-foreground">

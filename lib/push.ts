@@ -29,7 +29,6 @@ export interface ChannelPushDetail {
   channelName: string
   ok: boolean
   message: string
-  /** send=已尝试发送；skip=未订阅跳过；hold=静默时段暂存 */
   status?: "send" | "skip" | "hold"
 }
 
@@ -41,7 +40,6 @@ export interface DetailedPushResult extends PushResult {
 }
 
 export interface SendOptions {
-  /** 显式指定渠道事件类型；缺省由消息体与来源推导 */
   event?: ChannelEventType
 }
 

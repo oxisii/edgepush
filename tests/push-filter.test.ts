@@ -54,7 +54,6 @@ function fmt(minutes: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 }
 
-/** 以当前时刻为中心的 20 分钟静默窗（跨越午夜时自然成为跨午夜窗口） */
 function nowSilentWindow(): { start: string; end: string } {
   const now = new Date()
   const sgtMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 8 * 60) % 1440

@@ -39,7 +39,6 @@ function payloadTitle(payload: string): { title: string; url: string | null } {
   }
 }
 
-/** 静默结束后合并一条补发：逐条列出事件与标题，注明暂存条数 */
 export function composeHoldMessage(rows: HeldMessage[], now: Date): Record<string, any> | null {
   if (rows.length === 0) return null
   const lines = rows.map((row) => {
@@ -60,7 +59,6 @@ export function composeHoldMessage(rows: HeldMessage[], now: Date): Record<strin
   }
 }
 
-/** 每轮任务扫描暂存队列：静默已结束的通道合并补发一条，失败保留到下一轮 */
 export async function flushChannelHolds(db: PushDb, now = new Date()): Promise<{
   flushedChannels: number
   flushedMessages: number

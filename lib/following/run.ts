@@ -30,7 +30,6 @@ export interface CheckResult {
   newItems: number
   /** 实际推送的条目数 */
   pushed: number
-  /** 攒进每日摘要待发队列的条目数 */
   queued: number
   /** 预发布被跳过的条目数 */
   skippedPrerelease: number
@@ -39,7 +38,6 @@ export interface CheckResult {
 
 export type FollowingDeliveryMode = "mute" | "digest" | "immediate"
 
-/** 静音不推也不进摘要队列；摘要开关开则攒批，否则照旧即时推 */
 export function followingDeliveryMode(
   following: Pick<Following, "notify" | "digestEnabled">,
 ): FollowingDeliveryMode {
@@ -92,7 +90,6 @@ function buildPushPayload(following: Following, item: FeedItem, now: Date, displ
   }
 }
 
-/** 已见于集合且未重复记录；digestQueuedAt 非空表示攒进每日摘要待发队列 */
 async function insertSeenItem(
   db: PushDb,
   followingId: string,

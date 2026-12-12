@@ -13,7 +13,6 @@ import { flushChannelHolds } from "@/lib/hold-queue"
 export const DIGEST_TIME_KEY = "digest_time"
 export const DIGEST_LAST_DATE_KEY = "digest_last_date"
 export const DEFAULT_DIGEST_TIME = "09:00"
-/** 摘要正文逐条上限，超出截断并注明余数 */
 export const DIGEST_MAX_ITEMS = 20
 
 export interface DigestItem {
@@ -58,7 +57,6 @@ export async function markDigestDelivered(db: PushDb, now: Date): Promise<void> 
     .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: now.toISOString() } })
 }
 
-/** 无条目返回 null；标题含追踪名与条数，正文逐条列标题（有链接带链接），条数过多截断并注明余数 */
 export function composeDigestMessage(
   followingName: string,
   items: DigestItem[],
@@ -92,7 +90,6 @@ export interface DigestDeliveryResult {
   itemsDelivered: number
 }
 
-/** 到点把每条追踪攒的条目合成一条推到该追踪的通道；无新条目不推；投递失败条目保留到下一摘要时点 */
 export async function deliverPendingDigests(
   db: PushDb,
   now = new Date(),
@@ -140,7 +137,6 @@ export async function deliverPendingDigests(
         message,
         { type: "digest", label: following.name, userId: following.userId },
       )
-      // 暂存与跳过都算已处理（暂存由补发任务送出）；仅真实发送失败保留到下一摘要时点
       const sendFailed = result.details.some((d) => d.status === "send" && !d.ok)
       if (!sendFailed) {
         await db
@@ -165,7 +161,6 @@ export async function deliverPendingDigests(
   return { followingsDelivered, itemsDelivered }
 }
 
-/** 摘要投递任务：先补发静默暂存，再到点投递每日摘要；没到期空轮询 */
 export async function runDigestDelivery(
   db: PushDb,
   now = new Date(),

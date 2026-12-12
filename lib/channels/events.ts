@@ -44,25 +44,21 @@ export function hhmmToMinutes(value: string): number {
   return h * 60 + m
 }
 
-/** 新加坡时间（UTC+8，无夏令时）的当天分钟数 */
 export function sgtMinutesOfDay(now: Date): number {
   const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes()
   return (utcMinutes + SGT_OFFSET_MINUTES) % (24 * 60)
 }
 
-/** 新加坡时间的星期（0=周日 … 6=周六） */
 export function sgtDayOfWeek(now: Date): number {
   const shifted = new Date(now.getTime() + SGT_OFFSET_MINUTES * 60_000)
   return shifted.getUTCDay()
 }
 
-/** 新加坡时间日期键 YYYY-MM-DD */
 export function sgtDateKey(now: Date): string {
   const shifted = new Date(now.getTime() + SGT_OFFSET_MINUTES * 60_000)
   return shifted.toISOString().slice(0, 10)
 }
 
-/** 由消息体与来源推导渠道事件类型 */
 export function channelEventFromPayload(
   source: Pick<PushSourceMeta, "type"> | undefined,
   messageObj: Record<string, any>,
@@ -112,7 +108,6 @@ export interface ChannelEventConfig {
   silentEnd: string | null
 }
 
-/** null 或空数组视为全订阅（老渠道迁移后行为不变） */
 export function parseSubscribedEvents(raw: string | null | undefined): ChannelEventType[] | null {
   if (raw === null || raw === undefined || raw.trim() === "") return null
   try {
@@ -148,7 +143,6 @@ export function isInSilentPeriod(
 
 export type ChannelSendDecision = "send" | "skip" | "hold"
 
-/** 发送层统一过滤：未订阅跳过、静默时段暂存；通道测试永远放行 */
 export function resolveChannelSendDecision(
   config: ChannelEventConfig,
   event: ChannelEventType,
@@ -161,7 +155,6 @@ export function resolveChannelSendDecision(
   return "send"
 }
 
-/** 每日到点判定：已过设定时间且当天（新加坡时间）未跑过 */
 export function isDailyTimeDue(
   now: Date,
   timeHHMM: string,
@@ -171,7 +164,6 @@ export function isDailyTimeDue(
   return sgtMinutesOfDay(now) >= time && sgtDateKey(now) !== lastDateKey
 }
 
-/** 每周到点判定：星期匹配且当天到点 */
 export function isWeeklyTimeDue(
   now: Date,
   weekday: number,

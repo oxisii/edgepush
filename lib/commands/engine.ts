@@ -32,7 +32,13 @@ import {
   parseCommand,
   type ParsedCommand,
 } from "./parser"
-import { isAiCommandEnabled, isRateLimited, getAiCommandPrompt, recordInbound } from "./store"
+import {
+  claimUnknownHelpMenu,
+  getAiCommandPrompt,
+  isAiCommandEnabled,
+  isRateLimited,
+  recordInbound,
+} from "./store"
 
 interface InboundChannel {
   id: string
@@ -114,6 +120,24 @@ async function replyNoticeWithMenu(
   await req.reply(menu).catch(() => {})
   await recordCommandHistory(req.db, req, commandName, text, true)
   return { handled: true, command: commandName, reply: text, menu, access }
+}
+
+async function replyUnrecognized(
+  req: InboundRequest,
+  text: string,
+  access: CommandAccess,
+  now: Date,
+): Promise<InboundOutcome> {
+  const withMenu = await claimUnknownHelpMenu(req.db, {
+    channelId: req.channel.id,
+    senderId: req.senderId,
+    now,
+  })
+  const menu = withMenu ? helpText(commandLang(req.languageCode)) : undefined
+  await req.reply(text).catch(() => {})
+  if (menu) await req.reply(menu).catch(() => {})
+  await recordCommandHistory(req.db, req, null, text, true)
+  return { handled: true, command: null, reply: text, menu, access }
 }
 
 function needsAiClassification(command: ParsedCommand | null): boolean {
@@ -244,15 +268,11 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
         return replyNoticeWithMenu(req, muteDurationText(), exact.name, access)
       } else {
         const text = result.kind === "error" ? aiUnavailableText() : unknownCommandText()
-        return replyNoticeWithMenu(req, text, null, access)
+        return replyUnrecognized(req, text, access, now)
       }
     } else {
-      return replyNoticeWithMenu(
-        req,
-        exact ? muteDurationText() : unknownCommandText(),
-        exact ? exact.name : null,
-        access,
-      )
+      if (exact) return replyNoticeWithMenu(req, muteDurationText(), exact.name, access)
+      return replyUnrecognized(req, unknownCommandText(), access, now)
     }
   }
 

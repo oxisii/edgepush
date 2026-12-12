@@ -2,21 +2,14 @@
 
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { StatusBadge } from "@/components/ui/status-badge"
 import { Loader2 } from "lucide-react"
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
+import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
 import { useEffect, useRef, useState } from "react"
 import { useToast } from "@/components/ui/use-toast"
-import { InfoHint } from "@/components/shell/info-hint"
 import { parseWeixinConfig, stringifyWeixinConfig } from "@/lib/weixin/config"
+import { FormSection, StatusRow, TextField, ActionsRow } from "./shared"
 
 interface WeixinFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -237,86 +230,77 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
 
   return (
     <>
-      <div className="flex items-center gap-1 kumo-title-group">
-        连接个人微信
-        <InfoHint label="连接说明">
-          用微信扫描二维码连接个人微信。连接后，让默认收件人先给这个号发一条消息，再点「刷新会话」。之后创建推送接口，用 POST /api/push/:id 发纯文本。发送前会自动刷新会话；若部署了 Cron，Worker 也会每 5 分钟维护连接
-        </InfoHint>
-      </div>
-
-      {qrSvg && (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-kumo-hairline bg-kumo-base p-4">
-          <div
-            className="aspect-square h-auto w-full max-w-[13rem] text-foreground sm:max-w-[13.5rem]"
-            dangerouslySetInnerHTML={{ __html: qrSvg }}
-          />
-          <p className="text-sm text-muted-foreground">
-            {STATUS_TEXT[status] || (connecting ? "等待扫码" : "请使用微信扫码")}
-          </p>
-          <p className="text-xs text-muted-foreground">二维码约 5 分钟内有效</p>
-        </div>
-      )}
-
-      {status === "need_verifycode" && (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            value={verifyCode}
-            onChange={(event) => setVerifyCode(event.target.value)}
-            placeholder="请输入微信验证码"
-            inputMode="numeric"
-            className="w-full"
-          />
-          <Button type="button" variant="outline" className="w-full shrink-0 sm:w-auto" onClick={submitVerifyCode}>
-            提交验证码
-          </Button>
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={startConnect} disabled={connecting}>
-          {(connecting) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {connected ? "重新扫码连接" : "扫码连接微信"}
-        </Button>
-        <Button type="button" variant="outline" onClick={refreshSession} disabled={refreshing}>
-          {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          刷新会话
-        </Button>
-        <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !hasContext}>
-          {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          测试
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">连接状态</span>
-        <StatusBadge tone={!connected ? "idle" : hasContext ? "success" : "pending"}>
-          {!connected ? "未连接" : hasContext ? "已连接，会话就绪" : "已连接，等待收件人发消息"}
-        </StatusBadge>
-      </div>
-      {(form.formState.errors.botToken || form.formState.errors.webhook) && (
-        <p className="text-sm font-medium text-destructive">请先扫码连接个人微信</p>
-      )}
-
-      <FormField
-        control={form.control}
-        name="chatId"
-        render={({ field }) => (
-          <FormItem>
-            <div className="flex items-center gap-1">
-              <FormLabel>
-                默认收件人 ID
-                <span className="ml-1 text-kumo-text-danger">*</span>
-              </FormLabel>
-              <InfoHint label="默认收件人">
-                默认是扫码者自己。若要发给别人，把对方的用户 ID 填在这里，并让对方先给这个微信发一条消息
-              </InfoHint>
-            </div>
-            <FormControl>
-              <Input placeholder="扫码成功后自动填入，可改为实际收件人" className="font-mono" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
+      <FormSection
+        title="连接微信"
+        hintLabel="连接说明"
+        hint={
+          <>
+            <p>扫码连接个人微信，让默认收件人先发一条消息，再点「刷新」</p>
+            <p>之后用 POST /api/push/:id 发纯文本；部署 Cron 后 Worker 每 5 分钟维护连接</p>
+          </>
+        }
+      >
+        {qrSvg && (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-kumo-hairline bg-kumo-base p-4">
+            <div
+              className="aspect-square h-auto w-full max-w-[13rem] text-foreground sm:max-w-[13.5rem]"
+              dangerouslySetInnerHTML={{ __html: qrSvg }}
+            />
+            <p className="text-sm text-muted-foreground">
+              {STATUS_TEXT[status] || (connecting ? "等待扫码" : "请使用微信扫码")}
+            </p>
+            <p className="text-xs text-muted-foreground">二维码约 5 分钟内有效</p>
+          </div>
         )}
+
+        {status === "need_verifycode" && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              value={verifyCode}
+              onChange={(event) => setVerifyCode(event.target.value)}
+              placeholder="微信验证码"
+              inputMode="numeric"
+              className="w-full"
+            />
+            <Button type="button" variant="outline" className="w-full shrink-0 sm:w-auto" onClick={submitVerifyCode}>
+              提交
+            </Button>
+          </div>
+        )}
+
+        <ActionsRow>
+          <Button type="button" variant="outline" onClick={startConnect} disabled={connecting}>
+            {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {connected ? "重新扫码" : "扫码连接"}
+          </Button>
+          <Button type="button" variant="outline" onClick={refreshSession} disabled={refreshing}>
+            {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            刷新
+          </Button>
+          <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !hasContext}>
+            {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            测试
+          </Button>
+        </ActionsRow>
+
+        <StatusRow
+          tone={!connected ? "idle" : hasContext ? "success" : "pending"}
+          label={!connected ? "未连接" : hasContext ? "已连接，会话就绪" : "已连接，等待收件人发消息"}
+        />
+        {(form.formState.errors.botToken || form.formState.errors.webhook) && (
+          <p className="text-sm font-medium text-destructive">请先扫码连接微信</p>
+        )}
+      </FormSection>
+
+      <TextField
+        form={form}
+        name="chatId"
+        label="默认收件人"
+        required
+        mono
+        placeholder="扫码后自动填入"
+        hintLabel="默认收件人"
+        hint="默认是扫码者自己；发给别人时填对方用户 ID，并让对方先发一条消息"
       />
 
       <FormField

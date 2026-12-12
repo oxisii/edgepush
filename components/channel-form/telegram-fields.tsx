@@ -1,20 +1,13 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Loader2 } from "lucide-react"
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
 import { useCallback, useEffect, useState } from "react"
 import { useToast } from "@/components/ui/use-toast"
 import { InfoHint } from "@/components/shell/info-hint"
+import { TextField } from "./shared"
 
 interface TelegramFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -194,75 +187,49 @@ export function TelegramFields({ form, channelId }: TelegramFieldsProps) {
 
   return (
     <>
-      <FormField
-        control={form.control}
+      <TextField
+        form={form}
         name="botToken"
-        render={({ field }) => (
-          <FormItem>
-            <div className="flex items-center gap-1">
-              <FormLabel>
-                Bot Token
-                <span className="text-kumo-text-danger ml-1">*</span>
-              </FormLabel>
-              <InfoHint label="如何获取 Bot Token">
-                通过{" "}
-                <a
-                  href="https://t.me/BotFather"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium underline underline-offset-4"
-                >
-                  Bot Father
-                </a>{" "}
-                申请创建一个新的机器人，之后在下方输入获取到的令牌
-              </InfoHint>
-            </div>
-            <FormControl>
-              <Input 
-                placeholder="请输入 Bot Token" 
-                className="font-mono"
-                {...field} 
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
+        label="Bot Token"
+        required
+        mono
+        placeholder="BotFather 获取的令牌"
+        hintLabel="如何获取 Bot Token"
+        hint={
+          <>
+            通过{" "}
+            <a
+              href="https://t.me/BotFather"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium underline underline-offset-4"
+            >
+              Bot Father
+            </a>{" "}
+            创建机器人后获取令牌
+          </>
+        }
       />
-      <FormField
-        control={form.control}
+      <TextField
+        form={form}
         name="chatId"
-        render={({ field }) => (
-          <FormItem>
-            <div className="flex items-center gap-1">
-              <FormLabel>
-                Chat ID
-                <span className="text-kumo-text-danger ml-1">*</span>
-              </FormLabel>
-              <InfoHint label="如何获取 Chat ID">
-                点击你的机器人，随便发送一条消息，之后点击上方的「获取会话 ID」按钮
-              </InfoHint>
-            </div>
-            <div className="flex gap-2">
-              <FormControl>
-                <Input 
-                  placeholder="请输入 Chat ID" 
-                  {...field} 
-                />
-              </FormControl>
-              <Button 
-                type="button"
-                variant="outline"
-                disabled={isLoading}
-                onClick={getChatId}
-              >
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                获取会话 ID
-              </Button>
-            </div>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+        label="Chat ID"
+        required
+        placeholder="点击右侧按钮自动获取"
+        hintLabel="如何获取 Chat ID"
+        hint="给机器人发一条消息，再点右侧「获取」"
+      >
+        <Button
+          type="button"
+          variant="outline"
+          className="shrink-0"
+          disabled={isLoading}
+          onClick={getChatId}
+        >
+          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          获取
+        </Button>
+      </TextField>
       {channelId ? (
         <div className="rounded-md border border-kumo-hairline px-3 py-3">
           <div className="flex items-center gap-1">
@@ -288,7 +255,7 @@ export function TelegramFields({ form, channelId }: TelegramFieldsProps) {
               disabled={refreshing}
               onClick={() => void refreshStatus()}
             >
-              刷新状态
+              刷新
             </Button>
             <Button
               type="button"
@@ -298,13 +265,13 @@ export function TelegramFields({ form, channelId }: TelegramFieldsProps) {
               onClick={removeWebhook}
             >
               {removing && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-              删除 webhook
+              删除 Webhook
             </Button>
           </div>
           <div className="mt-2 space-y-0.5 text-xs text-muted-foreground">
             {refreshing ? <p>正在读取 webhook 状态</p> : null}
             {!refreshing && !status ? (
-              <p>尚未读到 webhook 状态，点刷新状态重试{statusError ? `：${statusError}` : ""}</p>
+              <p>尚未读到 webhook 状态，点刷新重试{statusError ? `：${statusError}` : ""}</p>
             ) : null}
             {!refreshing && status && !status.configured ? <p>尚未设置 webhook</p> : null}
             {!refreshing && status && status.configured ? (

@@ -3,17 +3,11 @@
 import { useEffect, useState } from "react"
 import { UseFormReturn } from "react-hook-form"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import {
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from "@/components/ui/form"
+import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form"
 import { InfoHint } from "@/components/shell/info-hint"
+import { FieldGrid, FormSection, TextField } from "./shared"
 import {
   CHANNEL_EVENT_GROUP_LABELS,
   CHANNEL_EVENT_GROUPS,
@@ -49,16 +43,19 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
   }
 
   return (
-    <>
+    <FormSection
+      title="推送设置"
+      hintLabel="事件订阅说明"
+      hint={
+        <>
+          <p>只向该通道推送勾选的事件，通道测试不受限制</p>
+          <p>监控告警含故障与恢复，报告含系统日报与每周报告，推送含接口、定时、MCP 与集成</p>
+          <p>全部勾选与不勾选等效，都视为全订阅</p>
+        </>
+      }
+    >
       <div className="grid gap-1.5">
-        <div className="flex items-center gap-1.5">
-          <Label>事件订阅</Label>
-          <InfoHint>
-            <p>只向该通道推送勾选的事件，通道测试不受限制</p>
-            <p>监控告警含故障与恢复，报告含系统日报与每周报告，推送含接口、定时、MCP 与集成</p>
-            <p>全部勾选与不勾选等效，都视为全订阅</p>
-          </InfoHint>
-        </div>
+        <Label>事件订阅</Label>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {CHANNEL_EVENT_GROUPS.map((event) => (
             <label
@@ -94,35 +91,11 @@ export function EventSubscriptionFields({ form }: { form: UseFormReturn<ChannelF
         )}
       />
       {silentEnabled ? (
-        <div className="grid grid-cols-2 gap-3">
-          <FormField
-            control={form.control}
-            name="silentStart"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>开始</FormLabel>
-                <FormControl>
-                  <Input type="time" className="h-9" {...field} value={field.value ?? ""} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="silentEnd"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>结束</FormLabel>
-                <FormControl>
-                  <Input type="time" className="h-9" {...field} value={field.value ?? ""} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+        <FieldGrid>
+          <TextField form={form} name="silentStart" label="开始" type="time" inputClassName="h-9" />
+          <TextField form={form} name="silentEnd" label="结束" type="time" inputClassName="h-9" />
+        </FieldGrid>
       ) : null}
-    </>
+    </FormSection>
   )
 }

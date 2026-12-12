@@ -1,22 +1,13 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { StatusBadge } from "@/components/ui/status-badge"
 import { Loader2 } from "lucide-react"
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
 import { useCallback, useEffect, useState } from "react"
 import { useToast } from "@/components/ui/use-toast"
-import { InfoHint } from "@/components/shell/info-hint"
 import { formatZoneDateTime } from "@/lib/timezone"
+import { ActionsRow, FormSection, StatusRow, TextField } from "./shared"
 
 interface CmccFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -161,97 +152,79 @@ export function CmccFields({ form, channelId }: CmccFieldsProps) {
 
   return (
     <>
-      <div className="flex items-center gap-1 kumo-title-group">
-        中国移动新消息 ClawBot
-        <span className="font-normal text-muted-foreground">每个通道用自己的 CMCC_API_KEY 和独立连接</span>
-        <InfoHint label="说明">接收人、入站消息也按通道各自保存，互不影响</InfoHint>
-      </div>
+      <FormSection
+        title="移动云 ClawBot"
+        hintLabel="说明"
+        hint={
+          <>
+            <p>每个通道用自己的 CMCC_API_KEY 和独立连接</p>
+            <p>接收人、入站消息按通道各自保存，互不影响</p>
+          </>
+        }
+      >
+        <TextField
+          form={form}
+          name="secret"
+          label="API Key"
+          required
+          type="password"
+          autoComplete="off"
+          placeholder="本通道的 CMCC_API_KEY"
+        />
 
-      <FormField
-        control={form.control}
-        name="secret"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              CMCC_API_KEY
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input
-                type="password"
-                autoComplete="off"
-                placeholder="请输入本通道的 CMCC_API_KEY"
-                {...field}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
+        {!keyFilled && (
+          <p className="text-sm font-medium text-kumo-text-danger">
+            填写并保存 API Key 后才能连接和测试
+          </p>
         )}
-      />
 
-      {!keyFilled && (
-        <p className="text-sm font-medium text-kumo-text-danger">
-          请填写本通道的 CMCC_API_KEY，填写并保存后才能建立连接和测试推送
-        </p>
-      )}
+        <ActionsRow>
+          <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing || !channelId}>
+            {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            刷新
+          </Button>
+          <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !keyFilled || !channelId}>
+            {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            连接
+          </Button>
+          <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !keyFilled}>
+            {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            测试
+          </Button>
+        </ActionsRow>
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing || !channelId}>
-          {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          刷新状态
-        </Button>
-        <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !keyFilled || !channelId}>
-          {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          建立连接
-        </Button>
-        <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !keyFilled}>
-          {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          测试
-        </Button>
-      </div>
+        <StatusRow tone={connection.tone} label={connection.label} detail={connection.detail} />
+        {keyFilled && status?.configured && (
+          <div className="text-sm text-muted-foreground">
+            默认接收人：
+            <span className="ml-1 font-medium text-foreground">
+              {status.hasRecipient && status.recipient
+                ? `${status.recipient.id}（${status.recipient.source === "inbound" ? "最近入站发送方" : status.recipient.source}）`
+                : "尚未识别，留空接收人时将发给最近一次入站发送方"}
+            </span>
+            {lastError && (
+              <span className="ml-2 text-kumo-text-danger">最近错误：{lastError}</span>
+            )}
+          </div>
+        )}
+        {keyFilled && status?.configured && (status.pendingSends > 0 || status.retainedSends.length > 0) && (
+          <div className="text-sm text-muted-foreground">
+            待发队列：
+            <span className="ml-1 font-medium text-foreground">
+              待重试 {status.pendingSends} 条{status.retainedSends.length > 0 ? `，已保留 ${status.retainedSends.length} 条（三次重试失败，不会丢弃）` : ""}
+            </span>
+          </div>
+        )}
+      </FormSection>
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">连接状态</span>
-        <StatusBadge tone={connection.tone}>{connection.label}</StatusBadge>
-        {connection.detail ? <span className="text-muted-foreground">{connection.detail}</span> : null}
-      </div>
-      {keyFilled && status?.configured && (
-        <div className="text-sm text-muted-foreground">
-          默认接收人：
-          <span className="ml-1 font-medium text-foreground">
-            {status.hasRecipient && status.recipient
-              ? `${status.recipient.id}（${status.recipient.source === "inbound" ? "最近入站发送方" : status.recipient.source}）`
-              : "尚未识别，留空接收人时将发给最近一次入站发送方"}
-          </span>
-          {lastError && (
-            <span className="ml-2 text-kumo-text-danger">最近错误：{lastError}</span>
-          )}
-        </div>
-      )}
-      {keyFilled && status?.configured && (status.pendingSends > 0 || status.retainedSends.length > 0) && (
-        <div className="text-sm text-muted-foreground">
-          待发队列：
-          <span className="ml-1 font-medium text-foreground">
-            待重试 {status.pendingSends} 条{status.retainedSends.length > 0 ? `，已保留 ${status.retainedSends.length} 条（三次重试失败，不会丢弃）` : ""}
-          </span>
-        </div>
-      )}
-
-      <FormField
-        control={form.control}
+      <TextField
+        form={form}
         name="chatId"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>接收人（可选）</FormLabel>
-            <FormControl>
-              <Input placeholder="留空则发给最近一次入站发送方" className="font-mono" {...field} />
-            </FormControl>
-            <p className="text-sm text-muted-foreground">
-              填「默认接收人」显示的那串发送方标识（一串字符，不是手机号）；留空则发给最近一次给该 ClawBot 发消息的发送方
-            </p>
-            <FormMessage />
-          </FormItem>
-        )}
+        label="接收人"
+        mono
+        placeholder="留空则发给最近一次入站发送方"
+        hintLabel="接收人"
+        hint="填「默认接收人」显示的发送方标识（一串字符，不是手机号）；留空则发给最近一次给该 ClawBot 发消息的发送方"
       />
     </>
   )

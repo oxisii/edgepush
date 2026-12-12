@@ -1,15 +1,8 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
+import { TextField } from "./shared"
 
 interface DingtalkFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -18,39 +11,20 @@ interface DingtalkFieldsProps {
 export function DingtalkFields({ form }: DingtalkFieldsProps) {
   return (
     <>
-      <FormField
-        control={form.control}
+      <TextField
+        form={form}
         name="webhook"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              Webhook URL
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="请输入 Webhook 地址" 
-                className="font-mono"
-                {...field} 
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
+        label="Webhook"
+        required
+        mono
+        placeholder="https://oapi.dingtalk.com/robot/send?access_token=..."
       />
-      <FormField
-        control={form.control}
+      <TextField
+        form={form}
         name="secret"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>签名密钥</FormLabel>
-            <FormControl>
-              <Input placeholder="如果已配置加签，请输入签名密钥" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
+        label="签名密钥"
+        placeholder="加签时填写"
       />
     </>
   )
-} 
+}

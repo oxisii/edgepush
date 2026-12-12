@@ -1,15 +1,8 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
+import { TextField } from "./shared"
 
 interface WecomFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -17,27 +10,13 @@ interface WecomFieldsProps {
 
 export function WecomFields({ form }: WecomFieldsProps) {
   return (
-    <>
-      <FormField
-        control={form.control}
-        name="webhook"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              Webhook URL
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="请输入 Webhook 地址" 
-                className="font-mono"
-                {...field} 
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-    </>
+    <TextField
+      form={form}
+      name="webhook"
+      label="Webhook"
+      required
+      mono
+      placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..."
+    />
   )
-} 
+}

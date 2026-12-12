@@ -24,14 +24,13 @@ import {
   isAiCommandEnabled,
   setAiCommandEnabled,
 } from "@/lib/commands/store"
-import { hexToBytes, parseC2cEvent, verifyQqWebhookSignature } from "@/lib/qq/webhook"
 import {
   backoffDelayMs,
   isShortConnectPaused,
   nextShortConnectState,
   SHORT_CONNECT_BASE_BACKOFF_MS,
   SHORT_CONNECT_MAX_BACKOFF_MS,
-} from "@/workers/do/cmcc/short-connect"
+} from "@/workers/do/short-connect"
 import { extractWeixinText } from "@/lib/weixin/poll"
 
 function settingsDbStub(rows: Record<string, string>) {
@@ -61,22 +60,6 @@ function settingsDbStub(rows: Record<string, string>) {
       },
     }),
   } as any
-}
-
-function bytesToHex(bytes: Uint8Array): string {
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")
-}
-
-async function makeQqKeypair() {
-  const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair
-  const rawPublic = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey))
-  return { privateKey: pair.privateKey, secretHex: bytesToHex(rawPublic) }
-}
-
-async function signQq(secretHex: string, privateKey: CryptoKey, timestamp: string, body: string) {
-  const data = new TextEncoder().encode(`${timestamp}${body}`)
-  const sig = await crypto.subtle.sign("Ed25519", privateKey, data)
-  return bytesToHex(new Uint8Array(sig))
 }
 
 describe("指令解析", () => {
@@ -275,40 +258,7 @@ describe("静默与恢复", () => {
   })
 })
 
-describe("QQ webhook 验签", () => {
-  it("合法签名通过，伪造 body/签名拒绝", async () => {
-    const { privateKey, secretHex } = await makeQqKeypair()
-    const timestamp = "1765000000"
-    const body = JSON.stringify({ op: 0, t: "C2C_MESSAGE_CREATE", d: {} })
-    const signature = await signQq(secretHex, privateKey, timestamp, body)
-    expect(await verifyQqWebhookSignature(secretHex, timestamp, body, signature)).toBe(true)
-    expect(await verifyQqWebhookSignature(secretHex, timestamp, body + " ", signature)).toBe(false)
-    expect(await verifyQqWebhookSignature(secretHex, timestamp, body, bytesToHex(new Uint8Array(64)))).toBe(false)
-    expect(await verifyQqWebhookSignature("zz", timestamp, body, signature)).toBe(false)
-    expect(await verifyQqWebhookSignature(secretHex, "", body, signature)).toBe(false)
-  })
-
-  it("hexToBytes 非法输入抛错", () => {
-    expect(() => hexToBytes("abc")).toThrow()
-    expect(() => hexToBytes("zz")).toThrow()
-    expect(hexToBytes("00ff")).toEqual(new Uint8Array([0, 255]))
-  })
-
-  it("C2C 事件解析", () => {
-    const event = parseC2cEvent({
-      op: 0,
-      t: "C2C_MESSAGE_CREATE",
-      d: { id: "m1", content: " 帮助 ", author: { user_openid: "u_1" } },
-    })
-    expect(event).toEqual({ msgId: "m1", from: "u_1", content: "帮助" })
-    expect(parseC2cEvent({ op: 13 })).toBeNull()
-    expect(parseC2cEvent({ op: 0, t: "GROUP_AT_MESSAGE_CREATE", d: {} })).toBeNull()
-    expect(parseC2cEvent({ op: 0, t: "C2C_MESSAGE_CREATE", d: { author: {} } })).toBeNull()
-    expect(parseC2cEvent(null)).toBeNull()
-  })
-})
-
-describe("CMCC 短连退避", () => {
+describe("短连退避", () => {
   it("失败次数拉长退避并封顶", () => {
     expect(backoffDelayMs(1)).toBe(SHORT_CONNECT_BASE_BACKOFF_MS)
     expect(backoffDelayMs(2)).toBe(SHORT_CONNECT_BASE_BACKOFF_MS * 2)

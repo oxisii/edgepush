@@ -48,37 +48,3 @@ export async function handleDispatch(connection: QqConnection, t: string | null,
     await connection.finishBindingWindow()
   }
 }
-
-export async function handleWebhookC2c(
-  connection: QqConnection,
-  values: { msgId: string; from: string; content: string },
-): Promise<void> {
-  const sender = values.from.trim()
-  if (!sender) return
-  const msgId = values.msgId.trim()
-  const content = trimText(values.content, 2000)
-
-  await connection.storage().put(RECIPIENT_KEY, {
-    id: sender,
-    source: "inbound",
-    updatedAt: Date.now(),
-    messageId: msgId || undefined,
-    lastContent: trimText(values.content, 300),
-  } satisfies QqRecipient)
-
-  await connection.storage().put(LAST_INBOUND_KEY, {
-    msgId,
-    from: sender,
-    content,
-    at: Date.now(),
-    seq: 0,
-  } satisfies QqLastInbound)
-
-  await appendInbox(connection.storage(), INBOX_KEY, {
-    id: msgId || `in_${Date.now()}`,
-    from: sender,
-    content,
-    timestamp: Date.now(),
-    receivedAt: Date.now(),
-  }, MAX_INBOX)
-}

@@ -36,6 +36,7 @@ export const SCHEDULED_TASKS = [
   { key: "weekly_report", label: "每周报告投递" },
   { key: "weixin_poll", label: "微信轮询" },
   { key: "cmcc_poll", label: "CMCC 短连" },
+  { key: "qq_poll", label: "QQ 短连" },
 ] as const
 
 export type ScheduledTaskKey = (typeof SCHEDULED_TASKS)[number]["key"]
@@ -49,6 +50,8 @@ export const WEIXIN_POLL_INTERVAL_MINUTES = 5
 export const WEIXIN_POLL_TASK_KEY: ScheduledTaskKey = "weixin_poll"
 export const CMCC_POLL_INTERVAL_MINUTES = 5
 export const CMCC_POLL_TASK_KEY: ScheduledTaskKey = "cmcc_poll"
+export const QQ_POLL_INTERVAL_MINUTES = 5
+export const QQ_POLL_TASK_KEY: ScheduledTaskKey = "qq_poll"
 
 export function taskIntervalSettingKey(task: string): string {
   return `task_interval_min.${task}`
@@ -98,6 +101,7 @@ export function emptyTaskIntervals(): TaskIntervals {
     weekly_report: DEFAULT_TASK_INTERVAL_MINUTES,
     weixin_poll: WEIXIN_POLL_INTERVAL_MINUTES,
     cmcc_poll: CMCC_POLL_INTERVAL_MINUTES,
+    qq_poll: QQ_POLL_INTERVAL_MINUTES,
   }
 }
 

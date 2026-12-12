@@ -26,7 +26,7 @@ export const PASSIVE_REPLY_WINDOW_MS = 55 * 60_000
 export const HELLO_TIMEOUT_MS = 15_000
 export const READY_TIMEOUT_MS = 15_000
 export const TOKEN_REFRESH_LEEWAY_MS = 60_000
-// 按需连接：平时不连网关，换接收人时开一个绑定窗口，窗口内收一条入站即记接收人
+// 绑定窗口：窗口内收一条入站即记接收人
 export const BINDING_WINDOW_KEY = "bindingWindow"
 export const BINDING_WINDOW_MS = 10 * 60_000
 

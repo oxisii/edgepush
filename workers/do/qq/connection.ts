@@ -49,7 +49,7 @@ export interface QqHost extends QqRuntime {
   errorMessage(error: unknown): string
 }
 
-// 按需连接：平时完全不连网关（推送走官方 HTTP REST），只有换接收人时短暂打开绑定窗口
+// 推送走官方 HTTP REST；入站由定时短连收取，换接收人时另开一个绑定窗口
 export class QqConnection {
   ws: WebSocket | null = null
   ready = false
@@ -394,6 +394,6 @@ export class QqConnection {
     if (event.code && event.code !== 1000) {
       this.lastError = `QQ 网关连接关闭: ${event.code} ${event.reason || ""}`.trim()
     }
-    // 按需连接：断开后不重连，下次需要时（绑定窗口）再连
+    // 断开后不自动重连，等下一次短连或绑定窗口
   }
 }

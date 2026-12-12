@@ -109,6 +109,7 @@ describe("任务间隔读写", () => {
       "weekly_report",
       "weixin_poll",
       "cmcc_poll",
+      "qq_poll",
     ])
     for (const key of SCHEDULED_TASK_KEYS) {
       expect(intervals[key]).toBe(DEFAULT_TASK_INTERVAL_MINUTES)

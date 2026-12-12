@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/d1"
 import * as schema from "../lib/db/schema"
 import { pollWeixinChannels } from "../lib/weixin/poll"
 import { pollCmccChannels } from "../lib/cmcc/poll"
+import { pollQqChannels } from "../lib/qq/poll"
 import { maybeAutoResumeMute } from "../lib/commands/reply"
 import {
   runMonitorSweep,
@@ -73,6 +74,7 @@ export default {
     ctx.waitUntil(task("weekly_report", () => runWeeklyReportTask(db, now)))
     ctx.waitUntil(task("weixin_poll", () => pollWeixinChannels(env)))
     ctx.waitUntil(task("cmcc_poll", () => pollCmccChannels(env)))
+    ctx.waitUntil(task("qq_poll", () => pollQqChannels(env)))
     ctx.waitUntil(
       maybeAutoResumeMute(db, env, now.getTime()).catch((error) => {
         console.warn("[tasks] auto resume mute failed", error)

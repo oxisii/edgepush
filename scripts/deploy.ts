@@ -5,8 +5,15 @@ import { pathToFileURL } from 'url';
 import { resolveCronTrigger } from './cron-trigger';
 
 // Product name is OnPush; production uses Worker/D1 name `onpush`.
+export const DEFAULT_PROJECT_NAME = 'onpush';
+
+export const resolveProjectName = (value: string | undefined): string => {
+  const trimmed = value?.trim() ?? '';
+  return trimmed === '' ? DEFAULT_PROJECT_NAME : trimmed;
+};
+
 const dbName = process.env.D1_DATABASE_NAME || 'onpush';
-const projectName = process.env.PROJECT_NAME || 'onpush';
+const projectName = resolveProjectName(process.env.PROJECT_NAME);
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || '0a3ca4bc9d23a793826b69bcce206ad8';
 const wranglerConfigPath = path.resolve('wrangler.jsonc');
 

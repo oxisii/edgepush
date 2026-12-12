@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest"
 import {
+  CHANNEL_EVENT_GROUPS,
   CHANNEL_EVENT_TYPES,
   channelEventFromPayload,
+  channelEventGroup,
   isChannelSubscribed,
   isInSilentPeriod,
   isDailyTimeDue,
   isWeeklyTimeDue,
   isValidHHMM,
+  normalizeSubscribedEventsJson,
   parseHHMM,
   parseSubscribedEvents,
   resolveChannelSendDecision,
@@ -54,10 +57,39 @@ describe("事件订阅过滤", () => {
     expect(parseSubscribedEvents("[]")).toBeNull()
   })
 
-  it("按订阅列表过滤，未知事件名被剔除", () => {
-    expect(isChannelSubscribed('["monitor_down"]', "monitor_down")).toBe(true)
-    expect(isChannelSubscribed('["monitor_down"]', "monitor_up")).toBe(false)
-    expect(parseSubscribedEvents('["monitor_down","bogus"]')).toEqual(["monitor_down"])
+  it("按订阅组过滤，未知名被剔除", () => {
+    expect(isChannelSubscribed('["monitor"]', "monitor_down")).toBe(true)
+    expect(isChannelSubscribed('["monitor"]', "monitor_up")).toBe(true)
+    expect(isChannelSubscribed('["monitor"]', "heartbeat_timeout")).toBe(false)
+    expect(parseSubscribedEvents('["monitor","bogus"]')).toEqual(["monitor"])
+  })
+
+  it("老事件订阅迁移：组内任一已订阅则组订阅", () => {
+    expect(parseSubscribedEvents('["monitor_down"]')).toEqual(["monitor"])
+    expect(parseSubscribedEvents('["monitor_down","monitor_up"]')).toEqual(["monitor"])
+    expect(parseSubscribedEvents('["daily_digest"]')).toEqual(["report"])
+    expect(parseSubscribedEvents('["endpoint_push","mcp_push","integration","scheduled_push"]')).toEqual(["push"])
+    expect(parseSubscribedEvents('["heartbeat_timeout","cert_expiry"]')).toEqual(["heartbeat_timeout", "cert_expiry"])
+    expect(isChannelSubscribed('["monitor_down"]', "monitor_up")).toBe(true)
+    expect(isChannelSubscribed('["daily_digest"]', "weekly_report")).toBe(true)
+    expect(isChannelSubscribed('["mcp_push"]', "endpoint_push")).toBe(true)
+    expect(isChannelSubscribed('["mcp_push"]', "monitor_down")).toBe(false)
+    expect(isChannelSubscribed('["monitor_up","weekly_report"]', "daily_digest")).toBe(true)
+  })
+
+  it("写入归一化：老键收敛为组键，全订阅归空", () => {
+    expect(normalizeSubscribedEventsJson('["monitor_down","monitor"]')).toBe('["monitor"]')
+    expect(normalizeSubscribedEventsJson('[]')).toBeNull()
+    expect(normalizeSubscribedEventsJson(null)).toBeNull()
+    expect(normalizeSubscribedEventsJson('bad')).toBeNull()
+  })
+
+  it("组覆盖完备：每个事件归入组，组数为 6", () => {
+    expect(CHANNEL_EVENT_GROUPS.length).toBe(6)
+    for (const event of CHANNEL_EVENT_TYPES) {
+      expect(CHANNEL_EVENT_GROUPS).toContain(channelEventGroup(event))
+    }
+    expect(new Set(CHANNEL_EVENT_TYPES.map(channelEventGroup)).size).toBe(6)
   })
 })
 
@@ -128,8 +160,11 @@ describe("发送过滤决策", () => {
 
   it("未订阅跳过、静默暂存、正常发送", () => {
     expect(
-      resolveChannelSendDecision(SG, { ...silentConfig, silentEnabled: false, subscribedEvents: '["mcp_push"]' }, "monitor_down", night),
+      resolveChannelSendDecision(SG, { ...silentConfig, silentEnabled: false, subscribedEvents: '["push"]' }, "monitor_down", night),
     ).toBe("skip")
+    expect(
+      resolveChannelSendDecision(SG, { ...silentConfig, silentEnabled: false, subscribedEvents: '["mcp_push"]' }, "endpoint_push", night),
+    ).toBe("send")
     expect(resolveChannelSendDecision(SG, silentConfig, "monitor_down", night)).toBe("hold")
     expect(resolveChannelSendDecision(SG, { ...silentConfig, silentEnabled: false }, "monitor_down", night)).toBe("send")
   })

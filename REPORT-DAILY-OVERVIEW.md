@@ -58,8 +58,39 @@
 - 本地临时文件 `.env`/`.dev.vars`/`wrangler.jsonc` 均为 gitignore 内文件，验证后已删除；本地 D1 状态仅在本工作树 `.wrangler/`，未碰生产
 - 环境无交互式浏览器，UI 核查用 headless Chromium（CDP 驱动）完成，等价真浏览器渲染引擎，非截图工具伪造
 
-## 四、未覆盖
+## 四、第二轮：事件订阅合并（11 类 → 6 组）
+
+### 1. 分组方案（Roye 2026-12-12 22:48 定）
+| 组键 | 标签 | 合并的老事件 |
+| --- | --- | --- |
+| `monitor` | 监控告警 | monitor_down（监控故障）、monitor_up（监控恢复） |
+| `heartbeat_timeout` | 心跳超时 | heartbeat_timeout |
+| `cert_expiry` | 证书到期 | cert_expiry |
+| `following_update` | 追踪更新 | following_update |
+| `report` | 报告 | daily_digest（系统日报）、weekly_report（每周报告） |
+| `push` | 推送 | endpoint_push（接口）、scheduled_push（定时）、mcp_push、integration（集成） |
+
+- 11 个细粒度事件键 `CHANNEL_EVENT_TYPES` 与标签保留：`channelEventFromPayload` 推导、`push_history.event_type` 落库、日报/周报心跳统计、暂存队列条目标签全部继续用细粒度键，报告统计口径零变化
+- 订阅面收敛为组：`CHANNEL_EVENT_GROUPS` / `CHANNEL_EVENT_GROUP_LABELS`，`channelEventGroup` 做 11→6 映射
+
+### 2. 老订阅迁移（不丢语义）
+- 读取时迁移，不做 D1 数据迁移：`parseSubscribedEvents` 同时接受组键与老事件键，老键并入对应组去重，空/非法仍视为全订阅
+- 组内任一已订阅则组订阅：老渠道存 `["monitor_down"]` 视为订阅 `monitor` 组（连带放行 monitor_up）；`["mcp_push"]` 视为 `push` 组（连带放行接口/定时/集成推送）
+- 发送层 `isChannelSubscribed` / `resolveChannelSendDecision` 按组判定，入参仍是细粒度事件；全订阅（null/空串）语义不变，通道测试不受限不变
+- 写入归一化 `normalizeSubscribedEventsJson`：渠道表单保存、MCP create/update_channel 都写组键；MCP 传老事件名自动并入对应组，非法值回落全订阅
+- 存量 D1 行不回填，读取侧永久兼容；下一次经表单/MCP 保存即自然改写为组键
+
+### 3. UI 与 MCP 同步
+- 渠道表单事件订阅改渲染 6 组复选（`components/channel-form/event-subscription-fields.tsx`），`parseSubscribedForForm` 复用迁移逻辑，编辑老渠道时老键自动勾选到组；提示文案补组构成说明
+- MCP `create_channel`/`update_channel` 的 `subscribedEvents` 描述列出 6 个组键并注明老键自动并组；`list_channels` 输出经 `sanitizeChannel` 归一化为组键
+- `tests/channel-events.test.ts` 新增组迁移、写入归一化、组覆盖完备（每个事件恰归一组）用例；`tests/push-filter.test.ts` 未改断言全过，即老键存量的发送过滤回归由现有用例覆盖
+
+### 4. 第二轮验证
+- `tsc --noEmit` 0 错误；`pnpm build` 39/39 页通过；`vitest run` 35 文件 470 用例全过（含新增组迁移与组过滤用例）
+
+## 五、未覆盖
 - 生产 cron 首跑（部署后由协调员观察）
 - CMCC/QQ 等网关通道对日报事件的投递未逐通道实测（发送层入口统一过滤，Bark/echo 路径已实测）
+- 渠道表单 6 组复选的真浏览器目验未做（组件逻辑经 tsc/build 编译验证，迁移语义由同源函数 `parseSubscribedEvents` 的单测覆盖）
 
 DONE

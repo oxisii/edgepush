@@ -30,6 +30,43 @@ export const CHANNEL_EVENT_LABELS: Record<ChannelEventType, string> = {
   mcp_push: "MCP 推送",
 }
 
+export const CHANNEL_EVENT_GROUPS = [
+  "monitor",
+  "heartbeat_timeout",
+  "cert_expiry",
+  "following_update",
+  "report",
+  "push",
+] as const
+export type ChannelEventGroup = (typeof CHANNEL_EVENT_GROUPS)[number]
+
+export const CHANNEL_EVENT_GROUP_LABELS: Record<ChannelEventGroup, string> = {
+  monitor: "监控告警",
+  heartbeat_timeout: "心跳超时",
+  cert_expiry: "证书到期",
+  following_update: "追踪更新",
+  report: "报告",
+  push: "推送",
+}
+
+const LEGACY_EVENT_GROUP: Record<ChannelEventType, ChannelEventGroup> = {
+  monitor_down: "monitor",
+  monitor_up: "monitor",
+  heartbeat_timeout: "heartbeat_timeout",
+  cert_expiry: "cert_expiry",
+  following_update: "following_update",
+  daily_digest: "report",
+  weekly_report: "report",
+  integration: "push",
+  scheduled_push: "push",
+  endpoint_push: "push",
+  mcp_push: "push",
+}
+
+export function channelEventGroup(event: ChannelEventType): ChannelEventGroup {
+  return LEGACY_EVENT_GROUP[event]
+}
+
 export function isValidHHMM(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 }
@@ -107,24 +144,36 @@ export interface ChannelEventConfig {
   silentEnd: string | null
 }
 
-export function parseSubscribedEvents(raw: string | null | undefined): ChannelEventType[] | null {
+export function parseSubscribedEvents(raw: string | null | undefined): ChannelEventGroup[] | null {
   if (raw === null || raw === undefined || raw.trim() === "") return null
   try {
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return null
-    const list = parsed.filter((x): x is ChannelEventType =>
-      (CHANNEL_EVENT_TYPES as readonly string[]).includes(x),
-    )
-    return list.length > 0 ? list : null
+    const groups: ChannelEventGroup[] = []
+    for (const x of parsed) {
+      if (typeof x !== "string") continue
+      const group = (CHANNEL_EVENT_GROUPS as readonly string[]).includes(x)
+        ? (x as ChannelEventGroup)
+        : (CHANNEL_EVENT_TYPES as readonly string[]).includes(x)
+          ? LEGACY_EVENT_GROUP[x as ChannelEventType]
+          : null
+      if (group && !groups.includes(group)) groups.push(group)
+    }
+    return groups.length > 0 ? groups : null
   } catch {
     return null
   }
 }
 
+export function normalizeSubscribedEventsJson(raw: string | null | undefined): string | null {
+  const groups = parseSubscribedEvents(raw)
+  return groups === null ? null : JSON.stringify(groups)
+}
+
 export function isChannelSubscribed(raw: string | null | undefined, event: ChannelEventType): boolean {
   const list = parseSubscribedEvents(raw)
   if (list === null) return true
-  return list.includes(event)
+  return list.includes(channelEventGroup(event))
 }
 
 export function isInSilentPeriod(

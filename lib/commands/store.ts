@@ -8,6 +8,10 @@ export const MUTE_UNTIL_KEY = "command_mute_until"
 export const MUTE_STASH_KEY = "command_mute_stash"
 export const CHANNEL_MUTE_KEY = "command_channel_mute"
 export const CONFIRMED_INCIDENTS_KEY = "command_confirmed_incidents"
+export const LAST_INBOUND_KEY = "command_last_inbound"
+
+export const INBOUND_THROTTLE_MS = 60_000
+export const MAX_INBOUND_CHANNELS = 50
 
 export const MAX_STASHED_PUSHES = 20
 export const MAX_AI_CUSTOM_PROMPT = 500
@@ -196,6 +200,60 @@ export async function markIncidentsConfirmed(db: PushDb, ids: string[], now = ne
   const confirmed = await getConfirmedIncidents(db)
   for (const id of ids) confirmed[id] = now.toISOString()
   await writeSetting(db, CONFIRMED_INCIDENTS_KEY, JSON.stringify(confirmed))
+}
+
+export interface LastInboundEntry {
+  at: string
+  from: string
+}
+
+export type LastInboundMap = Record<string, LastInboundEntry>
+
+export async function getLastInboundMap(db: PushDb): Promise<LastInboundMap> {
+  const raw = await readSetting(db, LAST_INBOUND_KEY)
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
+    const map: LastInboundMap = {}
+    for (const [channelId, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const entry = value as Partial<LastInboundEntry> | null
+      if (!entry || typeof entry.at !== "string") continue
+      map[channelId] = { at: entry.at, from: typeof entry.from === "string" ? entry.from : "" }
+    }
+    return map
+  } catch {
+    return {}
+  }
+}
+
+export function lastInboundAtOf(map: LastInboundMap, channelId: string): string | null {
+  return map[channelId]?.at ?? null
+}
+
+export async function recordInbound(
+  db: PushDb,
+  opts: { channelId: string; senderId: string; now?: Date },
+): Promise<boolean> {
+  const now = opts.now ?? new Date()
+  try {
+    const map = await getLastInboundMap(db)
+    const previous = map[opts.channelId]
+    if (previous) {
+      const previousAt = Date.parse(previous.at)
+      if (Number.isFinite(previousAt) && now.getTime() - previousAt < INBOUND_THROTTLE_MS) {
+        return false
+      }
+    }
+    map[opts.channelId] = { at: now.toISOString(), from: opts.senderId }
+    const entries = Object.entries(map).sort((a, b) => Date.parse(a[1].at) - Date.parse(b[1].at))
+    const kept = entries.slice(-MAX_INBOUND_CHANNELS)
+    await writeSetting(db, LAST_INBOUND_KEY, JSON.stringify(Object.fromEntries(kept)))
+    return true
+  } catch (error) {
+    console.warn("[commands] record inbound failed", error)
+    return false
+  }
 }
 
 export async function isRateLimited(db: PushDb, channelId: string, now = Date.now()): Promise<boolean> {

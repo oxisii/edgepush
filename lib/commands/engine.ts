@@ -24,7 +24,7 @@ import {
 } from "./execute"
 import { getAiCommandModel } from "./model"
 import { commandDisplayName, helpText, parseCommand, type ParsedCommand } from "./parser"
-import { isAiCommandEnabled, isRateLimited, getAiCommandPrompt } from "./store"
+import { isAiCommandEnabled, isRateLimited, getAiCommandPrompt, recordInbound } from "./store"
 
 export interface InboundChannel {
   id: string
@@ -160,6 +160,7 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
 
 export async function processInboundText(req: InboundRequest): Promise<InboundOutcome> {
   const now = req.now ?? new Date()
+  await recordInbound(req.db, { channelId: req.channel.id, senderId: req.senderId, now })
   let tier: McpKeyTier | null = null
   if (!isBoundRecipient(req.senderId, req.boundRecipientId)) {
     const existing = await getChannelKeyBinding(req.db, req.channel.id, req.senderId)

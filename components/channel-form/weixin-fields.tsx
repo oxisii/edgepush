@@ -237,7 +237,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
 
   return (
     <>
-      <div className="flex items-center gap-1 text-sm font-medium">
+      <div className="flex items-center gap-1 kumo-title-group">
         连接个人微信
         <InfoHint label="连接说明">
           用微信扫描二维码连接个人微信。连接后，让默认收件人先给这个号发一条消息，再点「刷新会话」。之后创建推送接口，用 POST /api/push/:id 发纯文本。发送前会自动刷新会话；若部署了 Cron，Worker 也会每 5 分钟维护连接

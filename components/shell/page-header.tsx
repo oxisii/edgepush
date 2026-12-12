@@ -19,9 +19,7 @@ export function PageHeader({
   const slots = useShellSlots()
   const titleNode = (
     <div className="flex w-full min-w-0 items-center gap-1.5">
-      <h1 className="truncate text-lg font-semibold leading-7 text-foreground sm:text-xl">
-        {title}
-      </h1>
+      <h1 className="kumo-title-page truncate">{title}</h1>
       {description ? <InfoHint>{description}</InfoHint> : null}
     </div>
   )

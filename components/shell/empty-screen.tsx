@@ -25,7 +25,7 @@ export function EmptyScreen({
           {icon}
         </div>
       ) : null}
-      <h2 className="text-lg font-semibold">{headline}</h2>
+      <h2 className="kumo-title-section">{headline}</h2>
       {description ? (
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">{description}</p>
       ) : null}

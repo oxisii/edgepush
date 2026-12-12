@@ -266,7 +266,7 @@ export function TelegramFields({ form, channelId }: TelegramFieldsProps) {
       {channelId ? (
         <div className="rounded-md border border-kumo-hairline px-3 py-3">
           <div className="flex items-center gap-1">
-            <span className="text-sm font-medium">双向指令</span>
+            <span className="kumo-title-group">双向指令</span>
             <InfoHint label="双向指令说明">
               <p>点「设置菜单」会把 webhook 指到本通道专属地址并带上密钥，同时注册原生指令菜单，两件事一并完成</p>
               <p>菜单里有帮助、状态、监控、追踪、最近告警、静默、恢复与测试，斜杠指令、中文指令与自然语言都能用</p>

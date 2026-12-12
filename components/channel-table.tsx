@@ -36,12 +36,15 @@ import { useRouter } from "next/navigation"
 import { deleteChannel, testChannel } from "@/lib/services/channels"
 import { EmptyScreen } from "@/components/shell/empty-screen"
 import { formatDate } from "@/lib/utils"
+import { ChannelStatusChipList, ChannelStatusChips, chipToneClass } from "@/components/channel-status-chips"
+import type { ChannelStatus } from "@/lib/channel-status"
 
 interface ChannelTableProps {
   channels: Channel[]
+  statuses: Record<string, ChannelStatus>
 }
 
-export function ChannelTable({ channels }: ChannelTableProps) {
+export function ChannelTable({ channels, statuses }: ChannelTableProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [channelsState, setChannels] = useState(channels)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -154,14 +157,14 @@ export function ChannelTable({ channels }: ChannelTableProps) {
           description="先添加一个推送通知渠道，之后就可以为它创建推送接口"
         />
       ) : (
-      <TablePanel minWidthClass="lg:min-w-[32rem]">
+      <TablePanel minWidthClass="lg:min-w-[36rem]" tableClassName="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead className="hidden md:table-cell">ID</TableHead>
+              <TableHead className="hidden w-[9rem] md:table-cell">ID</TableHead>
               <TableHead>名称</TableHead>
-              <TableHead className="hidden sm:table-cell">类型</TableHead>
-              <TableHead className="hidden sm:table-cell">状态</TableHead>
-              <TableHead className="hidden lg:table-cell">创建时间</TableHead>
+              <TableHead className="hidden w-[9rem] sm:table-cell">类型</TableHead>
+              <TableHead className="hidden w-[16rem] sm:table-cell">状态</TableHead>
+              <TableHead className="hidden w-[7.5rem] lg:table-cell">创建时间</TableHead>
               <TableHead className="w-[56px] sm:w-[80px]">操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -173,63 +176,75 @@ export function ChannelTable({ channels }: ChannelTableProps) {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredChannels.map((channel) => (
-                <TableRow key={channel.id}>
-                  <TableCell className="hidden max-w-[8rem] truncate font-mono text-xs md:table-cell">{channel.id}</TableCell>
-                  <TableCell className="font-medium">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate">{channel.name}</span>
-                      <span className={`${getStatusBadgeClass(channel.status)} sm:hidden`}>
-                        {getStatusText(channel.status)}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
-                      <span className="sm:hidden">{getChannelText(channel.type)}</span>
-                      <span>{formatDate(channel.createdAt)}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden whitespace-nowrap sm:table-cell">{getChannelText(channel.type)}</TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    <span className={getStatusBadgeClass(channel.status)}>
-                      {getStatusText(channel.status)}
-                    </span>
-                  </TableCell>
-                  <TableCell className="hidden whitespace-nowrap lg:table-cell">{formatDate(channel.createdAt)}</TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-9 w-9 p-0 sm:h-8 sm:w-8">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          disabled={testingId === channel.id}
-                          onClick={() => handleTest(channel)}
-                        >
-                          {testingId === channel.id && (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          )}
-                          测试
-                        </DropdownMenuItem>
-                        <ChannelDialog 
-                          mode="edit"
-                          channel={channel}
-                        />
-                        <DropdownMenuItem 
-                          className="text-kumo-text-danger"
-                          onClick={() => {
-                            setChannelToDelete(channel)
-                            setDeleteDialogOpen(true)
-                          }}
-                        >
-                          删除
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))
+              filteredChannels.map((channel) => {
+                const chips = statuses[channel.id]?.chips ?? []
+                const headline = chips.filter((chip) => chip.key === "connection" || chip.key === "silent")
+                const details = chips.filter((chip) => chip.key !== "connection" && chip.key !== "silent")
+                return (
+                  <TableRow key={channel.id}>
+                    <TableCell className="hidden truncate font-mono text-xs md:table-cell">{channel.id}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{channel.name}</span>
+                        <span className={`${getStatusBadgeClass(channel.status)} sm:hidden`}>
+                          {getStatusText(channel.status)}
+                        </span>
+                      </div>
+                      <ChannelStatusChipList chips={chips} className="mt-1 sm:hidden" />
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground lg:hidden">
+                        <span className="sm:hidden">{getChannelText(channel.type)}</span>
+                        <span>{formatDate(channel.createdAt)}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden truncate whitespace-nowrap sm:table-cell">{getChannelText(channel.type)}</TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <div className="flex min-h-[2.75rem] min-w-0 flex-col justify-center gap-1">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className={getStatusBadgeClass(channel.status)}>
+                            {getStatusText(channel.status)}
+                          </span>
+                          <ChannelStatusChips chips={headline} className="w-full" />
+                        </div>
+                        <ChannelStatusChips chips={details} className="w-full" />
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden whitespace-nowrap lg:table-cell">{formatDate(channel.createdAt)}</TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="h-9 w-9 p-0 sm:h-8 sm:w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            disabled={testingId === channel.id}
+                            onClick={() => handleTest(channel)}
+                          >
+                            {testingId === channel.id && (
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            )}
+                            测试
+                          </DropdownMenuItem>
+                          <ChannelDialog 
+                            mode="edit"
+                            channel={channel}
+                          />
+                          <DropdownMenuItem 
+                            className="text-kumo-text-danger"
+                            onClick={() => {
+                              setChannelToDelete(channel)
+                              setDeleteDialogOpen(true)
+                            }}
+                          >
+                            删除
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
             )}
           </TableBody>
       </TablePanel>

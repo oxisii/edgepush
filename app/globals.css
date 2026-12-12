@@ -195,6 +195,49 @@
     @apply rounded-lg;
   }
 
+  .kumo-title-page {
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: oklch(var(--foreground));
+  }
+
+  .kumo-title-section {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: oklch(var(--foreground));
+  }
+
+  .kumo-title-group {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: oklch(var(--foreground));
+  }
+
+  .kumo-label {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: oklch(var(--foreground));
+  }
+
+  .kumo-body {
+    font-size: 14px;
+    line-height: 21px;
+    font-weight: 400;
+  }
+
+  .kumo-meta {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    color: oklch(var(--muted-foreground));
+  }
+
   .kumo-badge {
     @apply inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium;
   }
@@ -207,6 +250,11 @@
   .kumo-badge-neutral {
     background: oklch(97% 0 0);
     color: oklch(55.6% 0 0);
+  }
+
+  .kumo-badge-pending {
+    background: oklch(96.5% 0.045 85 / 0.8);
+    color: oklch(50% 0.12 62);
   }
 
   .kumo-status {
@@ -257,6 +305,11 @@ html[data-mode="dark"] .kumo-badge-success {
 html[data-mode="dark"] .kumo-badge-neutral {
   background: oklch(30% 0.006 286);
   color: oklch(78% 0.006 286);
+}
+
+html[data-mode="dark"] .kumo-badge-pending {
+  background: oklch(32% 0.06 74 / 0.85);
+  color: oklch(84% 0.13 78);
 }
 
 html[data-mode="dark"] .kumo-status-idle {

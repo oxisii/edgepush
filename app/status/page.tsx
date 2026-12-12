@@ -52,7 +52,7 @@ export default async function StatusPage() {
       <main className="mx-auto w-full min-w-0 max-w-[1120px] flex-1 px-3 py-5 sm:px-4 sm:py-6 md:px-8 md:py-7">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
-            <h1 className="text-lg font-semibold leading-7 text-foreground sm:text-xl">
+            <h1 className="kumo-title-page">
               服务状态
             </h1>
             <p className="max-w-2xl break-words text-sm leading-6 text-muted-foreground">
@@ -141,7 +141,7 @@ export default async function StatusPage() {
           </TablePanel>
         )}
 
-        <h2 className="mb-3 text-base font-semibold text-foreground">故障记录（30 天内）</h2>
+        <h2 className="kumo-title-section mb-3">故障记录（30 天内）</h2>
         {data.incidents.length === 0 ? (
           <div className="kumo-panel flex min-h-[120px] items-center justify-center px-4 py-8 text-sm text-muted-foreground">
             近 30 天无故障记录

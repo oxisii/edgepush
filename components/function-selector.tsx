@@ -67,7 +67,7 @@ export function FunctionSelector({ onSelect }: FunctionSelectorProps) {
 
           <TabsContent value="variables" className="mt-2">
             <div className="space-y-2">
-              <h4 className="font-medium">可用变量：</h4>
+              <h4 className="kumo-title-group">可用变量：</h4>
               <div className="grid gap-2">
                 {VARIABLES.map((variable) => (
                   <Button
@@ -96,7 +96,7 @@ export function FunctionSelector({ onSelect }: FunctionSelectorProps) {
 
           <TabsContent value="functions" className="mt-2">
             <div className="space-y-2">
-              <h4 className="font-medium">可用函数：</h4>
+              <h4 className="kumo-title-group">可用函数：</h4>
               <div className="grid gap-2 max-h-[400px] overflow-y-auto pr-1">
                 {FUNCTIONS.map((fn) => (
                   <Button

@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/components/ui/use-toast"
 import { PageHeader } from "@/components/shell/page-header"
-import { SettingsRow, SettingsSection } from "./settings-layout"
+import { SettingsField, SettingsGrid, SettingsRow, SettingsSection } from "@/components/shell/settings-section"
 import {
   formatIntervalMinutes,
   SCHEDULED_TASKS,
@@ -192,7 +192,7 @@ export function SettingsManager({
           </Button>
         }
       />
-      <div className="mx-auto max-w-3xl space-y-4">
+      <SettingsGrid>
         <SettingsSection title="通用">
           <SettingsRow
             label="时区"
@@ -201,7 +201,7 @@ export function SettingsManager({
             }
           >
             <Select value={timezone} onValueChange={setTimezone}>
-              <SelectTrigger className="h-9 w-56">
+              <SelectTrigger className="h-9 w-full sm:w-56">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="max-h-72">
@@ -212,6 +212,23 @@ export function SettingsManager({
                 ))}
               </SelectContent>
             </Select>
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection title="数据保留">
+          <SettingsRow
+            label="推送历史保留天数"
+            htmlFor="retention-days"
+            hint={<p>过期记录由定时任务自动清理</p>}
+          >
+            <Input
+              id="retention-days"
+              type="number"
+              min={1}
+              className="h-9 w-28"
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+            />
+            <span className="text-sm text-muted-foreground">天</span>
           </SettingsRow>
         </SettingsSection>
         <SettingsSection title="AI 识别">
@@ -241,7 +258,7 @@ export function SettingsManager({
             }
           >
             <Select value={customModel ? CUSTOM_MODEL_VALUE : aiModel} onValueChange={changeModel}>
-              <SelectTrigger className="h-9 w-52">
+              <SelectTrigger className="h-9 w-full sm:w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -259,7 +276,7 @@ export function SettingsManager({
                 onChange={(e) => setAiModel(e.target.value)}
                 placeholder="@cf/meta/llama-3.3-70b-instruct-fp8-fast"
                 maxLength={MAX_AI_MODEL_NAME}
-                className="h-9 min-w-0 flex-1 font-mono"
+                className="h-9 w-full min-w-0 font-mono sm:flex-1"
               />
             ) : null}
             <Button type="button" variant="outline" size="sm" disabled={testingModel} onClick={testModel}>
@@ -276,6 +293,7 @@ export function SettingsManager({
                 <p>只影响意图识别，不会放宽指令范围，最多 {MAX_AI_CUSTOM_PROMPT} 字</p>
               </>
             }
+            className="items-start"
           >
             <Textarea
               id="ai-prompt"
@@ -283,7 +301,7 @@ export function SettingsManager({
               onChange={(e) => setAiPrompt(e.target.value)}
               maxLength={MAX_AI_CUSTOM_PROMPT}
               placeholder="例：我说「蓝点网」指监控里的蓝点网可用性；「别吵我」按半小时静默"
-              className="min-w-0 flex-1 sm:min-w-64"
+              className="min-w-0 flex-1"
               rows={3}
             />
             <span className="text-xs text-muted-foreground">
@@ -352,7 +370,7 @@ export function SettingsManager({
               onCheckedChange={(v) => setWeekly((prev) => ({ ...prev, enabled: v }))}
             />
           </SettingsRow>
-          <SettingsRow label="发送星期">
+          <SettingsRow label="发送星期与时间">
             <Select
               value={String(weekly.weekday)}
               onValueChange={(v) =>
@@ -370,16 +388,17 @@ export function SettingsManager({
                 ))}
               </SelectContent>
             </Select>
-          </SettingsRow>
-          <SettingsRow label="发送时间">
             <Input
               type="time"
-              className="h-9 w-28"
+              className="h-9 w-32"
               value={weekly.time}
               onChange={(e) => setWeekly((prev) => ({ ...prev, time: e.target.value }))}
             />
           </SettingsRow>
-          <SettingsRow label="目标通道">
+          <div className="min-w-0">
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <span className="kumo-label">目标通道</span>
+            </div>
             {channels.length === 0 ? (
               <p className="text-xs text-muted-foreground">还没有通知通道，请先在「通道」页创建</p>
             ) : (
@@ -398,10 +417,12 @@ export function SettingsManager({
                 ))}
               </div>
             )}
-          </SettingsRow>
+          </div>
         </SettingsSection>
         <SettingsSection
           title="任务频率"
+          className="lg:col-span-2"
+          columns={3}
           hint={
             <>
               <p>系统每 {tickIntervalMinutes} 分钟触发一次，任务间隔下限 {tickIntervalMinutes} 分钟</p>
@@ -412,18 +433,18 @@ export function SettingsManager({
           {SCHEDULED_TASKS.map((t, i) => (
             <Fragment key={t.key}>
               {i === 0 || t.key === CHANNEL_KEEPALIVE_TASK_KEYS[0] ? (
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="kumo-title-group col-span-full">
                   {CHANNEL_KEEPALIVE_TASK_KEYS.includes(t.key) ? "通道保活" : "系统任务"}
                 </h3>
               ) : null}
-              <SettingsRow label={t.label}>
+              <SettingsField label={t.label}>
                 <Select
                   value={String(intervals[t.key])}
                   onValueChange={(v) =>
                     setIntervals((prev) => ({ ...prev, [t.key]: Number.parseInt(v, 10) } as TaskIntervals))
                   }
                 >
-                  <SelectTrigger className="h-9 w-36">
+                  <SelectTrigger className="h-9 w-full sm:w-40">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -435,29 +456,12 @@ export function SettingsManager({
                     ))}
                   </SelectContent>
                 </Select>
-              </SettingsRow>
+              </SettingsField>
             </Fragment>
           ))}
         </SettingsSection>
-        <SettingsSection title="数据保留">
-          <SettingsRow
-            label="推送历史保留天数"
-            htmlFor="retention-days"
-            hint={<p>过期记录由定时任务自动清理</p>}
-          >
-            <Input
-              id="retention-days"
-              type="number"
-              min={1}
-              className="h-9 w-28"
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-            />
-            <span className="text-sm text-muted-foreground">天</span>
-          </SettingsRow>
-        </SettingsSection>
-        {message ? <p className="text-xs text-muted-foreground">{message}</p> : null}
-      </div>
+      </SettingsGrid>
+      {message ? <p className="kumo-meta mt-3">{message}</p> : null}
     </div>
   )
 }

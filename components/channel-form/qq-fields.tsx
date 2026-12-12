@@ -1,22 +1,14 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { StatusBadge } from "@/components/ui/status-badge"
 import { Copy, Loader2 } from "lucide-react"
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
 import { useCallback, useEffect, useState } from "react"
 import { useToast } from "@/components/ui/use-toast"
 import { InfoHint } from "@/components/shell/info-hint"
 import { formatZoneDateTime } from "@/lib/timezone"
+import { ActionsRow, FieldGrid, FormSection, StatusRow, TextField } from "./shared"
 
 interface QqFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -227,198 +219,158 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
 
   return (
     <>
-      <div className="flex items-center gap-1 kumo-title-group">
-        QQ 官方机器人（q.qq.com 创建）
-        <InfoHint label="说明">
-          走 QQ 官方机器人 API（api.bot.qq.com），不是个人号协议。在 q.qq.com 建机器人时「开发设置 → IP 白名单」请留空，否则 Worker 出口 IP 会被拦截。接收人、入站消息按通道各自保存，互不影响。用户私聊机器人发来的消息由系统短连收取：按「系统设置 → 系统任务频率 → QQ 短连」的间隔，默认每 5 分钟短连网关一次，取完积压入站、执行指令后断开，失败按次数退避
-        </InfoHint>
-      </div>
+      <FormSection
+        title="QQ 机器人"
+        hintLabel="说明"
+        hint={
+          <>
+            <p>走 QQ 官方机器人 API（api.bot.qq.com），在 q.qq.com 建机器人时「IP 白名单」请留空</p>
+            <p>接收人、入站按通道各自保存；私聊入站由系统按「QQ 短连」间隔短连收取，默认每 5 分钟一次</p>
+          </>
+        }
+      >
+        <FieldGrid>
+          <TextField
+            form={form}
+            name="botToken"
+            label="AppID"
+            required
+            type="password"
+            autoComplete="off"
+            placeholder="机器人 AppID"
+          />
+          <TextField
+            form={form}
+            name="secret"
+            label="AppSecret"
+            required
+            type="password"
+            autoComplete="off"
+            placeholder="机器人 AppSecret"
+          />
+        </FieldGrid>
 
-      <FormField
-        control={form.control}
-        name="botToken"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              AppID
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input
-                type="password"
-                autoComplete="off"
-                placeholder="请输入 QQ 机器人的 AppID"
-                {...field}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-
-      <FormField
-        control={form.control}
-        name="secret"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              AppSecret
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input
-                type="password"
-                autoComplete="off"
-                placeholder="请输入 QQ 机器人的 AppSecret"
-                {...field}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
+        <ActionsRow>
           <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !credentialsFilled || !channelId}>
             {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            建立连接
+            连接
           </Button>
-          <InfoHint label="绑定窗口说明">
-            点开后 10 分钟内，用手机 QQ 给机器人发一条消息即可完成绑定，发完自动断开；到点也会自动断开
-          </InfoHint>
-        </div>
-        <Button type="button" variant="outline" onClick={loadBotInfo} disabled={loadingBot || !credentialsFilled || !channelId}>
-          {loadingBot && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          二维码
-        </Button>
-        <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing || !channelId}>
-          {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          刷新
-        </Button>
-        <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !credentialsFilled}>
-          {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          测试
-        </Button>
-      </div>
+          <Button type="button" variant="outline" onClick={loadBotInfo} disabled={loadingBot || !credentialsFilled || !channelId}>
+            {loadingBot && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            二维码
+          </Button>
+          <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing || !channelId}>
+            {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            刷新
+          </Button>
+          <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !credentialsFilled}>
+            {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            测试
+          </Button>
+        </ActionsRow>
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">连接状态</span>
-        <StatusBadge tone={connection.tone}>{connection.label}</StatusBadge>
-        {connection.detail ? <span className="text-muted-foreground">{connection.detail}</span> : null}
-      </div>
-      {credentialsFilled && status?.configured && (
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <div>
-            短连轮询：
-            <span className="ml-1 font-medium text-foreground">
-              每 {status.pollIntervalMinutes} 分钟一次 · 上次成功 {formatTime(status.shortConnect.lastSuccessAt)}
-            </span>
-            {status.shortConnect.failures > 0 && (
-              <span className="ml-2 text-kumo-text-danger">
-                连续失败 {status.shortConnect.failures} 次，退避至 {formatTime(status.shortConnect.pausedUntil)}
-              </span>
-            )}
-          </div>
-          <div>
-            默认接收人：
-            {boundRecipient ? (
-              <span className="ml-1 inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle">
-                <span className="break-all font-mono font-medium text-foreground">{boundRecipient.id}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => copyText(boundRecipient.id, "默认接收人 openid")}
-                >
-                  <Copy className="mr-1 h-3 w-3" />
-                  复制
-                </Button>
-                <span className="text-xs">
-                  （{boundRecipient.source === "inbound" ? "已绑定，最近入站发送方" : boundRecipient.source}）
-                </span>
-              </span>
-            ) : (
-              <span className="ml-1 inline-flex items-center gap-1 align-middle">
-                <span className="font-medium text-foreground">尚未绑定</span>
-                <InfoHint label="绑定说明">
-                  扫码加机器人为好友后，点上方「建立连接」打开 10 分钟绑定窗口，窗口内给机器人发任意一句话即完成绑定
-                </InfoHint>
-              </span>
-            )}
-          </div>
-          {status.lastError && (
-            <div className="break-words text-kumo-text-danger">最近错误：{status.lastError}</div>
-          )}
-          {(status.pendingSends > 0 || status.retainedSends.length > 0) && (
+        <StatusRow tone={connection.tone} label={connection.label} detail={connection.detail} />
+        {credentialsFilled && status?.configured && (
+          <div className="space-y-1 text-sm text-muted-foreground">
             <div>
-              待发队列：
+              短连轮询：
               <span className="ml-1 font-medium text-foreground">
-                待重试 {status.pendingSends} 条{status.retainedSends.length > 0 ? `，已保留 ${status.retainedSends.length} 条（三次重试失败，不会丢弃）` : ""}
+                每 {status.pollIntervalMinutes} 分钟一次 · 上次成功 {formatTime(status.shortConnect.lastSuccessAt)}
               </span>
+              {status.shortConnect.failures > 0 && (
+                <span className="ml-2 text-kumo-text-danger">
+                  连续失败 {status.shortConnect.failures} 次，退避至 {formatTime(status.shortConnect.pausedUntil)}
+                </span>
+              )}
             </div>
-          )}
-        </div>
-      )}
-
-      {bot && qrSvg && (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-kumo-hairline bg-kumo-base p-4">
-          <div className="flex items-center gap-2">
-            {bot.avatar && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={bot.avatar} alt={bot.name} className="h-8 w-8 rounded-full" />
-            )}
-            <div className="text-sm">
-              <div className="font-medium text-foreground">{bot.name || "QQ 机器人"}</div>
-              {bot.uin && <div className="text-xs text-muted-foreground">机器人 QQ 号：{bot.uin}</div>}
+            <div>
+              默认接收人：
+              {boundRecipient ? (
+                <span className="ml-1 inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle">
+                  <span className="break-all font-mono font-medium text-foreground">{boundRecipient.id}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyText(boundRecipient.id, "默认接收人 openid")}
+                  >
+                    <Copy className="mr-1 h-3 w-3" />
+                    复制
+                  </Button>
+                  <span className="text-xs">
+                    （{boundRecipient.source === "inbound" ? "已绑定，最近入站发送方" : boundRecipient.source}）
+                  </span>
+                </span>
+              ) : (
+                <span className="ml-1 font-medium text-foreground">尚未绑定，连接后 10 分钟绑定窗口内发一条消息即可</span>
+              )}
             </div>
-          </div>
-          <div
-            className="aspect-square h-auto w-full max-w-[13rem] text-foreground sm:max-w-[13.5rem]"
-            dangerouslySetInnerHTML={{ __html: qrSvg }}
-          />
-          <div className="flex items-center gap-1 text-sm text-muted-foreground">
-            <span>用手机 QQ 扫码加好友</span>
-            <InfoHint label="加好友说明">
-              加完后点「建立连接」开 10 分钟绑定窗口，窗口内发任意一句话即登记为默认接收人；也可以在手机 QQ 里搜索「{bot.name || "机器人昵称"}」添加。二维码内容只含加好友链接，不含 AppSecret
-            </InfoHint>
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.shareUrl, "加好友链接")}>
-              <Copy className="mr-1 h-3 w-3" />
-              加好友链接
-            </Button>
-            {bot.uin && (
-              <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.uin!, "机器人 QQ 号")}>
-                <Copy className="mr-1 h-3 w-3" />
-                QQ 号
-              </Button>
+            {status.lastError && (
+              <div className="break-words text-kumo-text-danger">最近错误：{status.lastError}</div>
             )}
-            {bot.addFriendLink && (
-              <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.addFriendLink!, "名片 scheme 链接")}>
-                <Copy className="mr-1 h-3 w-3" />
-                名片链接
-              </Button>
+            {(status.pendingSends > 0 || status.retainedSends.length > 0) && (
+              <div>
+                待发队列：
+                <span className="ml-1 font-medium text-foreground">
+                  待重试 {status.pendingSends} 条{status.retainedSends.length > 0 ? `，已保留 ${status.retainedSends.length} 条（三次重试失败，不会丢弃）` : ""}
+                </span>
+              </div>
             )}
           </div>
-        </div>
-      )}
-
-      <FormField
-        control={form.control}
-        name="chatId"
-        render={({ field }) => (
-          <FormItem>
-            <div className="flex items-center gap-1">
-              <FormLabel>接收人 openid（可选）</FormLabel>
-              <InfoHint label="接收人 openid">填用户的 user_openid（一串字符），不是 QQ 号</InfoHint>
-            </div>
-            <FormControl>
-              <Input placeholder="留空则发给绑定的默认接收人" className="font-mono" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
         )}
+
+        {bot && qrSvg && (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-kumo-hairline bg-kumo-base p-4">
+            <div className="flex items-center gap-2">
+              {bot.avatar && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={bot.avatar} alt={bot.name} className="h-8 w-8 rounded-full" />
+              )}
+              <div className="text-sm">
+                <div className="font-medium text-foreground">{bot.name || "QQ 机器人"}</div>
+                {bot.uin && <div className="text-xs text-muted-foreground">机器人 QQ 号：{bot.uin}</div>}
+              </div>
+            </div>
+            <div
+              className="aspect-square h-auto w-full max-w-[13rem] text-foreground sm:max-w-[13.5rem]"
+              dangerouslySetInnerHTML={{ __html: qrSvg }}
+            />
+            <div className="flex items-center gap-1 text-sm text-muted-foreground">
+              <span>扫码加好友，再点「连接」开绑定窗口</span>
+              <InfoHint label="加好友说明">
+                加完后点「连接」开 10 分钟绑定窗口，窗口内发任意一句话即登记为默认接收人；二维码只含加好友链接，不含 AppSecret
+              </InfoHint>
+            </div>
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.shareUrl, "加好友链接")}>
+                <Copy className="mr-1 h-3 w-3" />
+                加好友链接
+              </Button>
+              {bot.uin && (
+                <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.uin!, "机器人 QQ 号")}>
+                  <Copy className="mr-1 h-3 w-3" />
+                  QQ 号
+                </Button>
+              )}
+              {bot.addFriendLink && (
+                <Button type="button" variant="outline" size="sm" onClick={() => copyText(bot.addFriendLink!, "名片 scheme 链接")}>
+                  <Copy className="mr-1 h-3 w-3" />
+                  名片链接
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </FormSection>
+
+      <TextField
+        form={form}
+        name="chatId"
+        label="接收人"
+        mono
+        placeholder="留空则发给绑定的默认接收人"
+        hintLabel="接收人 openid"
+        hint="填用户的 user_openid（一串字符），不是 QQ 号"
       />
     </>
   )

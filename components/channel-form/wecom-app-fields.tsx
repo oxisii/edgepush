@@ -1,15 +1,8 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
+import { FieldGrid, TextField } from "./shared"
 
 interface WecomAppFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -18,55 +11,18 @@ interface WecomAppFieldsProps {
 export function WecomAppFields({ form }: WecomAppFieldsProps) {
   return (
     <>
-      <FormField
-        control={form.control}
-        name="corpId"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>企业ID (corpId)
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input placeholder="请输入企业微信的企业ID" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="agentId"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>应用ID (agentId)
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input placeholder="请输入企业微信应用的AgentId" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
+      <FieldGrid>
+        <TextField form={form} name="corpId" label="企业 ID" required placeholder="ww..." />
+        <TextField form={form} name="agentId" label="应用 ID" required placeholder="数字 ID" />
+      </FieldGrid>
+      <TextField
+        form={form}
         name="secret"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>应用Secret
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input 
-                type="password"
-                placeholder="请输入企业微信应用的Secret" 
-                {...field} 
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
+        label="应用密钥"
+        required
+        type="password"
+        placeholder="应用 Secret"
       />
     </>
   )
-} 
+}

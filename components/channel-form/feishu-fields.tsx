@@ -1,7 +1,8 @@
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
+"use client"
+
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
+import { TextField } from "./shared"
 
 interface FeishuFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -10,37 +11,19 @@ interface FeishuFieldsProps {
 export function FeishuFields({ form }: FeishuFieldsProps) {
   return (
     <>
-      <FormField
-        control={form.control}
+      <TextField
+        form={form}
         name="webhook"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              Webhook 地址
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
+        label="Webhook"
+        required
+        placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
       />
-      <FormField
-        control={form.control}
+      <TextField
+        form={form}
         name="secret"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              签名密钥
-            </FormLabel>
-            <FormControl>
-              <Input placeholder="可选，用于验证请求" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
+        label="签名密钥"
+        placeholder="可选"
       />
     </>
   )
-} 
+}

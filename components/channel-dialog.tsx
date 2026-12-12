@@ -110,7 +110,7 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[min(100dvh-1.5rem,100vh-1.5rem)] sm:max-w-[560px]">
+      <DialogContent className="max-h-[min(100dvh-1.5rem,100vh-1.5rem)] sm:max-w-[620px]">
         <DialogHeader>
           <DialogTitle>
             {mode === "edit" ? "编辑推送通知渠道" : "新建推送通知渠道"}
@@ -131,7 +131,7 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
                     <span className="text-kumo-text-danger ml-1">*</span>
                   </FormLabel>
                   <FormControl>
-                    <Input placeholder="请输入通知渠道名称" {...field} />
+                    <Input placeholder="渠道名称" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -156,7 +156,7 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
                   >
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="选择通知渠道类型" />
+                        <SelectValue placeholder="选择类型" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -190,7 +190,7 @@ export function ChannelDialog({ mode = "create", channel }: ChannelDialogProps) 
                 disabled={isPending}
               >
                 {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                提交
+                {mode === "edit" ? "保存" : "创建"}
               </Button>
             </DialogFooter>
           </form>

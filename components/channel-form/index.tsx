@@ -20,7 +20,6 @@ interface ChannelFormFieldsProps {
 }
 
 export function ChannelFormFields({ type, form, channelId }: ChannelFormFieldsProps) {
-    // 根据渠道类型渲染不同的表单字段
     switch (type) {
         case CHANNEL_TYPES.DINGTALK:
             return <DingtalkFields form={form} />

@@ -1,7 +1,8 @@
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
+"use client"
+
 import { UseFormReturn } from "react-hook-form"
 import type { ChannelFormData } from "@/lib/db/schema/channels"
+import { TextField } from "./shared"
 
 interface DiscordFieldsProps {
   form: UseFormReturn<ChannelFormData>
@@ -9,27 +10,13 @@ interface DiscordFieldsProps {
 
 export function DiscordFields({ form }: DiscordFieldsProps) {
   return (
-    <>
-      <FormField
-        control={form.control}
-        name="webhook"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              Webhook URL
-              <span className="text-kumo-text-danger ml-1">*</span>
-            </FormLabel>
-            <FormControl>
-              <Input 
-                placeholder="https://discord.com/api/webhooks/..." 
-                className="font-mono"
-                {...field} 
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-    </>
+    <TextField
+      form={form}
+      name="webhook"
+      label="Webhook"
+      required
+      mono
+      placeholder="https://discord.com/api/webhooks/..."
+    />
   )
-} 
+}

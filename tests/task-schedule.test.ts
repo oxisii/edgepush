@@ -16,7 +16,6 @@ import {
   setTaskInterval,
   taskIntervalOptions,
   taskIntervalSettingKey,
-  taskLastRunSettingKey,
 } from "@/lib/task-schedule"
 
 function settingsDbStub(rows: Record<string, string>) {
@@ -34,7 +33,7 @@ function settingsDbStub(rows: Record<string, string>) {
         },
       },
     },
-    insert: (table: any) => ({
+    insert: () => ({
       values: (v: any) => ({
         onConflictDoUpdate: async ({ set }: any) => {
           rows[v.key] = set.value

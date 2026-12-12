@@ -2,9 +2,7 @@
 // 文档：bot.q.qq.com/wiki，api-v2 事件订阅与通知 / 使用 Websocket 接入
 
 export const OP_DISPATCH = 0
-export const OP_HEARTBEAT = 1
 export const OP_IDENTIFY = 2
-export const OP_RESUME = 6
 export const OP_RECONNECT = 7
 export const OP_INVALID_SESSION = 9
 export const OP_HELLO = 10

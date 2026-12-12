@@ -86,14 +86,6 @@ export class FeishuChannel extends BaseChannel {
     ]
   }
 
-  getLabel(): string {
-    return this.config.label
-  }
-
-  getTemplates() {
-    return this.config.templates
-  }
-
   async sendMessage(
     message: FeishuMessage,
     options: SendMessageOptions

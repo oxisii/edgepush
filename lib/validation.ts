@@ -9,5 +9,3 @@ export const authSchema = z.object({
   password: z.string()
     .min(8, "密码长度必须大于等于8位")
 })
-
-export type AuthSchema = z.infer<typeof authSchema>

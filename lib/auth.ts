@@ -11,9 +11,7 @@ import { generateAvatarUrl } from "./avatar";
 
 export const {
     handlers: { GET, POST },
-    auth,
-    signIn,
-    signOut
+    auth
 } = NextAuth(() => ({
     secret: process.env.AUTH_SECRET!,
     adapter: DrizzleAdapter(getDb(), {

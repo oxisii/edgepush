@@ -5,7 +5,6 @@ export const MONITOR_TYPES = ["http", "tcp", "dns", "api"] as const
 export type MonitorType = (typeof MONITOR_TYPES)[number]
 
 export const MONITOR_STATUSES = ["unknown", "pending", "up", "down"] as const
-export type MonitorStatus = (typeof MONITOR_STATUSES)[number]
 
 export const CHECK_KINDS = ["check", "recheck"] as const
 
@@ -85,7 +84,5 @@ export const heartbeats = sqliteTable("heartbeats", {
 }))
 
 export type Monitor = typeof monitors.$inferSelect
-export type NewMonitor = typeof monitors.$inferInsert
 export type MonitorCheck = typeof monitorChecks.$inferSelect
-export type Incident = typeof incidents.$inferSelect
 export type Heartbeat = typeof heartbeats.$inferSelect

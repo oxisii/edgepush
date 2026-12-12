@@ -18,4 +18,3 @@ export const mcpKeys = sqliteTable("mcp_keys", {
 }))
 
 export type McpKey = typeof mcpKeys.$inferSelect
-export type NewMcpKey = typeof mcpKeys.$inferInsert

@@ -1,20 +1,6 @@
 import type { MessageTemplate } from "./base"
 import type { ChannelType } from "./index"
 
-/** Cloud Mail 收到新邮件后 POST 到 OnPush 的 JSON 字段（mail-worker webhook-service） */
-export const CLOUDMAIL_WEBHOOK_BODY_FIELDS = [
-  "emailId",
-  "sendEmail",
-  "sendName",
-  "toEmail",
-  "toName",
-  "subject",
-  "text",
-  "content",
-  "code",
-  "createTime",
-] as const
-
 const CLOUDMAIL_TEMPLATE_META = {
   type: "cloudmail",
   name: "Cloud Mail 新邮件",

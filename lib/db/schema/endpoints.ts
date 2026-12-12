@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { text, sqliteTable, index, primaryKey } from "drizzle-orm/sqlite-core"
-import { createInsertSchema, createSelectSchema } from "drizzle-zod"
+import { createInsertSchema } from "drizzle-zod"
 import { relations } from "drizzle-orm"
 import { z } from "zod"
 import { channels } from "./channels"
@@ -57,10 +57,7 @@ export const insertEndpointSchema = createInsertSchema(endpoints).extend({
   path: ["channelIds"],
 })
 
-export const selectEndpointSchema = createSelectSchema(endpoints)
-
 export type Endpoint = typeof endpoints.$inferSelect
-export type EndpointChannel = typeof endpointChannels.$inferSelect
 export type EndpointChannelSummary = {
   id: string
   name: string

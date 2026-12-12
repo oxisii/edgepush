@@ -266,18 +266,23 @@ export function QqFields({ form, channelId }: QqFieldsProps) {
         )}
       />
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing || !channelId}>
-          {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          刷新
-        </Button>
-        <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !credentialsFilled || !channelId}>
-          {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          建立连接（绑定窗口 10 分钟）
-        </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1">
+          <Button type="button" variant="outline" onClick={connectGateway} disabled={connecting || !credentialsFilled || !channelId}>
+            {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            建立连接
+          </Button>
+          <InfoHint label="绑定窗口说明">
+            点开后 10 分钟内，用手机 QQ 给机器人发一条消息即可完成绑定，发完自动断开；到点也会自动断开
+          </InfoHint>
+        </div>
         <Button type="button" variant="outline" onClick={loadBotInfo} disabled={loadingBot || !credentialsFilled || !channelId}>
           {loadingBot && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           二维码
+        </Button>
+        <Button type="button" variant="outline" onClick={refreshStatus} disabled={refreshing || !channelId}>
+          {refreshing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          刷新
         </Button>
         <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !credentialsFilled}>
           {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

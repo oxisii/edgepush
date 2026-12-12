@@ -16,6 +16,24 @@ export const metadata: Metadata = {
 export default async function RegisterPage() {
   const anyUser = await hasAnyUser(getDb());
 
+  if (anyUser) {
+    return (
+      <AuthShell
+        title="注册已关闭"
+        footer={
+          <p>
+            已有账号？{" "}
+            <Link href="/login" className="font-medium text-kumo-link underline-offset-4 hover:underline">
+              登录
+            </Link>
+          </p>
+        }
+      >
+        <p className="text-sm text-muted-foreground">该实例已有账号，注册已关闭</p>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
       title="创建账号"

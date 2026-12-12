@@ -7,6 +7,8 @@ import { DiscordChannel } from "@/lib/channels/discord"
 import { WeixinChannel } from "@/lib/channels/weixin"
 import { WecomChannel } from "@/lib/channels/wecom"
 
+process.env.OUTBOUND_ALLOW_PRIVATE = "true"
+
 const templatesOf = (channel: { config: { templates: any[] } }) => channel.config.templates
 
 const wecomMarkdownMessage = {

@@ -611,12 +611,15 @@ describe("面板设置 webhook 与指令菜单", () => {
 describe("Telegram 入站分发", () => {
   it("解析出 chat 与文本，非文本消息忽略", () => {
     expect(
-      extractTelegramText({ message: { text: " 帮助 ", chat: { id: 555 } } }),
-    ).toEqual({ chatId: "555", text: "帮助" })
+      extractTelegramText({ message: { text: " 帮助 ", chat: { id: 555 }, from: { id: 555 } } }),
+    ).toEqual({ chatId: "555", fromId: "555", chatType: null, text: "帮助" })
     expect(
-      extractTelegramText({ edited_message: { text: "状态", chat: { id: "-100" } } }),
-    ).toEqual({ chatId: "-100", text: "状态" })
-    expect(extractTelegramText({ message: { chat: { id: 555 } } })).toBeNull()
+      extractTelegramText({
+        edited_message: { text: "状态", chat: { id: "-100", type: "group" }, from: { id: 42 } },
+      }),
+    ).toEqual({ chatId: "-100", fromId: "42", chatType: "group", text: "状态" })
+    expect(extractTelegramText({ message: { chat: { id: 555 }, from: { id: 555 } } })).toBeNull()
+    expect(extractTelegramText({ message: { text: "帮助", chat: { id: 555 } } })).toBeNull()
     expect(extractTelegramText({ message: { text: "帮助" } })).toBeNull()
     expect(extractTelegramText(null)).toBeNull()
   })
@@ -632,7 +635,7 @@ describe("Telegram 入站分发", () => {
       })
       const update: TelegramUpdate = {
         update_id: 1,
-        message: { message_id: 9, text: "/status", chat: { id: 555, type: "private" } },
+        message: { message_id: 9, text: "/status", chat: { id: 555, type: "private" }, from: { id: 555 } },
       }
       const outcome = await handleTelegramUpdate(db, {} as CloudflareEnv, telegramChannel(), update, NOW)
       expect(outcome?.handled).toBe(true)
@@ -653,7 +656,7 @@ describe("Telegram 入站分发", () => {
       const db = settingsDbStub({})
       const update: TelegramUpdate = {
         update_id: 2,
-        message: { message_id: 10, text: "帮助", chat: { id: 999 } },
+        message: { message_id: 10, text: "帮助", chat: { id: 999 }, from: { id: 999 } },
       }
       const outcome = await handleTelegramUpdate(db, {} as CloudflareEnv, telegramChannel(), update, NOW)
       expect(outcome?.handled).toBe(false)
@@ -668,7 +671,7 @@ describe("Telegram 入站分发", () => {
     const restore = stubFetch(calls)
     try {
       const db = settingsDbStub({})
-      const update: TelegramUpdate = { message: { text: "帮助", chat: { id: 555 } } }
+      const update: TelegramUpdate = { message: { text: "帮助", chat: { id: 555 }, from: { id: 555 } } }
       const outcome = await handleTelegramUpdate(
         db,
         {} as CloudflareEnv,
@@ -692,7 +695,7 @@ describe("Telegram 入站分发", () => {
         db,
         {} as CloudflareEnv,
         telegramChannel(),
-        { message: { text: "最近咋样", chat: { id: 555 } } },
+        { message: { text: "最近咋样", chat: { id: 555 }, from: { id: 555 } } },
         NOW,
       )
       expect(outcome?.handled).toBe(true)
@@ -856,7 +859,7 @@ describe("指令菜单按密钥档位展示", () => {
     try {
       const db = settingsDbStub({}, bindingOf("777", "push"))
       const channel = telegramChannel()
-      const update = { message: { text: "状态", chat: { id: 777 } } }
+      const update = { message: { text: "状态", chat: { id: 777 }, from: { id: 777 } } }
       const first = await handleTelegramUpdate(db, {} as CloudflareEnv, channel, update, NOW)
       expect(first?.handled).toBe(true)
       const setCommands = menusOf(calls, "setMyCommands")
@@ -905,7 +908,7 @@ describe("指令菜单按密钥档位展示", () => {
         db,
         {} as CloudflareEnv,
         telegramChannel(),
-        { message: { text: "状态", chat: { id: 777 } } },
+        { message: { text: "状态", chat: { id: 777 }, from: { id: 777 } } },
         NOW,
       )
       const setCommands = menusOf(calls, "setMyCommands")
@@ -926,7 +929,7 @@ describe("指令菜单按密钥档位展示", () => {
         db,
         {} as CloudflareEnv,
         telegramChannel(),
-        { message: { text: "帮助", chat: { id: 555 } } },
+        { message: { text: "帮助", chat: { id: 555 }, from: { id: 555 } } },
         NOW,
       )
       const setCommands = menusOf(calls, "setMyCommands")
@@ -946,7 +949,7 @@ describe("指令菜单按密钥档位展示", () => {
         settingsDbStub({}),
         {} as CloudflareEnv,
         telegramChannel(),
-        { message: { text: "帮助", chat: { id: 888 } } },
+        { message: { text: "帮助", chat: { id: 888 }, from: { id: 888 } } },
         NOW,
       )
       expect(stranger).toEqual({ handled: false, reason: "not_bound" })
@@ -959,7 +962,7 @@ describe("指令菜单按密钥档位展示", () => {
         settingsDbStub({}, bindingOf("777", "full", false)),
         {} as CloudflareEnv,
         telegramChannel(),
-        { message: { text: "状态", chat: { id: 777 } } },
+        { message: { text: "状态", chat: { id: 777 }, from: { id: 777 } } },
         NOW,
       )
       expect(revoked).toEqual({ handled: false, reason: "not_bound" })
@@ -989,7 +992,7 @@ describe("指令菜单按密钥档位展示", () => {
         db,
         {} as CloudflareEnv,
         telegramChannel(),
-        { message: { text: "帮助", chat: { id: 555 } } },
+        { message: { text: "帮助", chat: { id: 555 }, from: { id: 555 } } },
         NOW,
       )
       expect(outcome?.handled).toBe(true)
@@ -1013,7 +1016,7 @@ describe("指令菜单按密钥档位展示", () => {
         db,
         {} as CloudflareEnv,
         telegramChannel(),
-        { message: { text: `/bind ${fullKey}`, chat: { id: 777 } } },
+        { message: { text: `/bind ${fullKey}`, chat: { id: 777 }, from: { id: 777 } } },
         NOW,
       )
       expect(outcome?.handled && outcome.access).toBe("full")

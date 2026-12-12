@@ -17,7 +17,7 @@ export async function getValidSession(): Promise<Session | null> {
   const userId = session?.user?.id
   if (!userId) return null
   const sid = session.sid
-  if (!sid || !session.expires) return session
+  if (!sid || !session.expires) return null
   const h = await headers()
   const recordId = await sessionRecordId(sid)
   const record = await ensureSessionRecord(getDb(), {

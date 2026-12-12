@@ -1,5 +1,7 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
+import { redirect } from "next/navigation"
 import { getDb } from "@/lib/db"
+import { isOwnerUser } from "@/lib/owner"
 import { PageHeader } from "@/components/shell/page-header"
 import { McpKeysManager } from "./mcp-keys-manager"
 import { ChannelBindings, type ChannelBindingItem } from "./channel-bindings"
@@ -7,13 +9,16 @@ import { ChannelBindings, type ChannelBindingItem } from "./channel-bindings"
 export const dynamic = "force-dynamic"
 
 export default async function McpKeysPage() {
-  const session = await auth()
+  const session = await getValidSession()
+  if (!session?.user?.id) redirect("/login")
   const db = getDb()
+  if (!(await isOwnerUser(db, session.user.id))) redirect("/endpoints")
   const list = await db.query.mcpKeys.findMany({
     orderBy: (k, { desc }) => [desc(k.createdAt)],
   })
+  const userId = session.user.id
   const userChannels = await db.query.channels.findMany({
-    where: (c, { eq }) => eq(c.userId, session?.user?.id ?? ""),
+    where: (c, { eq }) => eq(c.userId, userId),
   })
   const channelById = new Map(userChannels.map((c) => [c.id, c]))
   const bindings = await db.query.channelKeyBindings.findMany()
@@ -54,7 +59,7 @@ export default async function McpKeysPage() {
           createdAt: k.createdAt,
           hasKeyValue: Boolean(k.keyValue),
         }))}
-        userName={session?.user?.name ?? session?.user?.username ?? ""}
+        userName={session.user.name ?? session.user.username ?? ""}
       />
       <ChannelBindings initial={bindingList} />
     </div>

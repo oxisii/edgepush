@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
 import { NextResponse } from "next/server"
 import { openWeixinTicket, pollQrLogin, sealWeixinTicket } from "@/lib/weixin/login"
 import { getWeixinRuntimeEnv } from "@/lib/weixin/transport"
@@ -6,7 +6,7 @@ import { stringifyWeixinConfig } from "@/lib/weixin/config"
 
 export async function POST(request: Request) {
   try {
-    const session = await auth()
+    const session = await getValidSession()
     if (!session?.user?.id) {
       return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
     }

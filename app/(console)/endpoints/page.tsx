@@ -1,4 +1,5 @@
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
+import { redirect } from "next/navigation"
 import { getDb } from "@/lib/db"
 import { listEndpointsForUser } from "@/lib/db/queries"
 import { channels } from "@/lib/db/schema/channels"
@@ -18,12 +19,13 @@ async function getChannels(userId: string) {
 }
 
 export default async function EndpointsPage() {
-  const session = await auth()
+  const session = await getValidSession()
+  if (!session?.user?.id) redirect("/login")
 
   const db = await getDb()
   const [endpointList, channelList] = await Promise.all([
-    listEndpointsForUser(db, session!.user!.id!),
-    getChannels(session!.user!.id!),
+    listEndpointsForUser(db, session.user.id),
+    getChannels(session.user.id),
   ])
 
   return (

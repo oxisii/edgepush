@@ -130,10 +130,23 @@ describe("saveGithubBinding", () => {
 })
 
 describe("unbindGithub", () => {
-  it("删除绑定记录并清除登录名", async () => {
+  it("仅删除该用户绑定并清除登录名", async () => {
     const { db, captured } = bindDbStub()
-    await unbindGithub(db)
+    await unbindGithub(db, "u1")
     expect(captured.deletes).toHaveLength(2)
+    const deleteParams = (node: unknown, out: any[] = []): any[] => {
+      if (!node || typeof node !== "object") return out
+      if ((node as any).constructor?.name === "Param") {
+        out.push((node as any).value)
+        return out
+      }
+      const chunks = (node as any).queryChunks
+      if (Array.isArray(chunks)) {
+        for (const chunk of chunks) deleteParams(chunk, out)
+      }
+      return out
+    }
+    expect(deleteParams(captured.deletes[0].where)).toEqual(["github", "u1"])
   })
 })
 

@@ -1,5 +1,5 @@
 import QRCode from "qrcode-svg"
-import { auth } from "@/lib/auth"
+import { getValidSession } from "@/lib/auth-guard"
 import { getDb } from "@/lib/db"
 import { channels } from "@/lib/db/schema/channels"
 import { CHANNEL_TYPES } from "@/lib/channels"
@@ -10,7 +10,7 @@ import { getWeixinRuntimeEnv } from "@/lib/weixin/transport"
 
 export async function POST() {
   try {
-    const session = await auth()
+    const session = await getValidSession()
     if (!session?.user?.id) {
       return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
     }

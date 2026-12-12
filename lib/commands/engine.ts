@@ -38,6 +38,7 @@ export interface InboundRequest {
   channel: InboundChannel
   userId: string
   senderId: string
+  senderChatId?: string
   boundRecipientId: string
   text: string
   reply: (text: string) => Promise<void>
@@ -173,7 +174,10 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
   await recordInbound(req.db, { channelId: req.channel.id, senderId: req.senderId, now })
   let tier: McpKeyTier | null = null
   let access: CommandAccess = "owner"
-  if (!isBoundRecipient(req.senderId, req.boundRecipientId)) {
+  if (
+    !isBoundRecipient(req.senderId, req.boundRecipientId) ||
+    (req.senderChatId != null && !isBoundRecipient(req.senderChatId, req.boundRecipientId))
+  ) {
     const existing = await getChannelKeyBinding(req.db, req.channel.id, req.senderId)
     if (!existing) {
       return processBindFlow(req, now)

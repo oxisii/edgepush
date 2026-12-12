@@ -1,5 +1,6 @@
 import { getNestedValue } from "@/lib/utils"
 import type { Monitor } from "@/lib/db/schema/monitors"
+import { outboundFetch, OutboundError, validateOutboundTarget } from "@/lib/outbound"
 
 export interface CheckResult {
   ok: boolean
@@ -33,7 +34,7 @@ async function fetchTimed(url: string, init: RequestInit, timeoutMs: number) {
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   const started = Date.now()
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal })
+    const response = await outboundFetch(url, { ...init, signal: controller.signal })
     return { response, latencyMs: Date.now() - started }
   } finally {
     clearTimeout(timer)
@@ -95,6 +96,16 @@ async function checkTcp(config: any): Promise<CheckResult> {
     return { ok: false, latencyMs: null, statusCode: null, detail: "缺少 host 或 port" }
   }
   const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS
+  try {
+    validateOutboundTarget(String(host), port)
+  } catch (error) {
+    return {
+      ok: false,
+      latencyMs: null,
+      statusCode: null,
+      detail: error instanceof OutboundError ? error.message : "目标地址不允许",
+    }
+  }
   const started = Date.now()
   // TCP 用 node:net：Workers 需 nodejs_compat（wrangler 已开），本地 Node 直接可用；cloudflare:sockets 会让 OpenNext 打包 esbuild 无法解析
   const net = await import(/* webpackIgnore: true */ "node:net")

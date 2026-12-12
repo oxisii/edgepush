@@ -4,6 +4,8 @@ import { sendToChannels } from "@/lib/push"
 import { normalizeMessageForTemplates } from "@/lib/message-normalize"
 import { getChannel } from "@/lib/channels"
 
+process.env.OUTBOUND_ALLOW_PRIVATE = "true"
+
 const templatesOf = (type: string) => getChannel(type as any).config.templates
 
 /** 与 lib/following/run.ts buildPushPayload 同形态的追踪推送内容 */

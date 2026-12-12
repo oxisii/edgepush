@@ -27,6 +27,8 @@ export interface TelegramUpdate {
 
 export interface TelegramInboundText {
   chatId: string
+  fromId: string
+  chatType: string | null
   text: string
 }
 
@@ -34,8 +36,15 @@ export function extractTelegramText(update: TelegramUpdate | null | undefined): 
   const message = update?.message ?? update?.edited_message
   const text = String(message?.text ?? "").trim()
   const chatId = message?.chat?.id
+  const fromId = message?.from?.id
   if (!text || chatId === undefined || chatId === null) return null
-  return { chatId: String(chatId), text }
+  if (fromId === undefined || fromId === null) return null
+  return {
+    chatId: String(chatId),
+    fromId: String(fromId),
+    chatType: typeof message?.chat?.type === "string" ? message.chat.type : null,
+    text,
+  }
 }
 
 export async function handleTelegramUpdate(
@@ -56,7 +65,8 @@ export async function handleTelegramUpdate(
     env,
     channel: { id: channel.id, name: channel.name, type: channel.type },
     userId: channel.userId,
-    senderId: inbound.chatId,
+    senderId: inbound.fromId,
+    senderChatId: inbound.chatId,
     boundRecipientId,
     text: inbound.text,
     reply: (text) => sendTelegramText(botToken, inbound.chatId, text),

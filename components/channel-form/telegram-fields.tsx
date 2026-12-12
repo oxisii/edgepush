@@ -268,8 +268,9 @@ export function TelegramFields({ form, channelId }: TelegramFieldsProps) {
           <div className="flex items-center gap-1">
             <span className="text-sm font-medium">双向指令</span>
             <InfoHint label="双向指令说明">
-              <p>点设置会把 webhook 指到本通道专属地址并带上密钥，同时注册原生指令菜单，两件事一并完成</p>
-              <p>菜单里有帮助、状态、监控、追踪、最近告警、静默与恢复，斜杠指令、中文指令与自然语言都能用</p>
+              <p>点「设置菜单」会把 webhook 指到本通道专属地址并带上密钥，同时注册原生指令菜单，两件事一并完成</p>
+              <p>菜单里有帮助、状态、监控、追踪、最近告警、静默、恢复与测试，斜杠指令、中文指令与自然语言都能用</p>
+              <p>测试会往本通道发一条测试推送，用来确认这个通道能收到消息</p>
               <p>webhook 与 getUpdates 互斥，设置之后「获取会话 ID」取不到消息，需要先删除 webhook 才能恢复</p>
               <p>改了 Bot Token 或换了访问域名要重新点一次，通道先保存再设置</p>
             </InfoHint>
@@ -277,7 +278,7 @@ export function TelegramFields({ form, channelId }: TelegramFieldsProps) {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" disabled={setting} onClick={setupWebhook}>
               {setting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-              设置 webhook 与指令菜单
+              设置菜单
             </Button>
             <Button
               type="button"

@@ -20,6 +20,7 @@ export const TELEGRAM_COMMAND_MENU: TelegramCommandEntry[] = [
   { command: "ack", description: "最近告警" },
   { command: "mute", description: "静默一段时间，如 /mute 30" },
   { command: "resume", description: "提前解除静默" },
+  { command: "test", description: "发一条测试推送" },
 ]
 
 export interface TelegramWebhookInfo {

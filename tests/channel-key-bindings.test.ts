@@ -156,7 +156,7 @@ describe("恒定时间比较与档位门禁", () => {
   })
 
   it("档位门禁为确定性代码判断", () => {
-    expect(commandAllowedForTier("testpush", "push")).toBe(true)
+    expect(commandAllowedForTier("test", "push")).toBe(true)
     expect(commandAllowedForTier("status", "push")).toBe(true)
     expect(commandAllowedForTier("mute", "push")).toBe(false)
     expect(commandAllowedForTier("resume", "push")).toBe(false)

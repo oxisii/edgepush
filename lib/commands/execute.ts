@@ -1,6 +1,9 @@
-import { desc, eq, gt } from "drizzle-orm"
+import { and, desc, eq, gt } from "drizzle-orm"
+import { channels } from "@/lib/db/schema/channels"
 import { followings } from "@/lib/db/schema/followings"
 import { incidents, monitors } from "@/lib/db/schema/monitors"
+import { sendChannelMessage, type ChannelType } from "@/lib/channels"
+import { buildChannelTestMessage } from "@/lib/channels/test-payload"
 import type { PushDb } from "@/lib/push"
 import { helpText, type ParsedCommand } from "./parser"
 import {
@@ -128,6 +131,38 @@ async function buildRecentText(db: PushDb, timeZone: string, now: Date): Promise
   return lines.join("\n")
 }
 
+async function sendTestPush(
+  db: PushDb,
+  channelId: string,
+  userId: string,
+  timeZone: string,
+): Promise<string> {
+  const channel = await db.query.channels.findFirst({
+    where: and(eq(channels.id, channelId), eq(channels.userId, userId)),
+  })
+  if (!channel) return "没找到本通道，测试推送未发送"
+  try {
+    await sendChannelMessage(
+      channel.type as ChannelType,
+      buildChannelTestMessage(channel.type as ChannelType, channel.name, timeZone),
+      {
+        channelId: channel.id,
+        webhook: channel.webhook,
+        secret: channel.secret,
+        corpId: channel.corpId,
+        agentId: channel.agentId,
+        botToken: channel.botToken,
+        chatId: channel.chatId,
+        config: channel.config,
+      },
+    )
+    return "测试推送已发出"
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : "请稍后重试").replace(/。\s*$/, "")
+    return `测试推送发送失败：${reason}`
+  }
+}
+
 export interface ExecuteResult {
   text: string
   flushStash: boolean
@@ -179,8 +214,6 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
         flushStash: false,
       }
     }
-    case "testpush":
-      return { text: `测试推送已从「${ctx.channelName ?? "本通道"}」发出，请查收`, flushStash: false }
     case "resume": {
       if (command.scope === "channel") {
         if (!ctx.channelId) {
@@ -191,6 +224,15 @@ export async function executeCommand(db: PushDb, command: ParsedCommand, ctx: Ex
       }
       await clearMute(db)
       return { text: "已解除静默，暂存的推送会立即合并补发", flushStash: true }
+    }
+    case "test": {
+      if (!ctx.channelId) {
+        return { text: "本通道测试需要在渠道里使用", flushStash: false }
+      }
+      return {
+        text: await sendTestPush(db, ctx.channelId, ctx.userId, timeZone),
+        flushStash: false,
+      }
     }
   }
 }

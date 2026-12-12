@@ -283,7 +283,7 @@ export function WeixinFields({ form, channelId }: WeixinFieldsProps) {
         </Button>
         <Button type="button" variant="outline" onClick={sendTest} disabled={testing || !hasContext}>
           {testing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          发送测试消息
+          测试
         </Button>
       </div>
 

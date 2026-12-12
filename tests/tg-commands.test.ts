@@ -546,6 +546,7 @@ describe("面板设置 webhook 与指令菜单", () => {
         "ack",
         "mute",
         "resume",
+        "test",
       ])
       expect(
         setCommands!.body.commands.find((c: any) => c.command === "ack").description,
@@ -741,5 +742,82 @@ describe("Telegram 入站分发", () => {
     } finally {
       restore()
     }
+  })
+})
+
+describe("测试指令", () => {
+  it("测试与 /test 都解析为 test，展示名与帮助文案同步", () => {
+    expect(parseCommand("测试")).toEqual({ name: "test" })
+    expect(parseCommand(" 测试推送 ")).toEqual({ name: "test" })
+    expect(parseCommand("/test")).toEqual({ name: "test" })
+    expect(parseCommand("/test@onpush_bot")).toEqual({ name: "test" })
+    expect(commandDisplayName("test")).toBe("测试")
+    expect(helpText()).toContain("测试：向本通道发一条测试推送")
+    expect(helpText().endsWith("。")).toBe(false)
+  })
+
+  it("测试指令往当前通道发一条测试推送", async () => {
+    const calls: Array<{ url: string; body: any }> = []
+    const restore = stubFetch(calls)
+    try {
+      const db = settingsDbStub({}, { channels: [telegramChannel()] })
+      const replies: string[] = []
+      const outcome = await processInboundText({
+        db,
+        env: {} as CloudflareEnv,
+        channel: { id: "tg1", name: "TG 机器人", type: "telegram" },
+        userId: "u1",
+        senderId: "555",
+        boundRecipientId: "555",
+        text: "测试",
+        reply: async (text: string) => void replies.push(text),
+        now: NOW,
+      })
+      expect(outcome.handled && outcome.command).toBe("test")
+      const sent = calls.filter((c) => c.url.includes("/sendMessage"))
+      expect(sent).toHaveLength(1)
+      expect(sent[0].body.chat_id).toBe("555")
+      expect(sent[0].body.parse_mode).toBe("HTML")
+      expect(sent[0].body.text).toContain("OnPush 测试：通知渠道连通性")
+      expect(sent[0].body.text).toContain("TG 机器人")
+      expect(replies).toEqual(["测试推送已发出"])
+    } finally {
+      restore()
+    }
+  })
+
+  it("发不出去时回失败原因，句尾不带句号", async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({ ok: false, description: "Forbidden: bot was blocked by the user" }),
+        { status: 403 },
+      )) as typeof fetch
+    try {
+      const db = settingsDbStub({}, { channels: [telegramChannel()] })
+      const result = await executeCommand(
+        db,
+        { name: "test" },
+        { userId: "u1", channelId: "tg1", now: NOW },
+      )
+      expect(result.text).toContain("测试推送发送失败")
+      expect(result.text).toContain("bot was blocked")
+      expect(result.text.endsWith("。")).toBe(false)
+      expect(result.flushStash).toBe(false)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  it("拿不到通道时不发，也不往别的通道发", async () => {
+    const db = settingsDbStub({})
+    const outside = await executeCommand(db, { name: "test" }, { userId: "u1", now: NOW })
+    expect(outside.text).toBe("本通道测试需要在渠道里使用")
+    const missing = await executeCommand(
+      db,
+      { name: "test" },
+      { userId: "u1", channelId: "tg1", now: NOW },
+    )
+    expect(missing.text).toBe("没找到本通道，测试推送未发送")
   })
 })

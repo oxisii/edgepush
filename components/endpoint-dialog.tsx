@@ -321,7 +321,7 @@ export function EndpointDialog({
                     ) : (
                       <Zap className="h-4 w-4" />
                     )}
-                    测试推送
+                    测试
                   </Button>
                 </>
               )}

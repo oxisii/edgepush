@@ -9,10 +9,15 @@ import {
 } from "@/lib/commands/binding"
 import { appSettings, pushHistory } from "@/lib/db/schema/push-history"
 import { channelKeyBindings } from "@/lib/db/schema/channel-key-bindings"
+import { mcpKeys } from "@/lib/db/schema/mcp-keys"
 import type { PushDb } from "@/lib/push"
 
 function collectParams(node: any, out: any[] = []): any[] {
   if (node == null) return out
+  if (typeof node === "string" || typeof node === "number" || typeof node === "boolean") {
+    out.push(node)
+    return out
+  }
   if (Array.isArray(node)) {
     for (const n of node) collectParams(n, out)
     return out
@@ -95,6 +100,39 @@ function makeDb(keys: FakeKey[]) {
         return Promise.resolve()
       },
     }),
+    update: (table: any) => ({
+      set: (v: any) => ({
+        where: async (where: any) => {
+          if (String(table) === String(mcpKeys)) {
+            const id = collectParams(where)[0]
+            const row = keyRows.find((k) => k.id === id)
+            if (row) Object.assign(row, v)
+          }
+        },
+      }),
+    }),
+    all: async (query: any) => {
+      const p = collectParams(query)
+      const key = String(p[0])
+      const bucket = Number(p[1])
+      const now = Number(p[3])
+      const max = Number(p[5])
+      const lockUntil = Number(p[6])
+      const read = () => {
+        const raw = settings.get(key)
+        return raw ? JSON.parse(raw) : null
+      }
+      const cur = read()
+      let next: { s: number; c: number; l: number }
+      if (!cur || typeof cur.s !== "number") next = { s: bucket, c: 1, l: 0 }
+      else if (cur.l > now) next = { s: cur.s, c: cur.c, l: cur.l }
+      else if (cur.s === bucket) {
+        const c = cur.c + 1
+        next = { s: cur.s, c, l: c >= max ? lockUntil : cur.l }
+      } else next = { s: bucket, c: 1, l: 0 }
+      settings.set(key, JSON.stringify(next))
+      return [{ c: next.c, l: next.l }]
+    },
     delete: (table: any) => ({
       where: async (where: any) => {
         const params = collectParams(where)

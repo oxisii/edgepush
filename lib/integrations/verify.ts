@@ -66,16 +66,30 @@ export async function verifyStripeSignature(
   return v1s.some((v1) => timingSafeEqualHex(v1, expected))
 }
 
+function hexEncode(value: string): string {
+  return Array.from(new TextEncoder().encode(value))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+}
+
 export function verifyBearerToken(header: string | null, secret: string): boolean {
   if (!header) return false
   const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : header
-  return timingSafeEqualHex(
-    Array.from(new TextEncoder().encode(token)).map((b) => b.toString(16).padStart(2, "0")).join(""),
-    Array.from(new TextEncoder().encode(secret)).map((b) => b.toString(16).padStart(2, "0")).join(""),
-  )
+  return timingSafeEqualHex(hexEncode(token), hexEncode(secret))
 }
 
 export function verifyTokenParam(token: string | null, secret: string): boolean {
   if (!token) return false
-  return token === secret
+  return timingSafeEqualHex(hexEncode(token), hexEncode(secret))
+}
+
+export const SENTRY_TOKEN_HEADER = "x-onpush-token"
+
+export function verifySentryToken(
+  headerToken: string | null,
+  paramToken: string | null,
+  secret: string,
+): boolean {
+  if (headerToken) return verifyTokenParam(headerToken, secret)
+  return verifyTokenParam(paramToken, secret)
 }

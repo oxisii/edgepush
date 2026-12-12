@@ -1,4 +1,5 @@
 import type { channels } from "@/lib/db/schema/channels"
+import { trustedOrigin } from "@/lib/trusted-origin"
 import {
   getTelegramWebhookInfo,
   setTelegramCommands,
@@ -61,7 +62,7 @@ export function requestOrigin(request: Request): string {
     request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
     request.headers.get("host") ||
     url.host
-  return `${proto}://${host}`
+  return trustedOrigin(`${proto}://${host}`)
 }
 
 export interface EnableWebhookResult {

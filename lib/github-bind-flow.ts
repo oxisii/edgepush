@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db"
+import { trustedOrigin } from "@/lib/trusted-origin"
 import { users } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { getValidSession } from "@/lib/auth-guard"
@@ -30,7 +31,7 @@ export async function startGithubBind(request: Request): Promise<Response> {
       headers: { location: "/profile?github=error", "cache-control": "no-store" },
     })
   }
-  const origin = new URL(request.url).origin
+  const origin = trustedOrigin(new URL(request.url).origin)
   const state = crypto.randomUUID()
   const secure = origin.startsWith("https://")
   return new Response(null, {
@@ -49,7 +50,8 @@ export async function startGithubBind(request: Request): Promise<Response> {
 
 export async function finishGithubBind(request: Request): Promise<Response> {
   const url = new URL(request.url)
-  const secure = url.origin.startsWith("https://")
+  const origin = trustedOrigin(url.origin)
+  const secure = origin.startsWith("https://")
   const clear = clearBindStateCookie(secure)
   const fail = () =>
     new Response(null, {
@@ -75,7 +77,7 @@ export async function finishGithubBind(request: Request): Promise<Response> {
     clientId: config.clientId,
     clientSecret: config.clientSecret,
     code,
-    redirectUri: githubBindCallbackUrl(url.origin),
+    redirectUri: githubBindCallbackUrl(origin),
   })
   if (!accessToken) return fail()
   const identity = await fetchGithubIdentity(accessToken)

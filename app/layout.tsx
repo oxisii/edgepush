@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Inter, Geist_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
@@ -34,11 +35,12 @@ export const viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="zh-CN" data-theme="kumo" data-mode="light">
       <body
@@ -50,6 +52,7 @@ export default function RootLayout({
         )}
       >
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html:
               "(function(){try{if(window.matchMedia('(min-width:1024px)').matches&&localStorage.getItem('onpush-sidebar')==='collapsed'){document.documentElement.setAttribute('data-sidebar','collapsed')}}catch(e){}try{var c=localStorage.getItem('onpush-mode');var m='light';if(c==='dark')m='dark';else if(c==='system')m=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-mode',m);if(c==='light'||c==='dark'||c==='system')document.documentElement.setAttribute('data-mode-choice',c)}catch(e){}})();",

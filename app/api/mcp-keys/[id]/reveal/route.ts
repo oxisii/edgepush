@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { requireOwner } from "@/lib/api-auth"
+import { NO_STORE_HEADERS } from "@/lib/no-store"
 import { mcpKeys } from "@/lib/db/schema/mcp-keys"
 
 export async function GET(
@@ -17,5 +18,5 @@ export async function GET(
   if (!row.keyValue) {
     return NextResponse.json({ error: "旧密钥无法查看原文" }, { status: 409 })
   }
-  return NextResponse.json({ key: row.keyValue })
+  return NextResponse.json({ key: row.keyValue }, { headers: { ...NO_STORE_HEADERS } })
 }

@@ -11,6 +11,7 @@ import {
   getBindPending,
   getChannelKeyBinding,
   isBindLocked,
+  isChannelBindLocked,
   parseBindRequest,
   recordBindFailure,
   startBindPending,
@@ -125,7 +126,10 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
   const pending = await getBindPending(req.db, channelId, senderId, nowMs)
 
   if (bindRequest?.kind === "start") {
-    if (await isBindLocked(req.db, channelId, senderId, nowMs)) {
+    if (
+      (await isBindLocked(req.db, channelId, senderId, nowMs)) ||
+      (await isChannelBindLocked(req.db, channelId, nowMs))
+    ) {
       const reply = "绑定尝试过于频繁，已锁定 10 分钟"
       await req.reply(reply).catch(() => {})
       return { handled: true, command: "bind", reply, access: "unbound" }
@@ -142,7 +146,10 @@ async function processBindFlow(req: InboundRequest, now: Date): Promise<InboundO
     return { handled: false, reason: "not_bound" }
   }
 
-  if (await isBindLocked(req.db, channelId, senderId, nowMs)) {
+  if (
+    (await isBindLocked(req.db, channelId, senderId, nowMs)) ||
+    (await isChannelBindLocked(req.db, channelId, nowMs))
+  ) {
     const reply = "密钥错误次数过多，绑定已锁定 10 分钟"
     await req.reply(reply).catch(() => {})
     return { handled: true, command: "bind", reply, access: "unbound" }

@@ -6,6 +6,7 @@ import { requireUser, zodErrorResponse } from "@/lib/api-auth"
 import { targetOwnedByUser } from "@/lib/target-ownership"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
+import { NO_STORE_HEADERS } from "@/lib/no-store"
 
 const patchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
@@ -33,7 +34,7 @@ export async function GET(
   const { id } = await params
   const row = await owned(userId, id)
   if (!row) return NextResponse.json({ error: "集成不存在" }, { status: 404 })
-  return NextResponse.json(row)
+  return NextResponse.json(row, { headers: { ...NO_STORE_HEADERS } })
 }
 
 export async function PATCH(
@@ -60,7 +61,7 @@ export async function PATCH(
     if (parsed.rotateSecret) updates.secret = generateId() + generateId()
     else if (parsed.secret !== undefined) updates.secret = parsed.secret
     await db.update(integrations).set(updates).where(eq(integrations.id, id))
-    return NextResponse.json(await owned(userId, id))
+    return NextResponse.json(await owned(userId, id), { headers: { ...NO_STORE_HEADERS } })
   } catch (error) {
     if (error instanceof z.ZodError) return zodErrorResponse(error)
     console.error("[INTEGRATIONS_PATCH]", error)

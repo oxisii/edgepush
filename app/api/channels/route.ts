@@ -5,6 +5,7 @@ import { generateId } from "@/lib/utils"
 import { eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { z } from "zod"
+import { NO_STORE_HEADERS } from "@/lib/no-store"
 
 
 export async function GET() {
@@ -20,7 +21,7 @@ export async function GET() {
       orderBy: (channels, { desc }) => [desc(channels.createdAt)],
     })
 
-    return NextResponse.json(channelList)
+    return NextResponse.json(channelList, { headers: { ...NO_STORE_HEADERS } })
   } catch (error) {
     console.error("[CHANNELS_GET]", error)
     return new NextResponse("Internal Error", { status: 500 })
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
 
     const channel = await db.insert(channels).values(body as any).returning()
 
-    return NextResponse.json(channel[0])
+    return NextResponse.json(channel[0], { headers: { ...NO_STORE_HEADERS } })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return new NextResponse(error.message, { status: 400 })

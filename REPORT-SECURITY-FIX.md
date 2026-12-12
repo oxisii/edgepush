@@ -20,11 +20,21 @@
 - F14 已修复：新增原子计数限流（单条 upsert RETURNING），登录按用户名 10 次/5 分钟与按 IP 30 次/5 分钟，MCP 按密钥 120 次/分钟，心跳按 ID 30 次/5 分钟，公开推送入口（push/opush/bark/短地址）按端点 120 次/分钟且仅对存在的端点计数
 - F15 已修复：定时推送改单条 UPDATE ... RETURNING 原子认领（pending 到期 + sending 租约 10 分钟），失败退避重试（5 分钟起步指数退避加抖动、上限 3 次后标 failed），返回失败对象不再标 sent，每日任务成功后回 pending 并清零 attempts，手动全实例执行（schedules/run、monitors/run）限实例所有者
 
+- F16 已修复：Sentry token 校验改恒时比较，回调新增 x-onpush-token 请求头凭据（来源可配请求头时免查询串），既有 URL token 方式保持可用，应用层日志不记录查询串与令牌
+- F17 已修复：middleware 为全部动态页面下发每请求 nonce 的 CSP（strict-dynamic）、frame-ancestors 'none'/X-Frame-Options DENY、Referrer-Policy 与 nosniff，内联主题脚本带 nonce，/api 与静态资源不经过该层，能力入口实测不受影响
+- F18 已修复：绑定失败计数改单条 INSERT ON CONFLICT RETURNING 原子计数，新增通道级跨发送者预算（每通道 10 分钟 20 次失败即全通道锁定），密钥验证统一固定长度 SHA-256 哈希索引与恒时比较并在验证成功时惰性补写 keyHash，一步 /bind 与两步绑定均保留
+- F19 部分修复：MCP 密钥明文存储保持既定取舍不动，密钥原文/创建/轮换、集成列表与详情、通道列表与编辑、TG webhook 设置等凭据响应统一 Cache-Control: no-store
+- F20 跳过：esbuild@0.19.12 仅来自 drizzle-kit/vite 构建链、仓库未调用其 serve API，升级需重装硬链接克隆的 node_modules，留主 checkout 批次处理
+- F21 部分修复：GitHub 绑定回调与 TG webhook origin 支持 AUTH_URL 固定可信 origin（未配置时回退现状行为），会话 Cookie 属性显式化（HttpOnly/SameSite=Lax/Path=/、state 与 PKCE 显式 15 分钟、会话 30 天显式 maxAge）；生产注入 AUTH_URL 值与边缘转发头覆盖范围需 Roye 拍板，未动
+
 ## 回归测试
 
 - 第一批：tests/security-owner.test.ts、tests/security-sessions.test.ts、tests/password-hash.test.ts、tests/outbound-policy.test.ts、tests/tg-group-identity.test.ts
 - 第二批：tests/security-webhook-replay.test.ts（F07/F13 入站）、tests/security-target-ownership.test.ts（F08 写入与后台侧 + F15 手动路由）、tests/security-status-page.test.ts（F09）、tests/security-push-tier.test.ts（F10）、tests/security-webhook-logging.test.ts（F11）、tests/security-rss-credentials.test.ts 与 tests/security-following-edit.test.ts（F12）、tests/security-body-limits.test.ts（F13）、tests/security-rate-limit.test.ts（F14）、tests/security-schedules.test.ts（F15）
 - 同步更新受档位门禁与脱敏口径影响的既有测试（mcp-sanitize、tg-commands、tg-commands-sim、claw-commands、claw-commands-sim、qq-poll、channel-key-bindings）
+
+- 第三批：tests/security-sentry-token.test.ts（F16）、tests/security-headers.test.ts（F17）、tests/security-bind-hardening.test.ts（F18）、tests/security-no-store.test.ts（F19）、tests/security-oauth-config.test.ts（F21）
+- 同步更新绑定相关既有测试桩（channel-key-bindings、tg-commands 补 update 桩与原子计数桩）
 
 ## 验收
 
@@ -38,6 +48,12 @@
   - 定时不重复发送：同一时刻两轮执行只推送一次，失败退避重试且超限标 failed
 - drizzle/0025 迁移在本地 D1 应用成功，未触碰生产 D1
 
+- 第三批验收：tsc --noEmit 0 错误；pnpm build 通过；vitest 57 文件 672 用例全部通过
+- 本地实测（本地 D1 + opennextjs preview workerd）：
+  - 安全头：/status、/login 及控制台重定向均带 CSP（每请求独立 nonce）、X-Frame-Options DENY、Referrer-Policy、nosniff，页面正常渲染且全部 Next 与内联主题脚本带同 nonce
+  - Sentry 回调：URL token 与 x-onpush-token 头两方式均通过校验进入推送，错误 token 401 且不回显
+  - 绑定限频原子：单发送者 5 次失败锁定，12 个并发失败计数恰为 12 无丢失，通道预算 20 次后新发送者在验证前即被拒，旧格式纯文本密钥一步绑定成功并补写 keyHash
+
 ## 备注
 
 - F14 限流计数存 app_settings，窗口重置自管理，限流 key 均带独立前缀，误伤阈值按正常使用上限留足余量
@@ -48,3 +64,4 @@
 
 BATCH1 DONE
 BATCH2 DONE
+BATCH3 DONE

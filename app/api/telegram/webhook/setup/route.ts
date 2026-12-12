@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db"
 import { loadOwnedChannel } from "@/lib/db/queries"
 import { channels } from "@/lib/db/schema/channels"
 import { errorText } from "@/lib/utils"
+import { NO_STORE_HEADERS } from "@/lib/no-store"
 import {
   enableTelegramWebhook,
   generateWebhookSecret,
@@ -52,14 +53,17 @@ export async function POST(request: Request) {
     if (secret !== saved) {
       await db.update(channels).set({ secret }).where(eq(channels.id, channelId))
     }
-    return NextResponse.json({
-      ok: true,
-      url: result.url,
-      commands: result.commands,
-      commandsOk: result.commandsOk,
-      commandsError: result.commandsError,
-      info: result.info,
-    })
+    return NextResponse.json(
+      {
+        ok: true,
+        url: result.url,
+        commands: result.commands,
+        commandsOk: result.commandsOk,
+        commandsError: result.commandsError,
+        info: result.info,
+      },
+      { headers: { ...NO_STORE_HEADERS } },
+    )
   } catch (error) {
     console.error("[TELEGRAM_WEBHOOK_SETUP]", error)
     return NextResponse.json(

@@ -1,6 +1,12 @@
 import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
+import {
+  applySecurityHeaders,
+  contentSecurityPolicy,
+  generateNonce,
+  NONCE_HEADER,
+} from "@/lib/security-headers"
 
 const CONSOLE_PREFIXES = [
   "/endpoints",
@@ -18,18 +24,31 @@ const CONSOLE_PREFIXES = [
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  const nonce = generateNonce()
+  const dev = process.env.NODE_ENV !== "production"
+  const csp = contentSecurityPolicy(nonce, dev)
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set(NONCE_HEADER, nonce)
+  requestHeaders.set("content-security-policy", csp)
+  const withSecurityHeaders = (response: NextResponse) => {
+    applySecurityHeaders(response.headers, nonce, dev)
+    return response
+  }
+
   if (/^\/(?:moe|admin)(?:\/|$)/.test(pathname)) {
     const url = request.nextUrl.clone()
     url.pathname = pathname.replace(/^\/(?:moe|admin)/, "") || "/endpoints"
-    return NextResponse.redirect(url, { status: 301 })
+    return withSecurityHeaders(NextResponse.redirect(url, { status: 301 }))
   }
 
   const session = await auth()
 
   if (pathname === "/") {
-    return NextResponse.redirect(
-      new URL(session ? "/endpoints" : "/login", request.url),
-      { status: 302 },
+    return withSecurityHeaders(
+      NextResponse.redirect(
+        new URL(session ? "/endpoints" : "/login", request.url),
+        { status: 302 },
+      ),
     )
   }
 
@@ -43,7 +62,7 @@ export async function middleware(request: NextRequest) {
     const isProtectedApi = protectedApis.some((api) => pathname.startsWith(api))
 
     if (isProtectedApi && !session) {
-      return NextResponse.json({ error: "未授权访问" }, { status: 401 })
+      return withSecurityHeaders(NextResponse.json({ error: "未授权访问" }, { status: 401 }))
     }
   }
 
@@ -54,38 +73,21 @@ export async function middleware(request: NextRequest) {
   if (isConsoleRoute && !session) {
     const loginUrl = new URL("/login", request.url)
     loginUrl.searchParams.set("callbackUrl", pathname)
-    return NextResponse.redirect(loginUrl)
+    return withSecurityHeaders(NextResponse.redirect(loginUrl))
   }
 
   if (
     session &&
     (pathname === "/login" || pathname === "/register")
   ) {
-    return NextResponse.redirect(new URL("/endpoints", request.url))
+    return withSecurityHeaders(NextResponse.redirect(new URL("/endpoints", request.url)))
   }
 
-  return NextResponse.next()
+  return withSecurityHeaders(NextResponse.next({ request: { headers: requestHeaders } }))
 }
 
 export const config = {
   matcher: [
-    "/",
-    "/moe/:path*",
-    "/admin/:path*",
-    "/api/channels/:path*",
-    "/api/endpoints/:path*",
-    "/api/weixin/:path*",
-    "/endpoints/:path*",
-    "/channels/:path*",
-    "/monitors/:path*",
-    "/following/:path*",
-    "/schedules/:path*",
-    "/integrations/:path*",
-    "/mcp-keys/:path*",
-    "/push-history/:path*",
-    "/settings/:path*",
-    "/profile/:path*",
-    "/login",
-    "/register",
+    "/((?!api/|_next/static/|_next/image/|favicon.ico).*)",
   ],
 }

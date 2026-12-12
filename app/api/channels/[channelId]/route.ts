@@ -4,6 +4,7 @@ import { channels, insertChannelSchema } from "@/lib/db/schema/channels"
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { z } from "zod"
+import { NO_STORE_HEADERS } from "@/lib/no-store"
 
 
 export async function PATCH(
@@ -39,7 +40,7 @@ export async function PATCH(
       .where(eq(channels.id, channelId))
       .returning()
 
-    return NextResponse.json(updated[0])
+    return NextResponse.json(updated[0], { headers: { ...NO_STORE_HEADERS } })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return new NextResponse(error.message, { status: 400 })

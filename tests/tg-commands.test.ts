@@ -95,6 +95,11 @@ function settingsDbStub(rows: Record<string, string>, data: StubData = {}) {
         },
       }),
     }),
+    update: () => ({
+      set: () => ({
+        where: async () => {},
+      }),
+    }),
     delete: () => ({
       where: async (where: any) => {
         delete rows[extractKey(where)]

@@ -43,7 +43,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   github: "GitHub（X-Hub-Signature-256）",
   vercel: "Vercel（Bearer token）",
   stripe: "Stripe（Stripe-Signature）",
-  sentry: "Sentry（URL token）",
+  sentry: "Sentry（URL token 或 x-onpush-token 头）",
 }
 
 interface FormState {

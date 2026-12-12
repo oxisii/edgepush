@@ -443,12 +443,14 @@ html[data-sidebar="collapsed"] .shell {
   font-weight: 600;
 }
 
-.shell-nav-link:focus-visible,
-.shell-collapse:focus-visible,
-.shell-menu:focus-visible,
-.shell-brand:focus-visible {
-  outline: 2px solid oklch(var(--foreground));
+.shell :is(.shell-nav-link, .shell-collapse, .shell-menu, .shell-brand, .shell-account-btn, .shell-logout):focus-visible {
+  outline: 2px solid oklch(var(--ring) / 0.45);
   outline-offset: 2px;
+}
+
+.shell .shell-account-btn:focus-visible,
+.shell .shell-logout:focus-visible {
+  box-shadow: none;
 }
 
 .shell-main {

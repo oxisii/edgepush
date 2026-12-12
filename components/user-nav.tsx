@@ -68,7 +68,7 @@ export function UserNav({ user, variant = "header" }: UserNavProps) {
                 variant="ghost"
                 title={name}
                 aria-label={name}
-                className="shell-account-btn h-auto w-full min-w-0 justify-start gap-2 rounded-md px-2 py-1.5 font-medium"
+                className="shell-account-btn h-auto w-full min-w-0 justify-start gap-2 rounded-md px-2 py-1.5 font-medium data-[state=open]:bg-kumo-fill-hover"
               >
                 <Avatar className="h-7 w-7">
                   <AvatarImage src={user.image || ""} alt={name} />

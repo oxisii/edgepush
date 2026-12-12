@@ -58,6 +58,7 @@
     --kumo-success-tint: 96.2% 0.043 156.7;
     --kumo-danger-tint: 93.6% 0.032 17.7;
     --kumo-info-tint: 93.2% 0.032 255.6;
+    --kumo-warning-tint: 96.5% 0.045 85;
     --kumo-focus: 15% 0 0;
     --kumo-scrim: oklch(15% 0 0 / 0.4);
     --shell-nav: 37% 0.01 286;
@@ -111,6 +112,7 @@
     --kumo-success-tint: 30% 0.05 163;
     --kumo-danger-tint: 32% 0.06 25;
     --kumo-info-tint: 30% 0.05 255;
+    --kumo-warning-tint: 32% 0.06 74;
     --kumo-focus: 86% 0 0;
     --kumo-scrim: oklch(10% 0.005 286 / 0.75);
     --shell-nav: 78% 0.008 286;
@@ -207,6 +209,33 @@
     color: oklch(55.6% 0 0);
   }
 
+  .kumo-status {
+    @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium;
+  }
+
+  .kumo-status-dot {
+    @apply h-1.5 w-1.5 shrink-0 rounded-full;
+    background: currentColor;
+  }
+
+  .kumo-status-success {
+    background: oklch(var(--kumo-success-tint) / 0.6);
+    border-color: oklch(var(--kumo-success) / 0.3);
+    color: oklch(var(--kumo-text-success));
+  }
+
+  .kumo-status-pending {
+    background: oklch(var(--kumo-warning-tint) / 0.7);
+    border-color: oklch(var(--kumo-text-warning) / 0.35);
+    color: oklch(50% 0.12 62);
+  }
+
+  .kumo-status-idle {
+    background: oklch(var(--kumo-tint));
+    border-color: oklch(var(--kumo-fill));
+    color: oklch(51% 0 0);
+  }
+
   .kumo-callout {
     @apply rounded-lg border px-3 py-2.5 text-sm leading-6;
     background: oklch(93.2% 0.032 255.6 / 0.45);
@@ -228,6 +257,14 @@ html[data-mode="dark"] .kumo-badge-success {
 html[data-mode="dark"] .kumo-badge-neutral {
   background: oklch(30% 0.006 286);
   color: oklch(78% 0.006 286);
+}
+
+html[data-mode="dark"] .kumo-status-idle {
+  color: oklch(78% 0.006 286);
+}
+
+html[data-mode="dark"] .kumo-status-pending {
+  color: oklch(84% 0.13 78);
 }
 
 html[data-mode="dark"] .kumo-callout {
@@ -443,12 +480,14 @@ html[data-sidebar="collapsed"] .shell {
   font-weight: 600;
 }
 
-.shell-nav-link:focus-visible,
-.shell-collapse:focus-visible,
-.shell-menu:focus-visible,
-.shell-brand:focus-visible {
-  outline: 2px solid oklch(var(--foreground));
+.shell :is(.shell-nav-link, .shell-collapse, .shell-menu, .shell-brand, .shell-account-btn, .shell-logout):focus-visible {
+  outline: 2px solid oklch(var(--ring) / 0.45);
   outline-offset: 2px;
+}
+
+.shell .shell-account-btn:focus-visible,
+.shell .shell-logout:focus-visible {
+  box-shadow: none;
 }
 
 .shell-main {

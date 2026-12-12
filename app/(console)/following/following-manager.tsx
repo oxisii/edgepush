@@ -8,6 +8,7 @@ import {
   ToolbarSecondaryButton,
 } from "@/components/shell/page-toolbar"
 import { SearchInput } from "@/components/search-input"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { stripPlatformSuffix } from "@/lib/following/name"
 import { filterFollowingsByName } from "@/lib/following/search"
 import type { FollowingWithChannels } from "@/lib/db/schema/followings"
@@ -107,9 +108,9 @@ export function FollowingManager({
         actions={
           <div className="kumo-panel flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2 sm:h-10 sm:w-auto sm:flex-nowrap sm:py-0">
             <span className="shrink-0 text-sm font-medium">RSSHub</span>
-            <span className={rsshub.configured ? "shrink-0 kumo-badge kumo-badge-success" : "shrink-0 kumo-badge"}>
+            <StatusBadge tone={rsshub.configured ? "success" : "idle"}>
               {rsshub.configured ? "已配置" : "未配置"}
-            </span>
+            </StatusBadge>
             {rsshubStatus ? (
               <span
                 className="min-w-0 max-w-full text-xs text-muted-foreground sm:truncate"

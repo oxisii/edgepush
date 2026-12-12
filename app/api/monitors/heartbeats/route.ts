@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { heartbeats } from "@/lib/db/schema/monitors"
 import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { isValidCron, cronNextAfter } from "@/lib/monitors/cron"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
@@ -40,6 +41,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "cron 表达式无法计算下次触发时间" }, { status: 400 })
     }
     const db = getDb()
+    if (!(await targetOwnedByUser(db, userId, parsed.targetId ?? null))) {
+      return NextResponse.json({ error: "推送目标不存在" }, { status: 400 })
+    }
     const row = {
       id: generateId(),
       userId,

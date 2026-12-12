@@ -53,8 +53,6 @@ export class WebhookChannel extends BaseChannel {
   ): Promise<Response> {
     const webhook = requireWebhook(options, "缺少 Webhook 地址")
 
-    console.log('sendWebhookMessage message:', message)
-
     validateOutboundUrl(webhook)
 
     const method = message.method === 'GET' ? 'GET' : 'POST'
@@ -87,8 +85,7 @@ export class WebhookChannel extends BaseChannel {
       const response = await outboundFetch(url, fetchOptions)
 
       if (!response.ok) {
-        const text = await response.text()
-        throw new Error(`Webhook 请求失败: ${text}`)
+        throw new Error(`Webhook 请求失败: HTTP ${response.status}`)
       }
 
       return response

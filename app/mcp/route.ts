@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
 import { getDb } from "@/lib/db"
 import { verifyMcpKey } from "@/lib/mcp/keys"
+import { consumeRateLimit, MCP_RATE_LIMIT } from "@/lib/rate-limit"
 import { createMcpServer } from "@/lib/mcp/server"
 
 export const dynamic = "force-dynamic"
@@ -20,6 +21,13 @@ export async function POST(req: Request) {
   const db = getDb()
   const record = await verifyMcpKey(db, key)
   if (!record) return unauthorized()
+
+  if (!(await consumeRateLimit(db, `rl:mcp:${record.id}`, MCP_RATE_LIMIT))) {
+    return new Response(JSON.stringify({ error: "请求过于频繁" }), {
+      status: 429,
+      headers: { "content-type": "application/json" },
+    })
+  }
 
   const server = await createMcpServer(db, record.tier, {
     keyName: record.name,

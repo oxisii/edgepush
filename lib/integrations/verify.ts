@@ -29,9 +29,10 @@ export async function verifyGithubSignature(rawBody: string, header: string | nu
   return timingSafeEqualHex(header.slice("sha256=".length), expected)
 }
 
-/** Stripe: Stripe-Signature: t=<ts>,v1=<hex hmac of `${t}.${raw}`> */
-export async function verifyStripeSignature(rawBody: string, header: string | null, secret: string): Promise<boolean> {
-  if (!header) return false
+export const STRIPE_TIMESTAMP_TOLERANCE_MS = 5 * 60_000
+
+export function parseStripeTimestamp(header: string | null): number | null {
+  if (!header) return null
   let t: string | null = null
   const v1s: string[] = []
   for (const part of header.split(",")) {
@@ -39,7 +40,28 @@ export async function verifyStripeSignature(rawBody: string, header: string | nu
     if (k === "t") t = v
     if (k === "v1") v1s.push(v)
   }
-  if (!t || v1s.length === 0) return false
+  if (t === null || v1s.length === 0) return null
+  const ts = Number(t)
+  if (!Number.isInteger(ts) || ts <= 0) return null
+  return ts
+}
+
+/** Stripe: Stripe-Signature: t=<ts>,v1=<hex hmac of `${t}.${raw}`> */
+export async function verifyStripeSignature(
+  rawBody: string,
+  header: string | null,
+  secret: string,
+  now = Date.now(),
+): Promise<boolean> {
+  const ts = parseStripeTimestamp(header)
+  if (ts === null) return false
+  if (Math.abs(now - ts * 1000) > STRIPE_TIMESTAMP_TOLERANCE_MS) return false
+  const t = String(ts)
+  const v1s: string[] = []
+  for (const part of header!.split(",")) {
+    const [k, v] = part.split("=")
+    if (k === "v1") v1s.push(v)
+  }
   const expected = await hmacSha256Hex(secret, `${t}.${rawBody}`)
   return v1s.some((v1) => timingSafeEqualHex(v1, expected))
 }

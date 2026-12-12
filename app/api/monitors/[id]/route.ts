@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { monitors } from "@/lib/db/schema/monitors"
 import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { z } from "zod"
 
 const patchSchema = z.object({
@@ -12,6 +13,7 @@ const patchSchema = z.object({
   targetType: z.enum(["endpoint"]).nullable().optional(),
   targetId: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
+  isPublic: z.boolean().optional(),
 }).partial()
 
 async function ownedMonitor(userId: string, id: string) {
@@ -45,6 +47,9 @@ export async function PATCH(
   try {
     const parsed = patchSchema.parse(await request.json())
     const db = getDb()
+    if (parsed.targetId !== undefined && !(await targetOwnedByUser(db, userId, parsed.targetId))) {
+      return NextResponse.json({ error: "推送目标不存在" }, { status: 400 })
+    }
     const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
     if (parsed.name !== undefined) updates.name = parsed.name
     if (parsed.config !== undefined) updates.config = JSON.stringify(parsed.config)
@@ -52,6 +57,7 @@ export async function PATCH(
     if (parsed.targetType !== undefined) updates.targetType = parsed.targetType
     if (parsed.targetId !== undefined) updates.targetId = parsed.targetId
     if (parsed.isActive !== undefined) updates.isActive = parsed.isActive
+    if (parsed.isPublic !== undefined) updates.isPublic = parsed.isPublic
     await db.update(monitors).set(updates).where(eq(monitors.id, id))
     const updated = await ownedMonitor(userId, id)
     return NextResponse.json(updated)

@@ -19,6 +19,7 @@ import { FeedError } from "@/lib/following/feeds"
 import { computeFollowingSource, fetchInitialItems, type FollowingSourceAddress } from "@/lib/following/source"
 import { readRsshubConfig } from "@/lib/following/rsshub-config"
 import { recordInitialItems } from "@/lib/following/run"
+import { redactUrlCredentials } from "@/lib/url-redact"
 
 const patchSchema = z.object({
   name: z.string().min(1, "名称不能为空").max(100).optional(),
@@ -106,6 +107,13 @@ export async function PATCH(
       const effectiveTarget: RssHubTarget | null | undefined =
         parsed.rsshubTarget ?? (effectiveType === "rsshub" ? (following.rsshubTarget as RssHubTarget | null) : null)
       let effectiveSource = parsed.source
+      if (
+        effectiveSource !== undefined &&
+        effectiveSource !== following.sourceUrl &&
+        effectiveSource === redactUrlCredentials(following.sourceUrl)
+      ) {
+        effectiveSource = following.sourceUrl
+      }
       if (effectiveSource === undefined) {
         // 只改了类型/目标没给源：用当前存储的源继续
         if (effectiveType === "github") effectiveSource = following.sourceLabel

@@ -46,9 +46,11 @@ function makeDb(keys: FakeKey[]) {
       appSettings: {
         findFirst: async ({ where }: any) => {
           const k = collectParams(where)[0]
+          if (k === "owner_user_id" && !settings.has(k)) return { key: k, value: "u1" }
           return settings.has(k) ? { key: k, value: settings.get(k) } : undefined
         },
       },
+      users: { findFirst: async () => ({ id: "u1" }) },
       mcpKeys: {
         findFirst: async ({ where }: any) => {
           const v = collectParams(where)[0]
@@ -157,12 +159,16 @@ describe("恒定时间比较与档位门禁", () => {
 
   it("档位门禁为确定性代码判断", () => {
     expect(commandAllowedForTier("test", "push")).toBe(true)
-    expect(commandAllowedForTier("status", "push")).toBe(true)
+    expect(commandAllowedForTier("help", "push")).toBe(true)
+    expect(commandAllowedForTier("status", "push")).toBe(false)
+    expect(commandAllowedForTier("monitor", "push")).toBe(false)
+    expect(commandAllowedForTier("confirm", "push")).toBe(false)
     expect(commandAllowedForTier("mute", "push")).toBe(false)
     expect(commandAllowedForTier("resume", "push")).toBe(false)
     expect(commandAllowedForTier("track", "push")).toBe(false)
     expect(commandAllowedForTier("mute", "full")).toBe(true)
     expect(commandAllowedForTier("track", "full")).toBe(true)
+    expect(commandAllowedForTier("status", "full")).toBe(true)
   })
 })
 

@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm"
-import { text, index, sqliteTable } from "drizzle-orm/sqlite-core"
+import { text, integer, index, sqliteTable } from "drizzle-orm/sqlite-core"
 
 export const SCHEDULE_REPEATS = ["none", "daily"] as const
-export const SCHEDULE_STATUSES = ["pending", "sent", "cancelled"] as const
+export const SCHEDULE_STATUSES = ["pending", "sending", "sent", "cancelled", "failed"] as const
 
 export const scheduledPushes = sqliteTable("scheduled_pushes", {
   id: text("id").primaryKey(),
@@ -15,7 +15,9 @@ export const scheduledPushes = sqliteTable("scheduled_pushes", {
   repeat: text("repeat", { enum: SCHEDULE_REPEATS }).notNull().default("none"),
   status: text("status", { enum: SCHEDULE_STATUSES }).notNull().default("pending"),
   sentAt: text("sent_at"),
+  attempts: integer("attempts").notNull().default(0),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at"),
 }, (t) => ({
   userIdIdx: index("scheduled_pushes_user_id_idx").on(t.userId),
   statusIdx: index("scheduled_pushes_status_idx").on(t.status),

@@ -1,5 +1,6 @@
 import type { PushDb } from "@/lib/push"
 import { recordPushHistory } from "@/lib/push-history"
+import { isOwnerUser } from "@/lib/owner"
 import type { McpKeyTier } from "@/lib/db/schema/mcp-keys"
 import { classifyCommandWithAi, type AiLike } from "./ai"
 import {
@@ -204,6 +205,7 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
         channel: req.channel,
         userId: req.userId,
         now,
+        includeMonitors: tier === null || tier === "full",
       })
       const model = await getAiCommandModel(req.db)
       const customPrompt = await getAiCommandPrompt(req.db)
@@ -235,11 +237,14 @@ export async function processInboundText(req: InboundRequest): Promise<InboundOu
     return { handled: true, command: resolved.name, reply, access }
   }
   try {
+    const globalMuteAllowed =
+      tier === "full" || (tier === null && (await isOwnerUser(req.db, req.userId)))
     const result = await executeCommand(req.db, resolved, {
       userId: req.userId,
       channelId: req.channel.id,
       channelName: req.channel.name,
       now,
+      globalMuteAllowed,
     })
     await req.reply(result.text).catch(() => {})
     await recordCommandHistory(req.db, req, resolved.name, result.text, true)

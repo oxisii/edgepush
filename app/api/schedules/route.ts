@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { scheduledPushes, SCHEDULE_REPEATS } from "@/lib/db/schema/schedules"
 import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
 
@@ -36,6 +37,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "触发时间格式非法" }, { status: 400 })
     }
     const db = getDb()
+    if (!(await targetOwnedByUser(db, userId, parsed.targetId))) {
+      return NextResponse.json({ error: "推送目标不存在" }, { status: 400 })
+    }
     const row = {
       id: generateId(),
       userId,

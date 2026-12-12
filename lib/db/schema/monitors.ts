@@ -30,6 +30,7 @@ export const monitors = sqliteTable("monitors", {
   certWarnedAt: text("cert_warned_at"),
   domainWarnedAt: text("domain_warned_at"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (t) => ({

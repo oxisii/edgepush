@@ -4,6 +4,7 @@
  */
 
 import { outboundFetch, OutboundError } from "@/lib/outbound"
+import { readBodyLimited, HttpBodyLimitError, FEED_BODY_LIMIT_BYTES } from "@/lib/http-body"
 
 export interface FeedItem {
   /** 条目唯一标识：GitHub 取 release entry id（含 tag），RSS 取 guid/link */
@@ -37,6 +38,7 @@ export class FeedError extends Error {
 }
 
 const FETCH_TIMEOUT_MS = 15_000
+const MAX_FEED_ITEMS = 200
 const MAX_SUMMARY_LENGTH = 500
 
 // ---------- 文本与 XML 基础工具 ----------
@@ -174,6 +176,7 @@ function parseAtom(xml: string): ParsedFeed {
       publishedAt: toIsoOrNull(publishedAt),
       summary: truncate(stripHtml(content)),
     })
+    if (items.length >= MAX_FEED_ITEMS) break
   }
   return { title: feedTitle, items }
 }
@@ -201,6 +204,7 @@ function parseRss(xml: string): ParsedFeed {
       publishedAt: toIsoOrNull(pubDate),
       summary: truncate(stripHtml(description)),
     })
+    if (items.length >= MAX_FEED_ITEMS) break
   }
   return { title: feedTitle, items }
 }
@@ -303,11 +307,20 @@ export async function fetchFeed(url: string, options: FetchFeedOptions = {}): Pr
     throw new FeedError("fetch-failed", `拉取订阅失败（HTTP ${response.status}）`, response.status)
   }
 
+  let xml: string
+  try {
+    xml = await readBodyLimited(response, FEED_BODY_LIMIT_BYTES)
+  } catch (error) {
+    if (error instanceof HttpBodyLimitError) {
+      throw new FeedError("fetch-failed", "订阅内容超过大小限制")
+    }
+    throw error
+  }
   return {
     notModified: false,
     etag: response.headers.get("etag"),
     lastModified: response.headers.get("last-modified"),
-    xml: await response.text(),
+    xml,
   }
 }
 

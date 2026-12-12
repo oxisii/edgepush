@@ -5,6 +5,7 @@ import { scheduledPushes, SCHEDULE_REPEATS } from "@/lib/db/schema/schedules"
 import { pushToTarget } from "@/lib/push"
 import { generateId } from "@/lib/utils"
 import type { McpContext } from "../context"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { ok, fail, zodFail } from "../tool-result"
 
 const scheduleCreateSchema = z.object({
@@ -52,6 +53,7 @@ export function registerScheduleTools(server: McpServer, ctx: McpContext) {
         const parsed = scheduleCreateSchema.parse(args)
         const fireAt = new Date(parsed.fireAt)
         if (Number.isNaN(fireAt.getTime())) return fail("触发时间格式非法")
+        if (!(await targetOwnedByUser(db, ownerId, parsed.targetId))) return fail("推送目标不存在")
         const row = {
           id: generateId(),
           userId: ownerId,
@@ -128,7 +130,7 @@ export function registerScheduleTools(server: McpServer, ctx: McpContext) {
         type: "schedule",
         label: row.title || row.id,
         userId: ownerId,
-      })
+      }, row.userId)
       return ok({ scheduleId: id, ...result })
     },
   )

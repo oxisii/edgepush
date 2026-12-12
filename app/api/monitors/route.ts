@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { monitors, MONITOR_TYPES, type MonitorType } from "@/lib/db/schema/monitors"
 import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { generateId } from "@/lib/utils"
 import { z } from "zod"
 
@@ -16,6 +17,7 @@ const createSchema = z.object({
   targetType: z.enum(["endpoint"]).optional().nullable(),
   targetId: z.string().optional().nullable(),
   isActive: z.boolean().optional(),
+  isPublic: z.boolean().optional(),
 })
 
 export async function GET() {
@@ -36,6 +38,9 @@ export async function POST(request: NextRequest) {
     const json = await request.json()
     const parsed = createSchema.parse(json)
     const db = getDb()
+    if (!(await targetOwnedByUser(db, userId, parsed.targetId ?? null))) {
+      return NextResponse.json({ error: "推送目标不存在" }, { status: 400 })
+    }
     const now = new Date().toISOString()
     const row = {
       id: generateId(),
@@ -47,6 +52,7 @@ export async function POST(request: NextRequest) {
       targetType: parsed.targetType ?? null,
       targetId: parsed.targetId ?? null,
       isActive: parsed.isActive ?? true,
+      isPublic: parsed.isPublic ?? false,
       createdAt: now,
       updatedAt: now,
     }

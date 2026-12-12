@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { getDb } from "@/lib/db"
 import { heartbeats } from "@/lib/db/schema/monitors"
 import { requireUser, zodErrorResponse } from "@/lib/api-auth"
+import { targetOwnedByUser } from "@/lib/target-ownership"
 import { isValidCron, cronNextAfter } from "@/lib/monitors/cron"
 import { z } from "zod"
 
@@ -45,6 +46,9 @@ export async function PATCH(
   try {
     const parsed = patchSchema.parse(await request.json())
     const db = getDb()
+    if (parsed.targetId !== undefined && !(await targetOwnedByUser(db, userId, parsed.targetId))) {
+      return NextResponse.json({ error: "推送目标不存在" }, { status: 400 })
+    }
     const updates: Record<string, any> = { updatedAt: new Date().toISOString() }
     if (parsed.name !== undefined) updates.name = parsed.name
     if (parsed.targetType !== undefined) updates.targetType = parsed.targetType

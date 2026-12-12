@@ -12,6 +12,7 @@ import { resolveFollowingChannels } from "@/lib/db/queries"
 import { generateId } from "@/lib/utils"
 import { FeedError, fetchAndParseFeed, isPrereleaseTag, type FeedItem } from "./feeds"
 import { buildRsshubUrl } from "./rsshub"
+import { redactUrlCredentials } from "@/lib/url-redact"
 import { stripPlatformSuffix } from "./name"
 import type { RsshubConfig } from "./rsshub-config"
 
@@ -55,7 +56,7 @@ function buildPushPayload(following: Following, item: FeedItem, now: Date, displ
       type: following.type,
       followingId: following.id,
       followingName,
-      source: following.sourceLabel,
+      source: redactUrlCredentials(following.sourceLabel),
       sourceUrl: displayUrl,
       title: `【新版本】${following.sourceLabel} ${item.title}`,
       body,
@@ -75,7 +76,7 @@ function buildPushPayload(following: Following, item: FeedItem, now: Date, displ
     type: following.type,
     followingId: following.id,
     followingName,
-    source: following.sourceLabel,
+    source: redactUrlCredentials(following.sourceLabel),
     sourceUrl: displayUrl,
     title: `【更新】${item.title}`,
     body,
@@ -152,7 +153,7 @@ export async function checkFollowing(
   try {
     // rsshub 关注只存路由路径，按注入的实例配置现场拼完整地址（带密钥拉取、不带密钥展示）
     let fetchUrl = following.sourceUrl
-    let displayUrl = following.sourceUrl
+    let displayUrl = redactUrlCredentials(following.sourceUrl)
     if (following.type === "rsshub") {
       if (!rsshub) {
         throw new FeedError(

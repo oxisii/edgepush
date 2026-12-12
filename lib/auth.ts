@@ -1,4 +1,5 @@
 import NextAuth from "next-auth";
+import { headers } from "next/headers";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GithubProvider from "next-auth/providers/github";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
@@ -14,6 +15,7 @@ import {
     setGithubLogin,
     verifyCredentialsAndUpgrade,
 } from "./profile-service";
+import { consumeRateLimit, LOGIN_RATE_LIMIT, LOGIN_IP_RATE_LIMIT } from "./rate-limit";
 
 export const {
     handlers: { GET, POST },
@@ -56,6 +58,13 @@ export const {
                     }
 
                     const db = getDb()
+                    const ip = (await headers()).get("cf-connecting-ip") ?? "unknown"
+                    if (!(await consumeRateLimit(db, `rl:auth:ip:${ip}`, LOGIN_IP_RATE_LIMIT))) {
+                        throw new Error("尝试过于频繁，请稍后再试")
+                    }
+                    if (!(await consumeRateLimit(db, `rl:auth:user:${username as string}`, LOGIN_RATE_LIMIT))) {
+                        throw new Error("尝试过于频繁，请稍后再试")
+                    }
 
                     const user = await db.query.users.findFirst({
                         where: eq(users.username, username as string),

@@ -72,7 +72,6 @@ export async function setDailyReportConfig(db: PushDb, config: DailyReportConfig
   await writeSetting(db, DAILY_REPORT_CHANNELS_KEY, JSON.stringify(config.channelIds))
 }
 
-/** 前一个自然日（用户时区 00:00–24:00）：[start, end) 两个 UTC 瞬时 */
 export function dailyWindowUtc(
   timeZone: string,
   now: Date,

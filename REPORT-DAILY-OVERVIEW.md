@@ -27,7 +27,7 @@
 - 设置 API：`digestTime` 移除，新增 `dailyReport`（enabled/time/channelIds，通道归属校验），GET/POST 同步；设置页 `initialDailyReport`
 
 ### 5. D1 迁移
-`drizzle/0023_opposite_bullseye.sql`：DROP `followings.digest_enabled`、`following_items.digest_queued_at`（含 `following_items_digest_queue_idx` 索引），DELETE 过时的 `app_settings` 行 `digest_time` / `digest_last_date`。迁移随部署管线应用，未碰生产 D1。
+`drizzle/0024_spotty_wallop.sql`：DROP `followings.digest_enabled`、`following_items.digest_queued_at`（含 `following_items_digest_queue_idx` 索引），DELETE 过时的 `app_settings` 行 `digest_time` / `digest_last_date`。迁移随部署管线应用，未碰生产 D1。
 
 ## 二、设计取舍与偏离说明
 1. **任务键不改名**：`digest_delivery` 键保留只改标签，避免 `app_settings` 里已存的间隔与 last_run 设置变孤儿；「改日报投递」落在行为与标签上
@@ -45,7 +45,7 @@
 - `vitest run`：35 文件 467 用例全过，含新 `tests/daily-report.test.ts`（15 用例：自然日窗口 SGT/NY/本地零点边界、窗口左闭右开统计与故障名单、平安概览无句号、名单截断、配置默认、开关关不读通道、投递模式即时推恢复、暂存补发合成）；`tests/digest.test.ts` 删除；其余套件断言未动全过
 
 ### 本地实测（本地 D1 + echo 通道，未发任何真实渠道）
-环境：`next dev`（本地 D1，drizzle/ 0000–0023 全量应用）做 API/UI 实测；OpenNext preview（`wrangler dev --test-scheduled`）的 `/__scheduled` 触发 cron。echo = Bark 通道指向本机 `127.0.0.1:18080` 捕获服务（`/tmp/dailytest`，不入库）。
+环境：`next dev`（本地 D1，drizzle/ 0000–0024 全量应用）做 API/UI 实测；OpenNext preview（`wrangler dev --test-scheduled`）的 `/__scheduled` 触发 cron。echo = Bark 通道指向本机 `127.0.0.1:18080` 捕获服务（`/tmp/dailytest`，不入库）。
 - 日报投递：到点（SGT 22:30 过点）触发，echo 收到 `【系统日报】12/11`：`昨日推送 5 条（成功 4、失败 1）` + 接口推送/监控通知两行 + `监控故障 1 次、恢复 1 次` + `故障名单：站点 A` + `心跳超时 1 次` + `追踪新条目 1 条`；窗口外种子行未计入
 - 平安概览：清空昨日数据再触发，收到 `昨日无推送、无故障、无追踪新条目，一切正常`（无句号）
 - 到点不重复：同日再触发不重发（任务 5 分钟间隔 + `last_date` 双保险）；`push_history` 记 `digest`/「系统日报」/`daily_digest`
